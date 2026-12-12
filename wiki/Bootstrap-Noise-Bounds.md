@@ -134,6 +134,10 @@ python3 tools/noise_histogram/plot_noise_histogram.py out.csv [out.png]
 Each sample costs two bootstraps (about 12 s of CPU each on the development
 machine; the tool runs them on all cores). The parameter set is
 fixed at the top of `tools/noise_histogram/noise_histogram.cpp`.
+The [Noise Histogram workflow](https://github.com/rysolis/torqus/actions/workflows/noise-histogram.yml)
+runs it weekly for AND and XOR with 500 samples each, uploads the CSV and
+PNG as artifacts, and fails if a sample reaches the margin or the measured
+mean square error exceeds the predicted variance.
 
 1000 independent AND samples (2000 gate outputs), seed 0:
 
