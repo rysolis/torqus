@@ -212,3 +212,11 @@ if(BUILD_TESTING AND PROJECT_IS_TOP_LEVEL)
   enable_testing()
   add_subdirectory(test)
 endif()
+# --------------------------------------------
+# tools
+# --------------------------------------------
+option(TORQUS_BUILD_TOOLS "Build developer tools under tools/ (needs Boost)" OFF)
+
+if(TORQUS_BUILD_TOOLS AND PROJECT_IS_TOP_LEVEL)
+  add_subdirectory(tools)
+endif()
