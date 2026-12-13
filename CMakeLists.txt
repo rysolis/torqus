@@ -3,7 +3,7 @@ cmake_minimum_required(VERSION 3.22)
 # Project
 # --------------------------------------------
 set(PROJECT_NAME torqus)
-project(${PROJECT_NAME} VERSION 0.4.0 LANGUAGES CXX)
+project(${PROJECT_NAME} VERSION 0.5.1 LANGUAGES CXX)
 set(WORKING_DIR ${CMAKE_CURRENT_SOURCE_DIR})
 
 set(CMAKE_CXX_STANDARD 20)
@@ -78,7 +78,21 @@ if(TORQUS_USE_MIMALLOC AND NOT EMSCRIPTEN)
   endif()
 endif()
 
+# Internal to this repository, not an API: a function defined here can be
+# called from a project that pulls torqus in with add_subdirectory() or
+# FetchContent, but TORQUS_MIMALLOC_FOUND is only visible inside torqus's
+# own directories, so there the call would silently do nothing. It stops
+# with an error instead.
 function(torqus_use_dev_allocator target)
+  cmake_path(IS_PREFIX CMAKE_CURRENT_FUNCTION_LIST_DIR "${CMAKE_CURRENT_SOURCE_DIR}"
+             NORMALIZE called_from_torqus)
+  if(NOT called_from_torqus)
+    message(FATAL_ERROR
+      "torqus_use_dev_allocator() is internal to torqus's own tests and tools. "
+      "To use mimalloc, link it into your executable yourself:\n"
+      "  find_package(mimalloc CONFIG REQUIRED)\n"
+      "  target_link_libraries(${target} PRIVATE mimalloc)")
+  endif()
   if(TORQUS_MIMALLOC_FOUND)
     target_link_libraries(${target} PRIVATE mimalloc)
   endif()
