@@ -3,7 +3,7 @@ cmake_minimum_required(VERSION 3.22)
 # Project
 # --------------------------------------------
 set(PROJECT_NAME torqus)
-project(${PROJECT_NAME} VERSION 0.1.0 LANGUAGES CXX)
+project(${PROJECT_NAME} VERSION 0.4.0 LANGUAGES CXX)
 set(WORKING_DIR ${CMAKE_CURRENT_SOURCE_DIR})
 
 set(CMAKE_CXX_STANDARD 20)
@@ -183,6 +183,18 @@ if(NOT EMSCRIPTEN)
     INSTALL_DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/torqus
   )
 
+  # Semantic versioning: a 0.y.z release is compatible only within the
+  # same minor version, and from 1.0 on within the same major version.
+  # CMake 4.4+ implements exactly that as SemanticVersion; older CMake gets
+  # the equivalent mode for the current major version.
+  if(CMAKE_VERSION VERSION_GREATER_EQUAL 4.4)
+    set(TORQUS_VERSION_COMPATIBILITY SemanticVersion)
+  elseif(PROJECT_VERSION_MAJOR EQUAL 0)
+    set(TORQUS_VERSION_COMPATIBILITY SameMinorVersion)
+  else()
+    set(TORQUS_VERSION_COMPATIBILITY SameMajorVersion)
+  endif()
+
   # Header-only and not tied to any particular ABI, so consumers on a
   # different architecture/compiler than the one that ran `install` can
   # still use this config -- ARCH_INDEPENDENT skips the arch check
@@ -190,7 +202,7 @@ if(NOT EMSCRIPTEN)
   write_basic_package_version_file(
     ${CMAKE_CURRENT_BINARY_DIR}/torqusConfigVersion.cmake
     VERSION ${PROJECT_VERSION}
-    COMPATIBILITY SameMajorVersion
+    COMPATIBILITY ${TORQUS_VERSION_COMPATIBILITY}
     ARCH_INDEPENDENT
   )
 
