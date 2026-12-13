@@ -4,8 +4,10 @@
 #ifndef TFHE_SERIALIZE_IO_HPP
 #define TFHE_SERIALIZE_IO_HPP
 
+#include <concepts>
 #include <cstddef>
 #include <sstream>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -15,12 +17,20 @@
 
 namespace serialize {
 
-// Every raw encoding has a fixed length determined by T alone. A mismatch
-// in N/l/n/t/m/PkSamples or coefficient width changes it; a mix-up that
-// keeps the same length (e.g. ModTorus<16, uint32_t> vs ModTorus<32,
-// uint32_t>) does not -- use write_enveloped/read_enveloped
-// (envelope.hpp) when that has to be caught.
+// A type whose encoding has a fixed length determined by T alone, which
+// its Serde<T> reports as byte_size(). Every ciphertext and key type is
+// one; a std::vector (vector.hpp) is not, since its length depends on its
+// element count.
 template <typename T>
+concept fixed_size_serializable = requires {
+  { Serde<T>::byte_size() } -> std::convertible_to<std::size_t>;
+};
+
+// A mismatch in N/l/n/t/m/PkSamples or coefficient width changes this
+// length; a mix-up that keeps the same length (e.g. ModTorus<16, uint32_t>
+// vs ModTorus<32, uint32_t>) does not -- use write_enveloped/read_enveloped
+// (envelope.hpp) when that has to be caught.
+template <fixed_size_serializable T>
 constexpr std::size_t serialized_size() {
   return Serde<T>::byte_size();
 }
@@ -87,18 +97,38 @@ std::vector<std::byte> to_bytes(const T& value) {
   return detail::extract_bytes(std::move(oss));
 }
 
-// Rejects input whose length isn't exactly serialized_size<T>(). The
-// stream read<T> above can't, since more data may legitimately follow.
+// Rejects, with format_error, input that isn't exactly one encoding of T:
+// decoding must neither run out of bytes nor leave any over. For a
+// fixed_size_serializable T the length is also checked up front, so a
+// wrong-sized buffer fails before any decoding. The stream read<T> above
+// checks neither, since more data may legitimately follow.
 template <typename T>
 T from_bytes(const std::vector<std::byte>& bytes) {
-  if (bytes.size() != serialized_size<T>()) {
-    throw format_error("serialize::from_bytes: expected " +
-                       std::to_string(serialized_size<T>()) + " bytes, got " +
-                       std::to_string(bytes.size()));
+  if constexpr (fixed_size_serializable<T>) {
+    if (bytes.size() != serialized_size<T>()) {
+      throw format_error("serialize::from_bytes: expected " +
+                         std::to_string(serialized_size<T>()) + " bytes, got " +
+                         std::to_string(bytes.size()));
+    }
   }
   std::istringstream iss = detail::as_istringstream(bytes);
   Reader r(iss);
-  return Serde<T>::deserialize(r);
+  T value = [&] {
+    try {
+      return Serde<T>::deserialize(r);
+    } catch (const std::out_of_range&) {
+      throw format_error(
+          "serialize::from_bytes: input ends in the middle of the encoded "
+          "value");
+    }
+  }();
+  if (iss.peek() != std::istringstream::traits_type::eof()) {
+    throw format_error(
+        "serialize::from_bytes: " +
+        std::to_string(bytes.size() - static_cast<std::size_t>(iss.tellg())) +
+        " trailing bytes after the encoded value");
+  }
+  return value;
 }
 
 }  // namespace serialize

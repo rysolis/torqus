@@ -12,7 +12,9 @@
 // read<T>(Reader&/std::istream&) write/read an existing destination
 // instead -- a real file, with no second fully-materialized byte-buffer
 // copy of a huge value (see serialize/io.hpp). The raw format has no
-// header; from_bytes checks the length, and write_enveloped/
+// header; from_bytes checks that the bytes are exactly one encoding, and
+// std::vector<T> of any serializable T is serializable too
+// (serialize/vector.hpp). write_enveloped/
 // read_enveloped (serialize/envelope.hpp) additionally check the exact
 // type; serialize::Raw/Enveloped (serialize/format.hpp) pick between
 // them in one place. See serialize/serde.hpp for the extension point (Serde<T>)
@@ -36,5 +38,6 @@
 #include "tfhe/serialize/tlwe.hpp"
 #include "tfhe/serialize/trgsw.hpp"
 #include "tfhe/serialize/trlwe.hpp"
+#include "tfhe/serialize/vector.hpp"
 
 #endif  // TFHE_SERIALIZE_HPP
