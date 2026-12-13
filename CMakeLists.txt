@@ -52,26 +52,37 @@ message(STATUS "Default Torus/UInt word width: ${TORQUS_TORUS_BITS}-bit")
 target_compile_definitions(torqus-libs INTERFACE TORQUS_TORUS_BITS=${TORQUS_TORUS_BITS})
 
 # --------------------------------------------
-# Allocator override
+# Allocator
 # --------------------------------------------
-# algebra/container.hpp heap-allocates its fixed-size buffer on every
-# construction (see Container::storage_) so that moves stay an O(1) pointer
-# swap and interpret_as() can hand a buffer to another Poly/Vector type
-# without copying it. That trades a malloc/free per Container for a cheap
-# move, which is worth it as long as the allocator itself is fast. mimalloc
-# gives every executable linking torqus-libs that allocator, for free, with no
-# change to Container. Not available under Emscripten, which brings its own.
-option(TORQUS_USE_MIMALLOC "Override the global allocator with mimalloc" ON)
+# torqus-libs does not change the allocator of the programs that use it:
+# which allocator a process uses is the application's decision, and a
+# library replacing it breaks processes that mix allocators (for example a
+# plugin loaded into a host that allocates with another one).
+#
+# algebra/container.hpp heap-allocates a buffer per Poly/Vector (see
+# Container::storage_), so a fast allocator such as mimalloc does speed
+# torqus up; an application that wants that links mimalloc into its own
+# executable. TORQUS_USE_MIMALLOC does exactly that for this repository's
+# own test and tool executables (torqus_use_dev_allocator below), never for
+# torqus-libs. Not available under Emscripten, which brings its own.
+option(TORQUS_USE_MIMALLOC "Link mimalloc into this repository's own test and tool executables" ON)
 
+set(TORQUS_MIMALLOC_FOUND OFF)
 if(TORQUS_USE_MIMALLOC AND NOT EMSCRIPTEN)
   find_package(mimalloc CONFIG QUIET)
   if(mimalloc_FOUND)
-    message(STATUS "mimalloc found: overriding the global allocator for torqus-libs consumers")
-    target_link_libraries(torqus-libs INTERFACE mimalloc)
+    set(TORQUS_MIMALLOC_FOUND ON)
+    message(STATUS "mimalloc found: linking it into torqus's own test and tool executables")
   else()
-    message(STATUS "mimalloc not found: falling back to the system allocator (install libmimalloc-dev, or the mimalloc Homebrew formula, to enable)")
+    message(STATUS "mimalloc not found: torqus's own test and tool executables use the system allocator (install libmimalloc-dev, or the mimalloc Homebrew formula, to enable)")
   endif()
 endif()
+
+function(torqus_use_dev_allocator target)
+  if(TORQUS_MIMALLOC_FOUND)
+    target_link_libraries(${target} PRIVATE mimalloc)
+  endif()
+endfunction()
 
 # --------------------------------------------
 # SIMD lane
@@ -144,7 +155,7 @@ endif()
 # torqus-libs is header-only, so packaging it is just: install the headers,
 # then export torqus-libs under the public name torqus::torqus so a consumer's
 # find_package(torqus CONFIG) + target_link_libraries(... torqus::torqus) sees
-# the same include dirs + Threads/mimalloc usage requirements set up
+# the same include dirs + Threads usage requirement set up
 # above. Skipped under Emscripten -- a wasm build isn't something a native
 # find_package(torqus) consumer would ever link against, and this repo
 # doesn't produce one itself (downstream consumers building torqus under

@@ -4,14 +4,129 @@ This document is for building and testing this repository itself --
 it's not needed just to *use* torqus as a library; see the
 [README](README.md#usage) for that.
 
+- [Building and Testing](#building-and-testing)
+  - [On your machine](#on-your-machine)
+  - [In Docker (same environment as CI)](#in-docker-same-environment-as-ci)
+  - [Build options](#build-options)
 - [Performance & Concurrency](#performance--concurrency)
 - [Fixed-Size Collections: `std::array` vs `std::vector`](#fixed-size-collections-stdarray-vs-stdvector)
 - [Project Structure](#project-structure)
-- [Requirements](#requirements)
-- [Build & Run the Test Suite (Docker)](#build--run-the-test-suite-docker)
-- [Building Natively, Without Docker](#building-natively-without-docker)
 
 ***
+
+## Building and Testing
+
+There are two ways to build and run the test suite: directly on your
+machine, which is quickest for day-to-day work, or in Docker, which is
+the same environment CI uses. Both use the CMake presets in
+[`CMakePresets.json`](CMakePresets.json). `torqus-libs` itself is a
+header-only INTERFACE target with nothing to compile, so the one thing a
+build produces is the test binary `test-torqus`.
+
+### Requirements
+
+- CMake 3.22+ and a C++20 compiler (GCC or Clang)
+- GoogleTest
+- Boost (header-only: Rational, Multiprecision and Math, used by the noise
+  analysis in `tfhe/utility/analysis/`)
+- mimalloc (optional; see [Build options](#build-options))
+
+On macOS:
+
+```bash
+brew install cmake googletest boost mimalloc
+```
+
+On Ubuntu:
+
+```bash
+sudo apt-get install build-essential clang cmake libgtest-dev libboost-dev libmimalloc-dev
+```
+
+For Docker, you only need Docker itself.
+
+### On your machine
+
+```bash
+cmake --preset clang-release
+cmake --build --preset clang-release -j
+ctest --test-dir build/clang/release
+```
+
+Use `gcc-release` for GCC, or `clang-debug` / `gcc-debug` for a debug
+build; each preset builds into `build/<compiler>/<preset>/`. The full
+suite runs gate bootstraps at production parameters and takes tens of
+minutes. To run part of it, call the binary directly with a GoogleTest
+filter:
+
+```bash
+build/clang/release/test/test-torqus --gtest_filter='NoiseFormula*:*KeySwitch*'
+```
+
+#### Tuned to your CPU
+
+`clang-native-release`, `clang-native-debug`, `gcc-native-release` and
+`gcc-native-debug` add `-march=native`, so the code is compiled for your
+machine's exact CPU instead of a generic baseline. That is faster, but
+the binary only runs on CPUs with the same features, so don't ship it or
+use it in CI. To keep it from being mistaken for the portable
+`test-torqus`, these presets set `TORQUS_NATIVE_BUILD`
+([`test/CMakeLists.txt`](test/CMakeLists.txt)), which names the binary
+`test-torqus-native-${CMAKE_SYSTEM_PROCESSOR}` (e.g.
+`test-torqus-native-arm64`):
+
+```bash
+cmake --preset clang-native-release
+cmake --build --preset clang-native-release -j
+build/clang-native/release/test/test-torqus-native-arm64
+```
+
+### In Docker (same environment as CI)
+
+Build the image once, from the repository root:
+
+```bash
+docker build -f Dockerfile -t torqus-libs .
+```
+
+Each command below mounts the source tree, runs inside the container and
+exits; the build output lands in `build/` on your machine, so the test
+binary can be re-run without rebuilding.
+
+```bash
+# Build (use gcc-debug, clang-release, ... the same way)
+docker run --rm -v "$(pwd):/work" -w /work torqus-libs \
+  bash -lc "cmake --preset gcc-debug && cmake --build --preset gcc-debug -j\$(nproc)"
+
+# Test
+docker run --rm -v "$(pwd):/work" -w /work torqus-libs \
+  ctest --test-dir build/gcc/debug
+```
+
+### Build options
+
+These apply to both ways above; pass them at configure time, e.g.
+`cmake --preset clang-release -DTORQUS_USE_MIMALLOC=OFF`.
+
+- **`TORQUS_USE_MIMALLOC`** (default `ON`): when mimalloc is found, link it
+  into this repository's own test and tool executables, which run
+  noticeably faster with it. It never reaches programs that use
+  `torqus::torqus` (see [Allocator](README.md#allocator)). Set `OFF` to run
+  the tests on the system allocator.
+- **`TFHE_TEST_FAST_DEBUG`** (default `ON`): builds `test-torqus` with
+  `-O2` even under the debug presets, because the bootstrap and
+  key-switch tests are unusably slow at `-O0`. Debug's flags still leave
+  `NDEBUG` undefined, so assertions such as `assert(other.size() ==
+  this->size())` (`algebra/vector.hpp`) stay active. Set `OFF` to step
+  through a test in a debugger at `-O0`.
+- **`TFHE_ENABLE_NOISE`** (default `ON`): `encrypt()` samples real Gaussian
+  noise for parameter sets that opt in via `noise_params<AlphaBits>`
+  (`tfhe/params.hpp`). Set `OFF` to make every ciphertext exact.
+- **`TORQUS_TORUS_BITS`** (`32` or `64`, default `32`): the default word
+  width of `UInt` and `ModTorus` (see [Quick Start](README.md#quick-start)).
+  CI builds and tests both widths with the `*-debug-torus32` and
+  `*-debug-torus64` presets; any other preset accepts
+  `-DTORQUS_TORUS_BITS=64` too.
 
 ## Performance & Concurrency
 
@@ -97,123 +212,4 @@ torqus/
 │   ├── runtime/          # GoogleTest runtime tests
 │   └── test.cpp
 └── README.md
-```
-
-## Requirements
-
-- Docker
-- CMake 3.22+
-- GNU Make
-
-## Build & Run the Test Suite (Docker)
-
-### 1. Build the Docker image
-
-From the repository root:
-
-```bash
-docker build -f Dockerfile -t torqus-libs .
-```
-
-### 2. Configure & build
-
-Each command mounts the source tree, builds inside the container, and exits
--- no need to stay in an interactive shell. `torqus-libs` itself is an
-INTERFACE (header-only) CMake target with nothing to compile, so the one
-concrete thing these commands produce is `test-torqus`, the test suite
-binary used in step 3 below.
-
-```bash
-# GCC
-docker run --rm \
-  -v "$(pwd):/work" \
-  -w /work \
-  torqus-libs \
-  bash -lc "cmake --preset gcc-release && cmake --build --preset gcc-release -j\$(nproc)"
-
-# Clang
-docker run --rm \
-  -v "$(pwd):/work" \
-  -w /work \
-  torqus-libs \
-  bash -lc "cmake --preset clang-release && cmake --build --preset clang-release -j\$(nproc)"
-```
-
-### 3. Run tests (GoogleTest)
-
-Tests use GoogleTest (`libgtest-dev`) and the noise-bound tracking in
-`tfhe/utility/analysis/` uses Boost.Rational / Boost.Multiprecision /
-Boost.Math (`libboost-dev`, header-only) -- all already installed in the image, see
-[`Dockerfile`](Dockerfile). The image also has `libmimalloc-dev`; CMake
-links it into every executable automatically when present (`TORQUS_USE_MIMALLOC`
-in [`CMakeLists.txt`](CMakeLists.txt)), replacing the system allocator.
-Build the debug preset once:
-
-```bash
-docker run --rm \
-  -v "$(pwd):/work" \
-  -w /work \
-  torqus-libs \
-  bash -lc "cmake --preset gcc-debug && cmake --build --preset gcc-debug -j\$(nproc)"
-```
-
-The test binary is now sitting in `build/gcc/debug` on the mounted host
-directory, so running (and re-running) it is just a plain container
-invocation -- no rebuild needed:
-
-```bash
-docker run --rm \
-  -v "$(pwd):/work" \
-  -w /work \
-  torqus-libs \
-  ctest --test-dir build/gcc/debug
-```
-
-By default `test-torqus` builds with `-O2` even under the `gcc-debug`/
-`clang-debug` presets (`TFHE_TEST_FAST_DEBUG=ON` in
-[`test/CMakeLists.txt`](test/CMakeLists.txt)) -- the bootstrap/keyswitch
-runtime tests are unusably slow at `-O0`, and Debug's default flags don't
-define `NDEBUG`, so invariant checks like `assert(other.size() ==
-this->size())` (`algebra/vector.hpp`) stay active either way. If you need
-to single-step through a test in a debugger, where `-O0`
-keeps variables inspectable, reconfigure with the flag off:
-
-```bash
-docker run --rm \
-  -v "$(pwd):/work" \
-  -w /work \
-  torqus-libs \
-  cmake --preset gcc-debug -DTFHE_TEST_FAST_DEBUG=OFF
-```
-
-`encrypt()` samples real Gaussian noise into every ciphertext (param sets
-opt in via `noise_params<AlphaBits>`, see `tfhe/params.hpp`); reconfigure
-with `-DTFHE_ENABLE_NOISE=OFF` to force it back to exact/noiseless.
-
-CI also builds/tests `gcc-debug-torus32`/`clang-debug-torus32` and
-`gcc-debug-torus64`/`clang-debug-torus64` the same way, so both
-`TORQUS_TORUS_BITS` widths stay covered. Any other preset can be built at
-either width too, by adding `-DTORQUS_TORUS_BITS=64` at configure time
-(see [Quick Start](README.md#quick-start)):
-
-```bash
-cmake --preset gcc-release -DTORQUS_TORUS_BITS=64
-```
-
-## Building Natively, Without Docker
-
-`gcc-native-debug` / `gcc-native-release` / `clang-native-debug` /
-`clang-native-release` skip Docker entirely and run directly on your own
-machine, adding `-march=native` to compile for your machine's exact CPU
-instead of a generic baseline -- faster, but the binary is tied to the
-build machine's CPU features, so don't ship it or use it in CI. They
-still require the same toolchain/dependencies the Docker image installs
-(GoogleTest, Boost, ...) to be present on your host. To keep such a
-binary from being mistaken for the portable `test-torqus` built by the
-presets above, these presets set `TORQUS_NATIVE_BUILD` (`test/CMakeLists.txt`),
-which renames the output to `test-torqus-native-${CMAKE_SYSTEM_PROCESSOR}`
-(e.g. `test-torqus-native-arm64`):
-
-```bash
-cmake --preset clang-native-release && cmake --build --preset clang-native-release -j$(nproc)
 ```
