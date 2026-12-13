@@ -20,11 +20,14 @@
 // Usage: noise_histogram <and|or|and_not|xor> <samples> <out.csv> [seed=0]
 
 #include <algorithm>
+#include <atomic>
+#include <chrono>
 #include <cmath>
 #include <cstdint>
 #include <cstdlib>
 #include <fstream>
 #include <iostream>
+#include <mutex>
 #include <random>
 #include <string>
 #include <thread>
@@ -128,9 +131,45 @@ double modswitched_phase(const UInt::raw_value_type* secret,
   return static_cast<double>(phase % M) / M;
 }
 
+using Clock = std::chrono::steady_clock;
+
+double seconds_since(Clock::time_point start) {
+  return std::chrono::duration<double>(Clock::now() - start).count();
+}
+
+// Reports bootstrap progress to stderr about every 5%, with the elapsed
+// time and a linear estimate of the time left. Safe to call from every
+// worker thread.
+class Progress {
+ public:
+  explicit Progress(uint32_t total)
+      : total_(total), step_(std::max(1u, total / 20)) {}
+
+  void done_one() {
+    uint32_t done = ++done_;
+    if (done % step_ != 0 && done != total_) {
+      return;
+    }
+    double elapsed = seconds_since(start_);
+    double left = elapsed / done * (total_ - done);
+    std::lock_guard<std::mutex> lock(mutex_);
+    std::cerr << "bootstraps " << done << '/' << total_ << ", "
+              << static_cast<int>(elapsed) << " s elapsed, about "
+              << static_cast<int>(left) << " s left" << std::endl;
+  }
+
+ private:
+  uint32_t total_;
+  uint32_t step_;
+  std::atomic<uint32_t> done_{0};
+  Clock::time_point start_ = Clock::now();
+  std::mutex mutex_;
+};
+
 template <typename Gate>
 int run(uint32_t samples, const std::string& path, uint32_t seed) {
   const uint32_t outputs = 2 * samples;
+  Clock::time_point keygen_start = Clock::now();
   Engine eng(seed);
   Runtime<Lwe, Engine> lwe_runtime(eng);
   Runtime<ParamsPack<Rlwe, Decomp>, Engine> rlwe_runtime(eng);
@@ -140,6 +179,9 @@ int run(uint32_t samples, const std::string& path, uint32_t seed) {
       lwe_runtime
           .template generate_key_switch_key<ExtractedLwe<Rlwe>, Lwe, Kst>(
               rlwe_runtime.secret());
+  std::cerr << "keys generated in "
+            << static_cast<int>(seconds_since(keygen_start)) << " s"
+            << std::endl;
 
   // Gate outputs carrying known bits. Their inputs are fresh, but
   // bootstrapping discards input noise, so each carries the noise of any
@@ -159,6 +201,9 @@ int run(uint32_t samples, const std::string& path, uint32_t seed) {
 
   std::vector<TLWE<Torus, n>> out_ct(outputs);
   uint32_t threads = std::max(1u, std::thread::hardware_concurrency());
+  std::cerr << "running " << outputs << " bootstraps on " << threads
+            << " threads" << std::endl;
+  Progress progress(outputs);
   std::vector<std::thread> workers;
   for (uint32_t w = 0; w < threads; ++w) {
     workers.emplace_back([&, w] {
@@ -166,6 +211,7 @@ int run(uint32_t samples, const std::string& path, uint32_t seed) {
         out_ct[i] =
             tfhe::gate::HomAnd<Lwe, Rlwe, Decomp>::template exec_impl<Kst>(
                 lhs[i], rhs[i], bk, ksk);
+        progress.done_one();
       }
     });
   }

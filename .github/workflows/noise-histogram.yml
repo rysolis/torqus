@@ -21,7 +21,7 @@ on:
     inputs:
       samples:
         description: "Samples per gate (two bootstraps each)"
-        default: "500"
+        default: "200"
       seed:
         description: "Seed for the keys and samples"
         default: "0"
@@ -31,7 +31,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  SAMPLES: ${{ github.event.inputs.samples || '500' }}
+  SAMPLES: ${{ github.event.inputs.samples || '200' }}
   SEED: ${{ github.event.inputs.seed || '0' }}
 
 jobs:

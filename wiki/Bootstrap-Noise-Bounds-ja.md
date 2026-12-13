@@ -93,7 +93,7 @@ log2 p_fail = log2 erfc(margin / (σ_in · √2))
 python3 tools/noise_histogram/plot_noise_histogram.py out.csv [out.png]
 ```
 
-1 サンプルにつき bootstrap が 2 回かかります（開発機で 1 回あたり CPU 時間約 12 秒。ツールは全コアで並列に実行します）。パラメータは `tools/noise_histogram/noise_histogram.cpp` の冒頭に固定してあります。[Noise Histogram ワークフロー](https://github.com/rysolis/torqus/actions/workflows/noise-histogram.yml)は、雑音に影響しうる変更が main に入るたびに、AND と XOR についてそれぞれ 500 サンプルでこれを実行し、CSV と PNG を artifact として残します（同じ seed なら結果は決定的なので、変わるのはコードが変わったときだけです）。余裕に達したサンプルがあるか、実測の平均二乗誤差が予測分散を超えると失敗します。
+1 サンプルにつき bootstrap が 2 回かかります（開発機で 1 回あたり CPU 時間約 12 秒。ツールは全コアで並列に実行します）。パラメータは `tools/noise_histogram/noise_histogram.cpp` の冒頭に固定してあります。[Noise Histogram ワークフロー](https://github.com/rysolis/torqus/actions/workflows/noise-histogram.yml)は、雑音に影響しうる変更が main に入るたびに、AND と XOR についてそれぞれ 200 サンプルでこれを実行し、CSV と PNG を artifact として残します（同じ seed なら結果は決定的なので、変わるのはコードが変わったときだけです）。余裕に達したサンプルがあるか、実測の平均二乗誤差が予測分散を超えると失敗します。
 
 AND の独立サンプル 1000 個（ゲート出力 2000 個）、seed 0：
 
