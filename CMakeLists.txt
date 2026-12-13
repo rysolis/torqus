@@ -3,7 +3,7 @@ cmake_minimum_required(VERSION 3.22)
 # Project
 # --------------------------------------------
 set(PROJECT_NAME torqus)
-project(${PROJECT_NAME} VERSION 0.4.0 LANGUAGES CXX)
+project(${PROJECT_NAME} VERSION 0.5.1 LANGUAGES CXX)
 set(WORKING_DIR ${CMAKE_CURRENT_SOURCE_DIR})
 
 set(CMAKE_CXX_STANDARD 20)
