@@ -1,22 +1,30 @@
 name: Noise Histogram
 
 on:
-  schedule:
-    # Every Monday 01:00 UTC, an hour after sanitize.yml. Each sample costs
-    # two production-parameter bootstraps, so this does not run on every
-    # push or PR.
-    - cron: "0 1 * * 1"
+  # The sampling is deterministic for a given seed, so the result changes
+  # only when the code does: run it whenever a change that can affect the
+  # noise lands on main, not on a schedule.
+  push:
+    branches: [main]
+    paths:
+      - "include/**"
+      - "tools/noise_histogram/**"
+      - ".github/workflows/noise-histogram.yml"
+      - "CMakeLists.txt"
+  # Also on PRs that change the tool or this workflow, so a change to either
+  # is exercised before it is merged.
+  pull_request:
+    paths:
+      - "tools/noise_histogram/**"
+      - ".github/workflows/noise-histogram.yml"
   workflow_dispatch:
     inputs:
       samples:
         description: "Samples per gate (two bootstraps each)"
         default: "500"
-  # Also on PRs that change the tool or this workflow, so a change to either
-  # is exercised before it reaches the weekly run.
-  pull_request:
-    paths:
-      - "tools/noise_histogram/**"
-      - ".github/workflows/noise-histogram.yml"
+      seed:
+        description: "Seed for the keys and samples"
+        default: "0"
 
 concurrency:
   group: noise-histogram-${{ github.ref }}
@@ -24,6 +32,7 @@ concurrency:
 
 env:
   SAMPLES: ${{ github.event.inputs.samples || '500' }}
+  SEED: ${{ github.event.inputs.seed || '0' }}
 
 jobs:
   histogram:
@@ -93,7 +102,7 @@ jobs:
             -w /work \
             torqus-build \
             build/tools/tools/noise-histogram ${{ matrix.gate }} "$SAMPLES" \
-              noise-${{ matrix.gate }}.csv
+              noise-${{ matrix.gate }}.csv "$SEED"
 
       - name: Set up Python
         uses: actions/setup-python@v5
