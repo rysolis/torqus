@@ -115,31 +115,49 @@ keys by hand.
 
 ## Bootstrap Noise Bounds
 
-Bootstrapping discards the input ciphertext's own noise entirely and
-replaces it with fresh noise derived only from the bootstrap key
-(RLWE-side alpha) and the gadget decomposition (`Bg`, `l`), regardless
-of how much noise the ciphertext going in carried:
+A bootstrapped gate decrypts correctly when the phase its `GateBootstrap`
+rotates by stays within the gate's margin of the right value. That phase
+is the gate's linear combination of its two inputs plus the rounding of
+the modulus switch to Z/2N. Bootstrapping discards input noise, so from
+the second layer of a circuit on, every input is a previous gate's output
+(after `GateBootstrap` and `KeySwitch`) and carries the same variance at
+any depth; that case decides the failure rate of the whole circuit.
 
-| Context | n | N | Bg | l | alpha (RLWE) | predicted σ | 99% threshold (sub-Gaussian) | 99% threshold (Gaussian est.) |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 128-bit security | 630 | 1024 | 16 | 7 | 2⁻²⁵ | 7.181×10⁻⁴ | 2.338×10⁻³ | 1.850×10⁻³ |
+`steady_state_gate_log2_failure_probability<Gate, Kst>()`
+([`variance_noise.hpp`](include/tfhe/utility/analysis/variance_noise.hpp))
+computes it from the parameter sets alone. For the 128-bit parameters
+(n=630, N=1024, Bg=16, l=7, Lwe alpha=2⁻¹⁵, Rlwe alpha=2⁻²⁵, KeySwitch
+K=2, t=11):
 
-Both thresholds are well under the 0.25 decryption margin `GateBootstrap`
-must clear to decode its own output correctly at all -- a hard
-requirement, not a target. How far under it you actually need to be is
-a separate question with no universal answer: it's whatever precision
-your own use case demands, so choose your own `n`/`N`/`Bg`/`l`/`alpha`
-accordingly. Every gate here ends in its own `GateBootstrap` call (see
-[Supported Operations](#supported-operations) -- `BinaryExpansion`
-key-switches back to Lwe between gates rather than chaining leveled ops
-across a single bootstrap's output), so this requirement applies
-independently to each per-gate bootstrap.
+| Gate | Margin | Predicted σ at next bootstrap input | log2 failure probability |
+| --- | --- | --- | --- |
+| AND / OR / AND-NOT | 1/8 | 1.348×10⁻² | −65.6 |
+| XOR | 1/4 | 2.478×10⁻² | −77.1 |
 
-For the statistical methodology behind these numbers -- why the proven
-sub-Gaussian bound, not the Gaussian estimate, is what's actually
-checked; how [`gate_bootstrap_test.cpp`](test/runtime/tfhe/operation/bootstrap/gate_bootstrap_test.cpp)
-computes and checks them; and planned future work -- see the
-[Bootstrap Noise Bounds wiki page](https://github.com/rysolis/torqus/wiki/Bootstrap-Noise-Bounds).
+The predicted variances follow the average-case bounds of Chillotti et
+al. (eprint 2018/421), which bound each decomposition digit's variance by
+its squared magnitude bound, so they over-estimate: measured σ was about
+1/2.4 of the prediction. Compare the failure probability against the
+rate your use case can tolerate and choose `n`/`N`/`Bg`/`l`/`alpha`/`K`/`t`
+accordingly.
+
+To see the measured noise against the prediction, build with
+`-DTORQUS_BUILD_TOOLS=ON` and run
+
+```sh
+<build-dir>/tools/noise-histogram <and|or|and_not|xor> <samples> out.csv [seed]
+python3 tools/noise_histogram/plot_noise_histogram.py out.csv [out.png]
+```
+
+which plots histograms of a gate output's error and of the next bootstrap
+input's error, with the predicted Gaussian and the margin overlaid. Each
+sample costs two bootstraps; the parameter set is fixed at the top of
+[`noise_histogram.cpp`](tools/noise_histogram/noise_histogram.cpp).
+
+For the per-step variance formulas, the breakdown behind these numbers,
+measured results, and known limitations, see the
+[Bootstrap Noise Bounds wiki page](https://github.com/rysolis/torqus/wiki/Bootstrap-Noise-Bounds)
+([日本語](https://github.com/rysolis/torqus/wiki/Bootstrap-Noise-Bounds-ja)).
 
 ***
 

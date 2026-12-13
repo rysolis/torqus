@@ -177,11 +177,11 @@ TYPED_TEST(KeySwitchCorrectnessTest, VerifyCorrectness) {
   }
 }
 
-// gadget_digit (key_switch.hpp) round-tripped through
+// classical::gadget_digit (key_switch.hpp) round-tripped through
 // classical::reconstruct (gadget_repr.hpp, same algorithm, reused here
 // under Kst's own K/t) -- checks the digit math itself in isolation,
 // independent of any actual LWE encryption/KSK noise.
-TEST(KeySwitchGadgetDigitTest, RoundTripRecoversValue) {
+TEST(KeySwitchGadgetDigitTest, ClassicalRoundTripRecoversValue) {
   using Kst = kst_params<8, 5>;
   using Torus = ModTorus<16>;
 
@@ -189,11 +189,38 @@ TEST(KeySwitchGadgetDigitTest, RoundTripRecoversValue) {
 
   std::vector<Poly<UInt, 1>> repr(Kst::t);
   for (size_t i = 0; i < Kst::t; ++i) {
-    repr[i] = Poly<UInt, 1>{tfhe::leveled::gadget_digit<Kst>(v, i)};
+    repr[i] = Poly<UInt, 1>{tfhe::leveled::classical::gadget_digit<Kst>(v, i)};
   }
   Torus res = classical::reconstruct<Kst::K, Kst::t, Torus>(repr, 0);
 
   constexpr uint32_t Bbit = std::bit_width(Kst::K - 1);
   double threshold = 1.0 / (1ULL << (Bbit * Kst::t));
   EXPECT_LE(infinity_norm(v - res), threshold);
+}
+
+// balanced::gadget_digit (key_switch.hpp) round-tripped by summing its
+// signed digits back as d_i * K^-(i+1), with every digit in [-K/2, K/2).
+TEST(KeySwitchGadgetDigitTest, BalancedRoundTripRecoversValue) {
+  using Kst = kst_params<8, 5>;
+  using Torus = ModTorus<16>;
+  using TorusWord = Torus::raw_value_type;
+  constexpr uint32_t Bbit = std::bit_width(Kst::K - 1);
+
+  for (uint32_t raw : {0u, 1u, 12345u, 32767u, 32768u, 65535u}) {
+    Torus v(raw);
+
+    TorusWord sum = 0;
+    for (size_t i = 0; i < Kst::t; ++i) {
+      int32_t d = tfhe::leveled::balanced::gadget_digit<Kst>(v, i);
+      EXPECT_GE(d, -static_cast<int32_t>(Kst::K / 2));
+      EXPECT_LT(d, static_cast<int32_t>(Kst::K / 2));
+      auto scale = static_cast<TorusWord>(TorusWord{1}
+                                          << (Torus::qbit - Bbit * (i + 1)));
+      sum = static_cast<TorusWord>(sum + static_cast<TorusWord>(d) * scale);
+    }
+    Torus res(sum);
+
+    double threshold = 1.0 / (1ULL << (Bbit * Kst::t));
+    EXPECT_LE(infinity_norm(v - res), threshold);
+  }
 }

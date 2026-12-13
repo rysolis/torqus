@@ -173,19 +173,13 @@ struct NoisePolicy<tfhe::bootstrap::GateBootstrap<Lwe, Rlwe, Decomp>> {
   }
 };
 
-// NOTE on provenance:
-// Theorem 4.1 (Chillotti et al., "TFHE: Fast Fully Homomorphic Encryption
-// over the Torus", eprint.iacr.org/2018/421) proves
-//   ‖Err(c)‖∞ ≤ ‖Err(src)‖∞ + n·t·N·A_KS + n·2^-(t+1)
-// but only for BINARY decomposition (Algorithm 2 decomposes into bits
-// ãi,j ∈ {0,1}, i.e. it implicitly assumes digit magnitude ≤ 1 = K-1 for
-// K=2). This codebase generalizes KeySwitchKey to an arbitrary base K
-// (Kst::K), which the paper does not cover. The (K-1) factor below and the
-// Kbit-based `eps` are our own extension, obtained by applying the same
-// digit-magnitude/count bookkeeping that Theorem 3.13 uses for a general
-// gadget base Bg (via Lemma 3.7's β = Bg/2, ε = 1/(2·Bg^ℓ)) to Theorem 4.1's
-// proof structure instead. They reduce exactly to the paper's formula when
-// K=2 (Kbit=1, K-1=1). See docs/noise_bound_proof.md for the derivation.
+// Theorem 4.1 (Public Key Switching), worst case, TLWE-to-TLWE (R=1,
+// N_out=1):
+//   ||Err(c)||_inf <= ||Err(src)||_inf + n*t*A_KS + n*2^-(t+1)
+// The paper decomposes in binary; here the base is Kst::K with balanced
+// digits in [-K/2, K/2) (key_switch.hpp), so each digit's magnitude is
+// bounded by K/2 -- the same role Lemma 3.7's beta = Bg/2 plays for the
+// gadget -- and the rounding precision is eps = 1/(2*K^t).
 template <typename Src, typename Dst, typename Kst>
   requires tlwe_concept<Src> && tlwe_concept<Dst> && kst_concept<Kst>
 struct NoisePolicy<tfhe::leveled::KeySwitch<Src, Dst, Kst>> {
@@ -206,7 +200,7 @@ struct NoisePolicy<tfhe::leveled::KeySwitch<Src, Dst, Kst>> {
   static double compute(const Tracker* tracker, const TLWE<SrcTorus, N>& src,
                         const KeySwitchKey<DstTorus, n, t, N>& ksk) {
     ExactBound bound = to_exact(tracker->get(src)) +
-                       (ExactBound(N * t * (K - 1)) *
+                       (ExactBound(N * t * (K / 2)) *
                         to_exact(get_key_noise_tracker_if()->get(ksk[0][0]))) +
                        (ExactBound(N) * eps());
     return to_round_up(bound);

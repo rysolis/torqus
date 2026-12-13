@@ -1,0 +1,129 @@
+name: Noise Histogram
+
+on:
+  # The sampling is deterministic for a given seed, so the result changes
+  # only when the code does: run it whenever a change that can affect the
+  # noise lands on main, not on a schedule.
+  push:
+    branches: [main]
+    paths:
+      - "include/**"
+      - "tools/noise_histogram/**"
+      - ".github/workflows/noise-histogram.yml"
+      - "CMakeLists.txt"
+  # Also on PRs that change the tool or this workflow, so a change to either
+  # is exercised before it is merged.
+  pull_request:
+    paths:
+      - "tools/noise_histogram/**"
+      - ".github/workflows/noise-histogram.yml"
+  workflow_dispatch:
+    inputs:
+      samples:
+        description: "Samples per gate (two bootstraps each)"
+        default: "200"
+      seed:
+        description: "Seed for the keys and samples"
+        default: "0"
+
+concurrency:
+  group: noise-histogram-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  SAMPLES: ${{ github.event.inputs.samples || '200' }}
+  SEED: ${{ github.event.inputs.seed || '0' }}
+
+jobs:
+  histogram:
+    name: ${{ matrix.gate }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+
+    strategy:
+      fail-fast: false
+      matrix:
+        gate: [and, xor]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Compute image tag
+        id: image
+        run: echo "ref=ghcr.io/${{ github.repository_owner }}/torqus-build:${{ hashFiles('Dockerfile') }}" >> "$GITHUB_OUTPUT"
+
+      - name: Try pulling cached image
+        id: pull
+        continue-on-error: true
+        run: docker pull ${{ steps.image.outputs.ref }}
+
+      - name: Build and push Docker image
+        if: steps.pull.outcome != 'success'
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: Dockerfile
+          tags: ${{ steps.image.outputs.ref }}
+          load: true
+          push: true
+          cache-from: type=gha,scope=torqus-build
+          cache-to: type=gha,mode=max,scope=torqus-build
+
+      - name: Tag image for local use
+        run: docker tag ${{ steps.image.outputs.ref }} torqus-build:latest
+
+      - name: Build tool
+        run: |
+          docker run --rm \
+            -v "${{ github.workspace }}:/work" \
+            -w /work \
+            torqus-build \
+            sh -c "cmake -S . -B build/tools -DCMAKE_BUILD_TYPE=Release \
+                     -DBUILD_TESTING=OFF -DTORQUS_BUILD_TOOLS=ON && \
+                   cmake --build build/tools --target noise-histogram -j\$(nproc)"
+
+      - name: Sample noise
+        run: |
+          docker run --rm \
+            -v "${{ github.workspace }}:/work" \
+            -w /work \
+            torqus-build \
+            build/tools/tools/noise-histogram ${{ matrix.gate }} "$SAMPLES" \
+              noise-${{ matrix.gate }}.csv "$SEED"
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Plot
+        run: |
+          pip install matplotlib numpy
+          MPLBACKEND=Agg python tools/noise_histogram/plot_noise_histogram.py \
+            noise-${{ matrix.gate }}.csv noise-${{ matrix.gate }}.png
+
+      - name: Upload histogram
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: noise-histogram-${{ matrix.gate }}
+          path: |
+            noise-${{ matrix.gate }}.csv
+            noise-${{ matrix.gate }}.png
+          if-no-files-found: ignore
+
+      - name: Check against prediction
+        run: python tools/noise_histogram/check_noise_histogram.py noise-${{ matrix.gate }}.csv
