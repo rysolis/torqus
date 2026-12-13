@@ -8,16 +8,5 @@
   "dependencies": [
     "vcpkg-cmake",
     "vcpkg-cmake-config"
-  ],
-  "default-features": [
-    "mimalloc"
-  ],
-  "features": {
-    "mimalloc": {
-      "description": "Override the global allocator with mimalloc (see CMakeLists.txt's TORQUS_USE_MIMALLOC)",
-      "dependencies": [
-        "mimalloc"
-      ]
-    }
-  }
+  ]
 }

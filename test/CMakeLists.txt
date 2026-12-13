@@ -70,6 +70,7 @@ target_link_libraries(test-${PROJECT_NAME}
     GTest::gtest
     GTest::gtest_main
 )
+torqus_use_dev_allocator(test-${PROJECT_NAME})
 
 # Shared test-only headers (e.g. support/params.hpp) live under test/ itself,
 # parallel to how library headers resolve from include/.

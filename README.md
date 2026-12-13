@@ -43,6 +43,7 @@ the noise a `KeySwitch` adds).
   - [Conan](#conan)
   - [vcpkg](#vcpkg)
   - [CMake `add_subdirectory()` / `FetchContent`](#cmake-add_subdirectory--fetchcontent)
+  - [Allocator](#allocator)
   - [Example: a homomorphic AND gate](#example-a-homomorphic-and-gate)
 - [Developing torqus](DEVELOPING.md)
 - [References](#references)
@@ -227,9 +228,9 @@ the name `torqus`:
 [`conanfile.py`](conanfile.py) packages `include/` behind `find_package(torqus)`
 (`torqus::torqus`), backed by this repository's own `install()` rules
 (`CMakeLists.txt`) plus [`cmake/torqusConfig.cmake.in`](cmake/torqusConfig.cmake.in).
-`mimalloc`/SIMD/noise are exposed as Conan options (`use_mimalloc`,
-`enable_simd`, `enable_noise`), mirroring the `TORQUS_USE_MIMALLOC` /
-`TORQUS_ENABLE_SIMD` / `TFHE_ENABLE_NOISE` CMake options below:
+SIMD and noise sampling are exposed as the Conan options `enable_simd` and
+`enable_noise`, mirroring the CMake options `TORQUS_ENABLE_SIMD` and
+`TFHE_ENABLE_NOISE`:
 
 ```bash
 conan create . --build=missing
@@ -240,9 +241,8 @@ ConanCenter is not set up yet, but is planned.
 
 ### vcpkg
 
-[`vcpkg.json`](vcpkg.json) is the package manifest (name `torqus`, a
-`mimalloc` feature on by default). Building it as a vcpkg **port** needs a
-`portfile.cmake` as well, which lives in a vcpkg registry rather than in
+[`vcpkg.json`](vcpkg.json) is the package manifest (name `torqus`).
+Building it as a vcpkg **port** needs a `portfile.cmake` as well, which lives in a vcpkg registry rather than in
 this repository -- see the project's vcpkg registry setup for that piece.
 Publishing that registry (and thus `vcpkg install torqus` support) isn't
 done yet, but is planned.
@@ -277,6 +277,23 @@ target_link_libraries(your_target PRIVATE torqus::torqus)
 `PROJECT_IS_TOP_LEVEL` in this repository's own `CMakeLists.txt` keeps
 its own test suite (GoogleTest, Boost, mimalloc, ...) from being pulled
 into your build even if your project also has `BUILD_TESTING` on.
+
+### Allocator
+
+torqus does not replace your program's memory allocator; which allocator
+to use is your application's decision. torqus allocates a buffer for every
+polynomial and vector, though, so a fast allocator such as
+[mimalloc](https://github.com/microsoft/mimalloc) speeds it up noticeably.
+To use one, link it into your final executable:
+
+```cmake
+find_package(mimalloc CONFIG REQUIRED)
+target_link_libraries(your_app PRIVATE torqus::torqus mimalloc)
+```
+
+Don't link it into a shared library or plugin instead: if the host
+process uses a different allocator, memory allocated by one and freed by
+the other crashes the process.
 
 ### Example: a homomorphic AND gate
 
