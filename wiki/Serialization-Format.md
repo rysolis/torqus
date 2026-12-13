@@ -17,10 +17,12 @@ named functions (see [Secret keys](#secret-keys)).
 ## Conventions
 
 - Every integer is little-endian, whatever the host's byte order.
-- Nothing is aligned or padded, and the raw format has no length
-  prefixes. Every length comes from the C++ type's template parameters.
-- Every encoding has a fixed length that depends only on the type.
+- Nothing is aligned or padded.
+- Every ciphertext and key type has a fixed length that depends only on
+  the C++ type's template parameters, with no length prefix.
   `serialize::serialized_size<T>()` returns it.
+- The one variable-length encoding is `std::vector<T>`, which starts
+  with its element count (see [std::vector](#stdvector)).
 
 ## Raw format
 
@@ -58,9 +60,24 @@ This keeps input written by other implementations readable.
 Example: a `BootstrapKey<ModTorus<32, uint32_t>, 1024, 3, 630>` is
 630 × 6 × 2 × 1024 × 4 = 30,965,760 bytes.
 
+### std::vector
+
+| Type | Encoding (in order) | Bytes |
+|---|---|---|
+| `std::vector<T>` | the element count as a u64, then each element's encoding | `8 + count × size(T)` for fixed-length `T` |
+
+`T` can be any serializable type, including another `std::vector`. This
+is the same layout as serde/bincode's encoding of a Rust `Vec<T>`, as
+used by TFHE-rs. A `std::vector` has no `serialized_size` and can't be
+enveloped. On read, the count isn't trusted for allocation: elements
+are appended as they decode, so a corrupt count runs out of input and
+throws.
+
 ### What the raw format can and cannot detect
 
-`from_bytes<T>` rejects input whose length isn't exactly
+`from_bytes<T>` rejects input that isn't exactly one encoding of `T`:
+decoding must neither run out of bytes nor leave any over. For a
+fixed-length `T` it first checks that the length is exactly
 `serialized_size<T>()`. This catches a mismatch in `N`, `l`, `n`, `t`,
 `m`, `PkSamples` or coefficient width. Two kinds of mix-up keep the same
 length, so it can't catch them:
@@ -189,8 +206,8 @@ template parameter:
 
 | Exception | When |
 |---|---|
-| `serialize::format_error` | `from_bytes` or `from_bytes_enveloped` length mismatch; envelope with a bad magic, an unsupported version or a descriptor mismatch |
-| `std::out_of_range` | a stream that ends before the value is complete |
+| `serialize::format_error` | `from_bytes` input that isn't exactly one encoding (wrong length, missing bytes or trailing bytes); `from_bytes_enveloped` length mismatch; envelope with a bad magic, an unsupported version or a descriptor mismatch |
+| `std::out_of_range` | a stream passed to `read<T>` that ends before the value is complete |
 
 ## Changing the format
 

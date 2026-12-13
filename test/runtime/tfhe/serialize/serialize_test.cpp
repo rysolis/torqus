@@ -286,6 +286,93 @@ TEST(SerializeLengthTest, FromBytesRejectsWrongLength) {
                serialize::format_error);
 }
 
+// std::vector<T> (vector.hpp): a uint64_t element count, then each
+// element's own encoding.
+
+namespace serialize_test {
+
+std::vector<std::byte> le64(uint64_t v) {
+  std::vector<std::byte> out(8);
+  for (std::size_t i = 0; i < 8; ++i) {
+    out[i] = static_cast<std::byte>((v >> (8 * i)) & 0xffu);
+  }
+  return out;
+}
+
+}  // namespace serialize_test
+
+TYPED_TEST(SerializeRoundtripTest, StdVectorOfCiphertexts) {
+  using Lwe = typename TestFixture::Lwe;
+  using Torus = typename Lwe::torus_type;
+
+  Runtime<Lwe, RandomGenerator<std::mt19937>, Tracking> runtime(this->eng_);
+  std::vector<TLWE<Torus, Lwe::n>> cts;
+  cts.reserve(3);
+  for (uint32_t i = 0; i < 3; ++i) {
+    cts.push_back(runtime.encrypt(Torus(i, 4u)));
+  }
+
+  auto bytes = serialize::to_bytes(cts);
+  using Ct = TLWE<Torus, Lwe::n>;
+  EXPECT_EQ(bytes.size(), 8 + cts.size() * serialize::serialized_size<Ct>());
+  auto back = serialize::from_bytes<decltype(cts)>(bytes);
+  ASSERT_EQ(back.size(), cts.size());
+  EXPECT_EQ(bytes, serialize::to_bytes(back));
+}
+
+TEST(SerializeStdVectorTest, LayoutIsCountThenElements) {
+  using T = ModTorus<32, uint32_t>;
+  std::vector<T> v{T(1u), T(2u)};
+  auto bytes = serialize::to_bytes(v);
+
+  std::vector<std::byte> expected = serialize_test::le64(2);
+  for (const T& x : v) {
+    auto e = serialize::to_bytes(x);
+    expected.insert(expected.end(), e.begin(), e.end());
+  }
+  EXPECT_EQ(bytes, expected);
+}
+
+TEST(SerializeStdVectorTest, EmptyRoundTrips) {
+  using T = ModTorus<32, uint32_t>;
+  std::vector<TLWE<T, 4>> empty;
+  auto bytes = serialize::to_bytes(empty);
+  EXPECT_EQ(bytes.size(), 8u);
+  EXPECT_TRUE(serialize::from_bytes<decltype(empty)>(bytes).empty());
+}
+
+TEST(SerializeStdVectorTest, NestedRoundTrips) {
+  using T = ModTorus<32, uint32_t>;
+  std::vector<std::vector<T>> nested{{T(1u)}, {}, {T(2u), T(3u)}};
+  auto bytes = serialize::to_bytes(nested);
+  EXPECT_EQ(serialize::to_bytes(serialize::from_bytes<decltype(nested)>(bytes)),
+            bytes);
+}
+
+TEST(SerializeStdVectorTest, FromBytesRejectsTrailingAndMissingBytes) {
+  using T = ModTorus<32, uint32_t>;
+  std::vector<TLWE<T, 4>> v(2);
+  auto bytes = serialize::to_bytes(v);
+
+  auto longer = bytes;
+  longer.push_back(std::byte{0});
+  EXPECT_THROW(serialize::from_bytes<decltype(v)>(longer),
+               serialize::format_error);
+
+  auto shorter = bytes;
+  shorter.pop_back();
+  EXPECT_THROW(serialize::from_bytes<decltype(v)>(shorter),
+               serialize::format_error);
+}
+
+// A corrupt count must run out of input, not allocate for the count.
+TEST(SerializeStdVectorTest, HugeCountThrowsWithoutAllocating) {
+  using T = ModTorus<32, uint32_t>;
+  auto bytes = serialize_test::le64(uint64_t{1} << 60);
+  EXPECT_THROW((serialize::from_bytes<std::vector<TLWE<T, 4>>>(bytes)),
+               serialize::format_error);
+}
+
 // Descriptors are part of the envelope format; pin a few so a renumbered
 // tag or reordered dimension fails to compile.
 static_assert(serialize::Serde<ModTorus<16, uint32_t>>::descriptor() ==

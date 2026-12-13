@@ -52,6 +52,23 @@ TYPED_TEST(TransportTest, PublicKeyRoundtrip) {
   EXPECT_EQ(serialize::to_bytes(back), serialize::to_bytes(pk));
 }
 
+// A variable-length value goes through SerializedTransport as is; the
+// envelope needs a fixed-length type, so EnvelopedTransport doesn't apply.
+TEST(SerializedTransportTest, StdVectorOfCiphertextsRoundtrip) {
+  // NOLINTNEXTLINE(bugprone-random-generator-seed)
+  RandomGenerator<std::mt19937> eng{0};
+  LweRuntime runtime(eng);
+  std::vector<TLWE<Torus, Lwe::n>> cts{runtime.encrypt(Torus(1u, 2u)),
+                                       runtime.encrypt(Torus(0u))};
+  using Cts = decltype(cts);
+
+  Cts back = SerializedTransport::receive<Cts>(SerializedTransport::send(cts));
+
+  ASSERT_EQ(back.size(), 2u);
+  EXPECT_EQ(runtime.decrypt(back[0]), Torus(1u, 2u));
+  EXPECT_EQ(runtime.decrypt(back[1]), Torus(0u));
+}
+
 static_assert(std::is_same_v<SerializedTransport::wire_type<int>,
                              std::vector<std::byte>>);
 static_assert(
