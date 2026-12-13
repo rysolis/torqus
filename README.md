@@ -66,7 +66,10 @@ purely for its fixed, reproducible seed. `std::mt19937` is **not**
 cryptographically secure (its full internal state is recoverable from
 ~624 successive 32-bit outputs), so never use it for real key/noise
 generation. Pass a `SecureRandomEngine` (same header) instead -- see
-[Quick Start](#quick-start).
+[Quick Start](#quick-start). It is the ChaCha20 keystream (RFC 8439)
+keyed with 256 bits from the OS CSPRNG via `std::random_device`, the
+same seed-then-expand approach SEAL, OpenFHE and TFHE-rs take, and
+costs only a few percent of key-generation time over `std::mt19937`.
 
 Secret key bits (`tfhe/utility/secret_holder.hpp`) are zeroed on release
 and, best-effort, locked out of swap (`mlock`/`VirtualLock`) for as long
@@ -334,13 +337,12 @@ header `tfhe/cipher.hpp` (see
 reaching into the subdirectory it pulls in for you:
 
 ```cpp
-#include <random>
-
 #include "primitive.hpp"
 
 #include "tfhe/cipher.hpp"
 #include "tfhe/gate/hom_and.hpp"
 #include "tfhe/params.hpp"
+#include "tfhe/utility/random_generator.hpp"
 
 // 128-bit-security dimensions (see gate_bootstrap_test.cpp).
 using Torus = ModTorus<32>;
@@ -394,7 +396,7 @@ class Party {
 };
 
 int main() {
-  std::mt19937 eng{std::random_device{}()};
+  SecureRandomEngine eng;
 
   Party party(eng);
 
