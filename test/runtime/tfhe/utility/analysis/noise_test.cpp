@@ -293,7 +293,8 @@ TEST(NoiseFormulaTest, KeySwitchCombinesSrcBoundAndKeyNoise) {
   double bound = NoisePolicy<tfhe::leveled::KeySwitch<Src, Dst, Kst>>::compute(
       &tracker, src, ksk);
 
-  double expected = e_src + (static_cast<double>(srcN) * t * (K / 2)) * e_ksk +
+  double expected = e_src +
+                    (static_cast<double>(srcN) * t * (0.5 * K)) * e_ksk +
                     srcN * Eps(Kbit, t);
   EXPECT_DOUBLE_EQ(bound, ExpectedBound(expected));
 }
