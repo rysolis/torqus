@@ -11,6 +11,7 @@
 #include "algebra/rotate.hpp"
 #include "algebra/vector.hpp"
 
+#include "tfhe/concept/backend.hpp"
 #include "tfhe/concept/tfhe.hpp"
 #include "tfhe/math/modswitch.hpp"
 #include "tfhe/operation/bootstrap/primitives/cmux.hpp"
@@ -20,8 +21,11 @@
 
 namespace tfhe::bootstrap {
 
-template <typename Lwe, typename Rlwe, typename Decomp>
-  requires tlwe_concept<Lwe> && trlwe_concept<Rlwe> && decompose_concept<Decomp>
+template <typename Lwe, typename Rlwe, typename Decomp,
+          template <typename, typename> class ExtProd = ExternalProduct>
+  requires tlwe_concept<Lwe> && trlwe_concept<Rlwe> &&
+           decompose_concept<Decomp> &&
+           external_product_concept<ExtProd<Rlwe, Decomp>, Rlwe, Lwe::n>
 class BlindRotate {
   static constexpr uint32_t n = Lwe::n;
 
@@ -32,9 +36,12 @@ class BlindRotate {
   static constexpr uint32_t l = Decomp::l;
 
  public:
+  using bootstrap_key_type =
+      typename ExtProd<Rlwe, Decomp>::template bootstrap_key_type<n>;
+
   static TRLWE<Torus, N> exec_impl(const TRLWE<Torus, N>& tv,
                                    const Vector<ModInt<M>, n + 1>& amount,
-                                   const BootstrapKey<Torus, N, l, n>& bk) {
+                                   const bootstrap_key_type& bk) {
     // rotate() takes its amount as uint32_t, which M (always a small
     // power of two, at most 2 * the ring dimension N) fits comfortably
     // regardless of ModInt<M>'s own Word -- (-b.value()) mod M is the
@@ -50,7 +57,7 @@ class BlindRotate {
       TRLWE<Torus, N> cand1(rotate(cand0.a(), ai_amount),
                             rotate(cand0.b(), ai_amount));
 
-      cand0 = CMux<Rlwe, Decomp>::exec_impl(bk[i], cand0, cand1);
+      cand0 = CMux<Rlwe, Decomp, ExtProd>::exec_impl(bk[i], cand0, cand1);
     }
     return cand0;
   }

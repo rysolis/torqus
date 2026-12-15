@@ -5,6 +5,7 @@
 #define TFHE_CIRCUIT_RESLOT_HPP
 
 #include "tfhe/cipher/cipher.hpp"
+#include "tfhe/concept/backend.hpp"
 #include "tfhe/operation/bootstrap/gate_bootstrap.hpp"
 #include "tfhe/operation/bootstrap/reslot.hpp"
 #include "tfhe/structure/ciphertext/tlwe.hpp"
@@ -26,9 +27,10 @@
 // detected from Backend -- Backend must actually provide the
 // Kst-templated overload when FuseKeySwitch is true.
 //
-// Takes the BootstrapKey/KeySwitchKey directly -- a caller just passes its
-// own key values straight through. Holds raw pointers to both (not
-// copies) -- the referenced keys must outlive this Reslot.
+// Takes Backend's bootstrap_key_type and the KeySwitchKey directly -- a
+// caller just passes its own key values straight through. Holds raw
+// pointers to both (not copies) -- the referenced keys must outlive this
+// Reslot.
 namespace tfhe::circuit {
 
 template <uint32_t InResolution, uint32_t OutResolution, typename Lwe,
@@ -45,11 +47,17 @@ class Reslot {
   static constexpr uint32_t N = Rlwe::N;
 
   static constexpr uint32_t l = Decomp::l;
+
+  static_assert(gate_backend_concept<Backend<Lwe, Rlwe, Decomp>, Lwe, Rlwe>,
+                "Backend<Lwe, Rlwe, Decomp> must provide bootstrap_key_type "
+                "and exec_impl(mu, tv, tlwe, bk)");
+
+  using bootstrap_key_type =
+      typename Backend<Lwe, Rlwe, Decomp>::bootstrap_key_type;
   static constexpr uint32_t t = Kst::t;
 
   Reslot() = default;
-  Reslot(const BootstrapKey<rTorus, N, l, n>& bk,
-         const KeySwitchKey<Torus, n, t, N>& ksk)
+  Reslot(const bootstrap_key_type& bk, const KeySwitchKey<Torus, n, t, N>& ksk)
       : bk_(&bk), ksk_(&ksk) {}
 
   Cipher<Lwe, Rlwe> exec(const Cipher<Lwe, Rlwe>& bit) const {
@@ -74,7 +82,7 @@ class Reslot {
   }
 
  private:
-  const BootstrapKey<rTorus, N, l, n>* bk_;
+  const bootstrap_key_type* bk_;
   const KeySwitchKey<Torus, n, t, N>* ksk_;
 };
 

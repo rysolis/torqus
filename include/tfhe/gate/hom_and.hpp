@@ -6,6 +6,7 @@
 
 #include <cstdint>
 
+#include "tfhe/concept/backend.hpp"
 #include "tfhe/concept/tfhe.hpp"
 #include "tfhe/operation/bootstrap/gate_bootstrap.hpp"
 #include "tfhe/operation/leveled/add.hpp"
@@ -29,6 +30,10 @@
 // here); a program can still hold software- and hardware-backed Circuit
 // instances side by side, they're just different types.
 //
+// The bootstrap key's type is Backend's bootstrap_key_type, so a Backend
+// that works on a pre-transformed key (e.g. one in the NTT domain) takes
+// that key here directly.
+//
 // The second exec_impl overload calls Backend's own Kst-templated
 // exec_impl instead (see gate_bootstrap.hpp) -- an explicit choice by the
 // caller (BinaryExpansion), not something detected from Backend.
@@ -47,9 +52,16 @@ class HomAnd {
 
   static constexpr uint32_t l = Decomp::l;
 
+  static_assert(gate_backend_concept<Backend<Lwe, Rlwe, Decomp>, Lwe, Rlwe>,
+                "Backend<Lwe, Rlwe, Decomp> must provide bootstrap_key_type "
+                "and exec_impl(mu, tv, tlwe, bk)");
+
+  using bootstrap_key_type =
+      typename Backend<Lwe, Rlwe, Decomp>::bootstrap_key_type;
+
   static TLWE<rTorus, N> exec_impl(const TLWE<Torus, n>& c1,
                                    const TLWE<Torus, n>& c2,
-                                   const BootstrapKey<rTorus, N, l, n>& bk) {
+                                   const bootstrap_key_type& bk) {
     static constexpr Torus mu(1u, 4u);
     TRLWE<rTorus, N> tv;
     tv.b() = testvector::generate<rTorus, N>(rTorus(mu.value() >> 1u));
@@ -67,7 +79,7 @@ class HomAnd {
     requires kst_concept<Kst>
   static TLWE<Torus, n> exec_impl(
       const TLWE<Torus, n>& c1, const TLWE<Torus, n>& c2,
-      const BootstrapKey<rTorus, N, l, n>& bk,
+      const bootstrap_key_type& bk,
       const KeySwitchKey<Torus, n, Kst::t, N>& ksk) {
     static constexpr Torus mu(1u, 4u);
     TRLWE<rTorus, N> tv;

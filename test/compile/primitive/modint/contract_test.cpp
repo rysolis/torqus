@@ -14,3 +14,6 @@ static_assert(!std::convertible_to<ModInt<(1u << 31) - 1>::raw_value_type,
 static_assert(explicitly_convertible_to_concept<
               ModInt<(1u << 31) - 1>::raw_value_type, ModInt<(1u << 31) - 1>>);
 // ==================================
+// Any modulus that fits in Word is accepted.
+static_assert(primitive_concept<ModInt<0xFFFFFFFFu, uint32_t>>);
+static_assert(primitive_concept<ModInt<0xFFFFFFFFFFFFFFFFu, uint64_t>>);

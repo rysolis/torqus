@@ -6,6 +6,7 @@
 
 #include <cstdint>
 
+#include "tfhe/concept/backend.hpp"
 #include "tfhe/operation/bootstrap/gate_bootstrap.hpp"
 #include "tfhe/operation/leveled/add.hpp"
 #include "tfhe/structure/ciphertext/tlwe.hpp"
@@ -40,9 +41,16 @@ class HomXor {
 
   static constexpr uint32_t l = Decomp::l;
 
+  static_assert(gate_backend_concept<Backend<Lwe, Rlwe, Decomp>, Lwe, Rlwe>,
+                "Backend<Lwe, Rlwe, Decomp> must provide bootstrap_key_type "
+                "and exec_impl(mu, tv, tlwe, bk)");
+
+  using bootstrap_key_type =
+      typename Backend<Lwe, Rlwe, Decomp>::bootstrap_key_type;
+
   static TLWE<rTorus, N> exec_impl(const TLWE<Torus, n>& c1,
                                    const TLWE<Torus, n>& c2,
-                                   const BootstrapKey<rTorus, N, l, n>& bk) {
+                                   const bootstrap_key_type& bk) {
     static constexpr Torus mu(1u, 4u);
     TRLWE<rTorus, N> tv;
     tv.b() = testvector::generate<rTorus, N>(rTorus(mu.value() >> 1u));

@@ -1,5 +1,7 @@
 #include <gtest/gtest.h>
 
+#include <limits>
+
 #include "primitive/modint.hpp"
 
 namespace modint_arithmetic_test {
@@ -10,7 +12,22 @@ struct Ctx2 {
   using modint_type = ModInt<12289>;
 };
 
-using TestContexts = ::testing::Types<Ctx1, Ctx2>;
+struct Ctx3 {
+  // Largest modulus whose operator+= needs no carry check.
+  using modint_type =
+      ModInt<(std::numeric_limits<torqus_default_word_t>::max() >> 1) + 1>;
+};
+struct Ctx4 {
+  // Largest prime below 2^32, or the Goldilocks prime 2^64 - 2^32 + 1.
+  using modint_type =
+      ModInt<sizeof(torqus_default_word_t) == 8 ? 0xFFFFFFFF00000001u
+                                                : 4294967291u>;
+};
+struct Ctx5 {
+  using modint_type = ModInt<std::numeric_limits<torqus_default_word_t>::max()>;
+};
+
+using TestContexts = ::testing::Types<Ctx1, Ctx2, Ctx3, Ctx4, Ctx5>;
 }  // namespace modint_arithmetic_test
 
 template <typename Ctx>
@@ -28,6 +45,7 @@ class ModIntArithmeticTest : public ::testing::Test {
         {Zp(1), Zp(2)},
         {Zp(Zp::raw_max()), Zp(1)},
         {Zp(0), Zp(Zp::raw_max())},
+        {Zp(Zp::raw_max()), Zp(Zp::raw_max())},
     };
   }
 };
@@ -42,10 +60,11 @@ TYPED_TEST(ModIntArithmeticTest, Addition) {
 
     Zp res = lhs + rhs;
 
+    // Written so that no intermediate exceeds the modulus.
     Zp ref = [&lhs, &rhs]() {
-      return Zp((static_cast<typename Zp::raw_value_type>(lhs) +
-                 static_cast<typename Zp::raw_value_type>(rhs)) %
-                Zp::mod);
+      const auto a = lhs.value();
+      const auto b = rhs.value();
+      return Zp(a >= Zp::mod - b ? a - (Zp::mod - b) : a + b);
     }();
 
     EXPECT_EQ(static_cast<typename Zp::raw_value_type>(ref),
@@ -63,8 +82,8 @@ TYPED_TEST(ModIntArithmeticTest, Subtraction) {
 
     Zp ref = [&lhs, &rhs]() {
       if (lhs.value() < rhs.value()) {
-        return Zp(static_cast<typename Zp::raw_value_type>(lhs) + Zp::mod -
-                  static_cast<typename Zp::raw_value_type>(rhs));
+        return Zp(Zp::mod - (static_cast<typename Zp::raw_value_type>(rhs) -
+                             static_cast<typename Zp::raw_value_type>(lhs)));
       } else {
         return Zp(static_cast<typename Zp::raw_value_type>(lhs) -
                   static_cast<typename Zp::raw_value_type>(rhs));
@@ -74,4 +93,30 @@ TYPED_TEST(ModIntArithmeticTest, Subtraction) {
     EXPECT_EQ(static_cast<typename Zp::raw_value_type>(ref),
               static_cast<typename Zp::raw_value_type>(res));
   }
+}
+
+// p - 1 squared overflows Word, so the product must be reduced in a wider
+// type to get (p - 1)^2 = 1 mod p.
+TEST(ModIntMultiplicationTest, UIntTimesModIntNegativeOneSquared) {
+  using Zp = ModInt<998244353>;
+  EXPECT_EQ(1u, (UInt(998244352u) * Zp(998244352u)).value());
+}
+
+TEST(ModIntMultiplicationTest, UIntTimesModIntMatchesWideReference) {
+  using Zp = ModInt<12289>;
+  for (uint32_t a : {0u, 1u, 12288u, 70000u}) {
+    for (uint32_t b : {0u, 1u, 6144u, 12288u}) {
+      const auto expected =
+          static_cast<uint32_t>(static_cast<uint64_t>(a) * b % Zp::mod);
+      EXPECT_EQ(expected, (UInt(a) * Zp(b)).value());
+    }
+  }
+}
+
+TEST(ModIntMultiplicationTest, UIntTimesModInt64BitWord) {
+  using Zp = ModInt<(uint64_t{1} << 62) - 57, uint64_t>;
+  const UInt a(UInt::raw_max());
+  const uint64_t a_mod = uint64_t{UInt::raw_max()} % Zp::mod;
+  // a * (p - 1) = -a mod p
+  EXPECT_EQ((Zp::mod - a_mod) % Zp::mod, (a * Zp(Zp::mod - 1)).value());
 }

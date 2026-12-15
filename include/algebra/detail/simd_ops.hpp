@@ -81,9 +81,13 @@ struct simd_ops<ModInt<P, Word>> {
     } else {
       typename Lane::vec modv = Lane::broadcast(static_cast<uint32_t>(P));
       for (; i + Lane::width <= n; i += Lane::width) {
-        auto sum = Lane::add(Lane::load(dst + i), Lane::load(src + i));
-        auto reduce = Lane::bit_and(modv, Lane::ge(sum, modv));
-        Lane::store(dst + i, Lane::sub(sum, reduce));
+        auto a = Lane::load(dst + i);
+        auto sum = Lane::add(a, Lane::load(src + i));
+        auto over = Lane::ge(sum, modv);
+        if constexpr (ModInt<P, Word>::add_may_carry) {
+          over = Lane::bit_or(over, Lane::lt(sum, a));
+        }
+        Lane::store(dst + i, Lane::sub(sum, Lane::bit_and(modv, over)));
       }
     }
   }

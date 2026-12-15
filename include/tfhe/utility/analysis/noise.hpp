@@ -42,6 +42,12 @@ struct NoisePolicy<tfhe::leveled::Sub<Params>> {
   }
 };
 
+// The bootstrap policies below cover any PolyMul or ExtProd swapped in (see
+// external_product.hpp, gate_bootstrap.hpp) as long as it computes the
+// exact product on the standard key: a pre-transformed key doesn't match
+// compute()'s TRGSW/BootstrapKey parameters, and the rounding error of an
+// approximate (e.g. floating-point FFT) product isn't in these bounds.
+//
 // Theorem 3.13 (Worst-case External Product, Chillotti et al., "TFHE: Fast
 // Fully Homomorphic Encryption over the Torus", eprint.iacr.org/2018/421),
 // specialized to this codebase's k=1 (single-mask TRLWE/TRGSW):
@@ -49,9 +55,10 @@ struct NoisePolicy<tfhe::leveled::Sub<Params>> {
 //                           + ||muA||_1*(1+kN)*eps + ||muA||_1*||Err(b)||_inf
 // with beta=B/2 (Lemma 3.7's gadget quality) and ||muA||_1 <= 1 for a
 // bit-message TRGSW A (here `lhs`).
-template <typename Rlwe, typename Decomp>
+template <typename Rlwe, typename Decomp, typename PolyMul>
   requires trlwe_concept<Rlwe> && decompose_concept<Decomp>
-struct NoisePolicy<tfhe::bootstrap::ExternalProduct<Rlwe, Decomp>> {
+struct NoisePolicy<
+    tfhe::bootstrap::BasicExternalProduct<Rlwe, Decomp, PolyMul>> {
   static constexpr uint32_t N = Rlwe::N;
   static constexpr uint32_t B = Decomp::B;
   static constexpr uint32_t l = Decomp::l;
@@ -75,9 +82,10 @@ struct NoisePolicy<tfhe::bootstrap::ExternalProduct<Rlwe, Decomp>> {
 // Lemma 3.16 (CMux gate), k=1:
 //   ||Err(CMux(C,d1,d0))||_inf <= max(||Err(d0)||_inf,||Err(d1)||_inf) + eta(C)
 //   eta(C) = (k+1)*l*N*beta*||Err(C)||_inf + (kN+1)*eps
-template <typename Rlwe, typename Decomp>
+template <typename Rlwe, typename Decomp,
+          template <typename, typename> class ExtProd>
   requires trlwe_concept<Rlwe> && decompose_concept<Decomp>
-struct NoisePolicy<tfhe::bootstrap::CMux<Rlwe, Decomp>> {
+struct NoisePolicy<tfhe::bootstrap::CMux<Rlwe, Decomp, ExtProd>> {
   static constexpr uint32_t N = Rlwe::N;
   static constexpr uint32_t B = Decomp::B;
   static constexpr uint32_t l = Decomp::l;
@@ -109,9 +117,10 @@ struct NoisePolicy<tfhe::bootstrap::CMux<Rlwe, Decomp>> {
 // theorem for gate bootstrapping (Theorem 6.2/Algorithm 9): the
 // accumulator's starting test vector v is a noiseless trivial plaintext
 // polynomial, never an encrypted ciphertext.
-template <typename Lwe, typename Rlwe, typename Decomp>
+template <typename Lwe, typename Rlwe, typename Decomp,
+          template <typename, typename> class ExtProd>
   requires tlwe_concept<Lwe> && trlwe_concept<Rlwe> && decompose_concept<Decomp>
-struct NoisePolicy<tfhe::bootstrap::BlindRotate<Lwe, Rlwe, Decomp>> {
+struct NoisePolicy<tfhe::bootstrap::BlindRotate<Lwe, Rlwe, Decomp, ExtProd>> {
   static constexpr uint32_t n = Lwe::n;
   using Torus = typename Rlwe::torus_type;
   static constexpr uint32_t N = Rlwe::N;
@@ -145,9 +154,11 @@ struct NoisePolicy<tfhe::bootstrap::BlindRotate<Lwe, Rlwe, Decomp>> {
 // happens at the call site instead (e.g. a downstream consumer composing
 // E(seal) = E(GateBootstrap) + E(KeySwitch)), so this Op's own analysis
 // stays Theorem 6.2's, without Theorem 6.3's extra key-switch terms.
-template <typename Lwe, typename Rlwe, typename Decomp>
+template <typename Lwe, typename Rlwe, typename Decomp,
+          template <typename, typename> class ExtProd>
   requires tlwe_concept<Lwe> && trlwe_concept<Rlwe> && decompose_concept<Decomp>
-struct NoisePolicy<tfhe::bootstrap::GateBootstrap<Lwe, Rlwe, Decomp>> {
+struct NoisePolicy<
+    tfhe::bootstrap::BasicGateBootstrap<Lwe, Rlwe, Decomp, ExtProd>> {
   using Torus = typename Lwe::torus_type;
   static constexpr uint32_t n = Lwe::n;
   using rTorus = typename Rlwe::torus_type;

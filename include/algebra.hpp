@@ -5,6 +5,7 @@
 #define ALGEBRA_HPP
 
 #include "algebra/poly.hpp"
+#include "algebra/poly_mul.hpp"
 #include "algebra/vector.hpp"
 
 #endif
