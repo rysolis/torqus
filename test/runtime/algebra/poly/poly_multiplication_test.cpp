@@ -79,3 +79,29 @@ TYPED_TEST(MultiplicationTest, DoubleApply) {
   EXPECT_EQ(expected.size(), result.size());
   EXPECT_EQ(expected, result);
 }
+
+TYPED_TEST(MultiplicationTest, AssignOverwrites) {
+  using Ctx = TypeParam;
+  using Torus = typename Ctx::Torus;
+  Poly<UInt, Ctx::N> lhs{UInt(1), UInt(0), UInt(0), UInt(0)};
+  Poly<Torus, Ctx::N> rhs{Torus(2), Torus(2), Torus(2), Torus(2)};
+
+  Poly<Torus, Ctx::N> expected{Torus(2), Torus(2), Torus(2), Torus(2)};
+  Poly<Torus, Ctx::N> result{Torus(100), Torus(100), Torus(100), Torus(100)};
+  result = negacyclic_convolution(lhs, rhs);
+
+  EXPECT_EQ(expected, result);
+}
+
+TYPED_TEST(MultiplicationTest, AssignAliasedOperand) {
+  using Ctx = TypeParam;
+  using Torus = typename Ctx::Torus;
+  Poly<UInt, Ctx::N> lhs{UInt(0), UInt(1), UInt(0), UInt(0)};
+  Poly<Torus, Ctx::N> result{Torus(5), Torus(6), Torus(7), Torus(8)};
+
+  Poly<Torus, Ctx::N> expected{Torus(Torus::raw_max() - 7), Torus(5), Torus(6),
+                               Torus(7)};
+  result = negacyclic_convolution(lhs, result);
+
+  EXPECT_EQ(expected, result);
+}

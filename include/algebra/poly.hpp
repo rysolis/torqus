@@ -10,6 +10,7 @@
 #include <iostream>
 #include <ranges>
 #include <type_traits>
+#include <utility>
 
 #include "primitive/concept/convertible.hpp"
 
@@ -74,15 +75,9 @@ class Poly : private Container<Poly<T, Size>, T, Size, true> {
       { std::derived_from<Expr, expr_tag> };
     }
   Poly& operator=(const Expr& expr) {
-    accumulate_expr(
-        expr,
-        [](auto x, const auto& y) {
-          x = static_cast<value_type>(x) + static_cast<value_type>(y);
-        },
-        [](auto x, const auto& y) {
-          x = static_cast<value_type>(x) - static_cast<value_type>(y);
-        });
-    return *this;
+    // expr may reference *this, so evaluate into a temporary first.
+    Poly tmp(expr);
+    return *this = std::move(tmp);
   }
 
   template <typename Expr>
