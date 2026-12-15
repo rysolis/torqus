@@ -6,7 +6,9 @@
 #include "algebra/vector.hpp"
 
 namespace vector_arithmetic_test {
-using TestContexts = ::testing::Types<ModInt<7>, ModInt<32>, ModTorus<16>>;
+using TestContexts =
+    ::testing::Types<ModInt<7>, ModInt<32>, ModInt<4294967291u, uint32_t>,
+                     ModTorus<16>>;
 }
 
 template <typename T>
@@ -19,7 +21,7 @@ TYPED_TEST_SUITE(VectorArithmeticTest, vector_arithmetic_test::TestContexts);
 // b is constant at raw_max() (i.e. -1 mod P), so a[i] + b[i] wraps past the
 // modulus for every i except i == 0, while a[i] - b[i] stays in range for
 // every i -- values are picked so neither direction depends on which of
-// the three moduli (7, 32, 65536) is in play. Vector has no operator==, so
+// the moduli is in play. Vector has no operator==, so
 // elements are compared one at a time, as in vector_test.cpp.
 TYPED_TEST(VectorArithmeticTest, OperatorPlusEquals_ReducesAcrossChunkAndTail) {
   using T = TypeParam;
@@ -88,4 +90,22 @@ TYPED_TEST(VectorArithmeticTest, FreeOperatorMinus_ReducesAcrossChunkAndTail) {
   EXPECT_EQ(T(4), diff[3]);
   EXPECT_EQ(T(5), diff[4]);
   EXPECT_EQ(T(6), diff[5]);
+}
+
+// raw_max() + raw_max() overflows uint32_t for a modulus above 2^31, in both
+// the vectorized chunk and the scalar tail.
+TEST(VectorArithmeticFullWidthTest, PlusEquals_CarryPastWordIsReduced) {
+  using T = ModInt<4294967291u, uint32_t>;
+
+  Vector<T, 6> a{T(T::raw_max()), T(T::raw_max()), T(T::raw_max()),
+                 T(T::raw_max()), T(T::raw_max()), T(1)};
+  Vector<T, 6> b{T(T::raw_max()), T(T::raw_max()), T(T::raw_max()),
+                 T(T::raw_max()), T(T::raw_max()), T(T::raw_max())};
+
+  a += b;
+
+  for (size_t i = 0; i < 5; ++i) {
+    EXPECT_EQ(T(T::raw_max() - 1), a[i]);
+  }
+  EXPECT_EQ(T(0), a[5]);
 }

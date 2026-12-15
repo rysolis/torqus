@@ -27,6 +27,11 @@ class ModInt {
                 "P must fit within Word, or be 0 (meaning natural "
                 "wraparound at Word's own width)");
 
+  // Above this, the sum of two reduced values can overflow Word, so
+  // operator+= must also check for a carry.
+  static constexpr bool add_may_carry =
+      P > (std::numeric_limits<raw_value_type>::max() >> 1) + 1;
+
   static constexpr raw_value_type mod = static_cast<raw_value_type>(P);
 
   constexpr ModInt() noexcept = default;
@@ -51,11 +56,15 @@ class ModInt {
     if constexpr (mod == 0) {
       value_ += rhs.value_;
     } else {
-      static_assert(mod <= std::numeric_limits<raw_value_type>::max() << 1,
-                    "mod is too large for addition");
-      value_ += rhs.value_;
-      raw_value_type mask = -static_cast<raw_value_type>(value_ >= mod);
-      value_ -= (mod & mask);
+      const raw_value_type sum = value_ + rhs.value_;
+      bool reduce = sum >= mod;
+      if constexpr (add_may_carry) {
+        // On a carry the true sum is sum + 2^bits, so sum - mod (mod
+        // 2^bits) is still the reduced result.
+        reduce |= sum < value_;
+      }
+      raw_value_type mask = -static_cast<raw_value_type>(reduce);
+      value_ = sum - (mod & mask);
     }
     return *this;
   }
@@ -102,11 +111,38 @@ inline constexpr ModInt<P, Word> operator-(const ModInt<P, Word>& x) noexcept {
   return ModInt<P, Word>(0) - x;
 }
 
+namespace modint_detail {
+
+template <typename Word>
+struct double_width;
+
+template <>
+struct double_width<uint32_t> {
+  using type = uint64_t;
+};
+
+template <>
+struct double_width<uint64_t> {
+  __extension__ typedef unsigned __int128 type;
+};
+
+}  // namespace modint_detail
+
+// The product is taken in twice Word's width, so it is reduced exactly for
+// any P, not only for P dividing 2^(bits of Word).
 template <uint64_t P, typename Word>
 inline constexpr ModInt<P, Word> operator*(
     UInt lhs, const ModInt<P, Word>& rhs) noexcept {
-  return ModInt<P, Word>(
-      static_cast<typename ModInt<P, Word>::raw_value_type>(lhs) * rhs.value());
+  using Wide = typename modint_detail::double_width<Word>::type;
+  constexpr Word mod = ModInt<P, Word>::mod;
+
+  const auto raw = static_cast<UInt::raw_value_type>(lhs);
+  if constexpr (mod == 0) {
+    return ModInt<P, Word>(static_cast<Word>(raw) * rhs.value());
+  } else {
+    const Wide prod = static_cast<Wide>(raw % mod) * rhs.value();
+    return ModInt<P, Word>(static_cast<Word>(prod % mod));
+  }
 }
 
 #endif  // PRIMITIVE_MODINT_HPP

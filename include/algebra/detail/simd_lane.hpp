@@ -57,6 +57,7 @@ struct ScalarLane {
     return a < b ? ~uint32_t{0} : uint32_t{0};
   }
   static vec bit_and(vec a, vec b) noexcept { return a & b; }
+  static vec bit_or(vec a, vec b) noexcept { return a | b; }
 };
 
 #if TORQUS_SIMD_NEON_ENABLED
@@ -74,6 +75,7 @@ struct NeonLane {
   static vec ge(vec a, vec b) noexcept { return vcgeq_u32(a, b); }
   static vec lt(vec a, vec b) noexcept { return vcltq_u32(a, b); }
   static vec bit_and(vec a, vec b) noexcept { return vandq_u32(a, b); }
+  static vec bit_or(vec a, vec b) noexcept { return vorrq_u32(a, b); }
 };
 #endif
 
