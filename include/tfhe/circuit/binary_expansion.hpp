@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "tfhe/cipher/cipher.hpp"
+#include "tfhe/concept/backend.hpp"
 #include "tfhe/gate/hom_and.hpp"
 #include "tfhe/gate/hom_and_not.hpp"
 #include "tfhe/operation/bootstrap/gate_bootstrap.hpp"
@@ -42,9 +43,10 @@
 // usual. An explicit choice, not detected from Backend -- Backend must
 // actually provide the Kst-templated overload when FuseKeySwitch is true.
 //
-// Takes the BootstrapKey/KeySwitchKey directly -- a caller just passes its
-// own key values straight through. Holds raw pointers to both (not
-// copies) -- the referenced keys must outlive this BinaryExpansion.
+// Takes Backend's bootstrap_key_type and the KeySwitchKey directly -- a
+// caller just passes its own key values straight through. Holds raw
+// pointers to both (not copies) -- the referenced keys must outlive this
+// BinaryExpansion.
 namespace tfhe::circuit {
 
 template <uint32_t H, typename Lwe, typename Rlwe, typename Decomp,
@@ -61,12 +63,19 @@ class BinaryExpansion {
   static constexpr uint32_t N = Rlwe::N;
 
   static constexpr uint32_t l = Decomp::l;
+
+  static_assert(gate_backend_concept<Backend<Lwe, Rlwe, Decomp>, Lwe, Rlwe>,
+                "Backend<Lwe, Rlwe, Decomp> must provide bootstrap_key_type "
+                "and exec_impl(mu, tv, tlwe, bk)");
+
+  using bootstrap_key_type =
+      typename Backend<Lwe, Rlwe, Decomp>::bootstrap_key_type;
   static constexpr uint32_t t = Kst::t;
 
   static constexpr uint32_t k = std::bit_width(H - 1);
 
   BinaryExpansion() = default;
-  BinaryExpansion(const BootstrapKey<rTorus, N, l, n>& bk,
+  BinaryExpansion(const bootstrap_key_type& bk,
                   const KeySwitchKey<Torus, n, t, N>& ksk)
       : bk_(&bk), ksk_(&ksk) {}
 
@@ -130,7 +139,7 @@ class BinaryExpansion {
     return {exec_slot_impl(static_cast<uint32_t>(Hs), v)...};
   }
 
-  const BootstrapKey<rTorus, N, l, n>* bk_;
+  const bootstrap_key_type* bk_;
   const KeySwitchKey<Torus, n, t, N>* ksk_;
 };
 

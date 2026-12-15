@@ -6,6 +6,7 @@
 
 #include <cstdint>
 
+#include "tfhe/concept/backend.hpp"
 #include "tfhe/concept/tfhe.hpp"
 #include "tfhe/operation/bootstrap/gate_bootstrap.hpp"
 #include "tfhe/operation/leveled/add.hpp"
@@ -48,9 +49,16 @@ class Reslot {
 
   static constexpr uint32_t l = Decomp::l;
 
+  static_assert(gate_backend_concept<Backend<Lwe, Rlwe, Decomp>, Lwe, Rlwe>,
+                "Backend<Lwe, Rlwe, Decomp> must provide bootstrap_key_type "
+                "and exec_impl(mu, tv, tlwe, bk)");
+
+  using bootstrap_key_type =
+      typename Backend<Lwe, Rlwe, Decomp>::bootstrap_key_type;
+
   template <uint32_t InResolution, uint32_t OutResolution>
   static TLWE<rTorus, N> exec_impl(const TLWE<Torus, n>& c,
-                                   const BootstrapKey<rTorus, N, l, n>& bk) {
+                                   const bootstrap_key_type& bk) {
     static_assert(InResolution % 2 == 0,
                   "Reslot needs InResolution/2 doublings of the input to "
                   "land its true value exactly on 1/2; an odd InResolution "
@@ -76,7 +84,7 @@ class Reslot {
   template <uint32_t InResolution, uint32_t OutResolution, typename Kst>
     requires kst_concept<Kst>
   static TLWE<Torus, n> exec_impl(
-      const TLWE<Torus, n>& c, const BootstrapKey<rTorus, N, l, n>& bk,
+      const TLWE<Torus, n>& c, const bootstrap_key_type& bk,
       const KeySwitchKey<Torus, n, Kst::t, N>& ksk) {
     static_assert(InResolution % 2 == 0,
                   "Reslot needs InResolution/2 doublings of the input to "

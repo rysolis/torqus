@@ -15,6 +15,7 @@
 #include "tfhe/concept/tfhe.hpp"
 #include "tfhe/math/modswitch.hpp"
 #include "tfhe/operation/bootstrap/blindrotate.hpp"
+#include "tfhe/operation/bootstrap/primitives/external_product.hpp"
 #include "tfhe/operation/leveled/add.hpp"
 #include "tfhe/operation/leveled/key_switch.hpp"
 #include "tfhe/operation/leveled/sample_extract.hpp"
@@ -45,8 +46,17 @@ constexpr ModInt<M> mod_switch(const ModTorus<QBit, Word>& t) {
 
 namespace tfhe::bootstrap {
 
-template <typename Lwe, typename Rlwe, typename Decomp>
-class GateBootstrap {
+// ExtProd is the external product inside BlindRotate's CMux; replacing it
+// (e.g. with an NTT-based one) changes nothing else in the bootstrap. It
+// also decides bootstrap_key_type, the key every exec_impl here takes.
+//
+// Gates and circuits take a Backend with exactly <Lwe, Rlwe, Decomp>, so
+// pass a variant through an alias template:
+//   template <typename L, typename R, typename D>
+//   using NttGateBootstrap = BasicGateBootstrap<L, R, D, NttExternalProduct>;
+template <typename Lwe, typename Rlwe, typename Decomp,
+          template <typename, typename> class ExtProd>
+class BasicGateBootstrap {
  public:
   using Torus = typename Lwe::torus_type;
   static constexpr uint32_t n = Lwe::n;
@@ -57,11 +67,14 @@ class GateBootstrap {
 
   static constexpr uint32_t l = Decomp::l;
 
+  using bootstrap_key_type =
+      typename BlindRotate<Lwe, Rlwe, Decomp, ExtProd>::bootstrap_key_type;
+
   // Bootstrap only -- returns the Rlwe-dimension result. KeySwitch is the
   // caller's job (see HomAnd/HomAndNot/BinaryExpansion's own materialize()).
   static TLWE<rTorus, N> exec_impl(const rTorus mu, const TRLWE<rTorus, N>& tv,
                                    const TLWE<Torus, n>& tlwe,
-                                   const BootstrapKey<rTorus, N, l, n>& bk) {
+                                   const bootstrap_key_type& bk) {
     // convert TLWE to Vector<ModInt<M>>
     Vector<ModInt<M>, n + 1> amount;
     for (size_t i = 0; i < n; ++i) {
@@ -71,7 +84,7 @@ class GateBootstrap {
 
     // BlindRotate
     TRLWE<rTorus, N> rot =
-        BlindRotate<Lwe, Rlwe, Decomp>::exec_impl(tv, amount, bk);
+        BlindRotate<Lwe, Rlwe, Decomp, ExtProd>::exec_impl(tv, amount, bk);
 
     // prepare offset
     TLWE<rTorus, N> offset;
@@ -90,12 +103,15 @@ class GateBootstrap {
     requires kst_concept<Kst>
   static TLWE<Torus, n> exec_impl(
       const rTorus mu, const TRLWE<rTorus, N>& tv, const TLWE<Torus, n>& tlwe,
-      const BootstrapKey<rTorus, N, l, n>& bk,
+      const bootstrap_key_type& bk,
       const KeySwitchKey<Torus, n, Kst::t, N>& ksk) {
     return leveled::KeySwitch<ExtractedLwe<Rlwe>, Lwe, Kst>::exec_impl(
         exec_impl(mu, tv, tlwe, bk), ksk);
   }
 };
+
+template <typename Lwe, typename Rlwe, typename Decomp>
+using GateBootstrap = BasicGateBootstrap<Lwe, Rlwe, Decomp, ExternalProduct>;
 
 }  // namespace tfhe::bootstrap
 
