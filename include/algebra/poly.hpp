@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <cassert>
+#include <concepts>
 #include <functional>
 #include <iostream>
 #include <ranges>
@@ -55,9 +56,7 @@ class Poly : private Container<Poly<T, Size>, T, Size, true> {
   }
 
   template <typename Expr>
-    requires requires(Expr& expr) {
-      { std::derived_from<Expr, expr_tag> };
-    }
+    requires std::derived_from<Expr, expr_tag>
   Poly(const Expr& expr) {
     std::fill(begin(), end(), typename T::raw_value_type{});
     accumulate_expr(
@@ -71,9 +70,7 @@ class Poly : private Container<Poly<T, Size>, T, Size, true> {
   }
 
   template <typename Expr>
-    requires requires(Expr& expr) {
-      { std::derived_from<Expr, expr_tag> };
-    }
+    requires std::derived_from<Expr, expr_tag>
   Poly& operator=(const Expr& expr) {
     // expr may reference *this, so evaluate into a temporary first.
     Poly tmp(expr);
@@ -81,9 +78,7 @@ class Poly : private Container<Poly<T, Size>, T, Size, true> {
   }
 
   template <typename Expr>
-    requires requires(Expr& expr) {
-      { std::derived_from<Expr, expr_tag> };
-    }
+    requires std::derived_from<Expr, expr_tag>
   Poly& operator+=(const Expr& expr) {
     accumulate_expr(
         expr,
@@ -97,9 +92,7 @@ class Poly : private Container<Poly<T, Size>, T, Size, true> {
   }
 
   template <typename Expr>
-    requires requires(Expr& expr) {
-      { std::derived_from<Expr, expr_tag> };
-    }
+    requires std::derived_from<Expr, expr_tag>
   Poly& operator-=(const Expr& expr) {
     accumulate_expr(
         expr,
@@ -147,6 +140,7 @@ inline Poly<T, Size> operator+(Poly<T, Size> lhs, const Poly<T, Size>& rhs) {
 }
 
 template <typename T, uint32_t Size, typename Expr>
+  requires std::derived_from<Expr, expr_tag>
 inline Poly<T, Size> operator+(Poly<T, Size> lhs, const Expr& rhs) {
   return lhs += rhs;
 }
@@ -158,6 +152,7 @@ inline Poly<T, Size> operator-(Poly<T, Size> lhs, const Poly<T, Size>& rhs) {
 }
 
 template <typename T, uint32_t Size, typename Expr>
+  requires std::derived_from<Expr, expr_tag>
 inline Poly<T, Size> operator-(Poly<T, Size> lhs, const Expr& rhs) {
   return lhs -= rhs;
 }
