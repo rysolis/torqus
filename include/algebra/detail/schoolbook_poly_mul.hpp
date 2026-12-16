@@ -1,16 +1,18 @@
 // Copyright 2026 Ryuhei Morita
 // SPDX-License-Identifier: Apache-2.0
 
-#ifndef ALGEBRA_DETAIL_NEGACYCLIC_CONVOLUTION_HPP
-#define ALGEBRA_DETAIL_NEGACYCLIC_CONVOLUTION_HPP
+#ifndef ALGEBRA_DETAIL_SCHOOLBOOK_POLY_MUL_HPP
+#define ALGEBRA_DETAIL_SCHOOLBOOK_POLY_MUL_HPP
 
 #include "algebra/detail/expr_trait.hpp"
 #include "algebra/poly.hpp"
 
+// The negacyclic product lhs * rhs mod (X^N + 1), evaluated directly in
+// O(N^2) when accumulated into a Poly.
 template <typename Lhs, typename Rhs>
-class NegacyclicConvolutionExpr : public expr_tag {
+class SchoolbookPolyMulExpr : public expr_tag {
  public:
-  NegacyclicConvolutionExpr(const Lhs& lhs, const Rhs& rhs)
+  SchoolbookPolyMulExpr(const Lhs& lhs, const Rhs& rhs)
       : lhs_(lhs), rhs_(rhs) {}
 
   const Lhs& lhs_;
@@ -18,20 +20,14 @@ class NegacyclicConvolutionExpr : public expr_tag {
 };
 
 template <typename Lhs, typename Rhs>
-struct evaluated_type<NegacyclicConvolutionExpr<Lhs, Rhs>> {
+struct evaluated_type<SchoolbookPolyMulExpr<Lhs, Rhs>> {
   using type = Poly<typename Rhs::value_type, Rhs::size()>;
 };
 
 template <typename Lhs, typename Rhs>
-NegacyclicConvolutionExpr<Lhs, Rhs> negacyclic_convolution(const Lhs& lhs,
-                                                           const Rhs& rhs) {
-  return NegacyclicConvolutionExpr<Lhs, Rhs>(lhs, rhs);
-}
-
-template <typename Lhs, typename Rhs>
-struct accumulate_impl<NegacyclicConvolutionExpr<Lhs, Rhs>> {
+struct accumulate_impl<SchoolbookPolyMulExpr<Lhs, Rhs>> {
   template <typename Out, typename AddOp, typename SubOp>
-  static void apply(Out& out, const NegacyclicConvolutionExpr<Lhs, Rhs>& expr,
+  static void apply(Out& out, const SchoolbookPolyMulExpr<Lhs, Rhs>& expr,
                     AddOp add_op, SubOp sub_op) {
     using lhs_type = evaluated_type_t<Lhs>;
     using rhs_type = evaluated_type_t<Rhs>;
@@ -57,4 +53,4 @@ struct accumulate_impl<NegacyclicConvolutionExpr<Lhs, Rhs>> {
   }
 };
 
-#endif  // ALGEBRA_DETAIL_NEGACYCLIC_CONVOLUTION_HPP
+#endif  // ALGEBRA_DETAIL_SCHOOLBOOK_POLY_MUL_HPP

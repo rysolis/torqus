@@ -128,7 +128,7 @@ TYPED_TEST(ExternalProductCorrectnessTest, VerifyCorrectness) {
     // Assert
     // ==================================
     // compute reference result
-    Poly<rTorus, N> ref = negacyclic_convolution(mp, rhs);
+    Poly<rTorus, N> ref = SchoolbookPolyMul::multiply(mp, rhs);
 
     // compute actual result
     Poly<rTorus, N> res = this->rlwe_runtime_.decrypt(res_ct);

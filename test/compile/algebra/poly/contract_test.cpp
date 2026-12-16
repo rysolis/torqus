@@ -7,7 +7,7 @@
 #include "primitive/torus.hpp"
 #include "primitive/uint.hpp"
 
-#include "algebra/detail/negacyclic_convolution.hpp"
+#include "algebra/detail/schoolbook_poly_mul.hpp"
 #include "algebra/poly.hpp"
 
 static_assert(std::ranges::contiguous_range<Poly<UInt, 4>>);
@@ -26,7 +26,7 @@ template <typename L, typename R>
 concept subtractable = requires(const L& l, const R& r) { l - r; };
 
 using P = Poly<ModTorus<16>, 4>;
-using ConvExpr = NegacyclicConvolutionExpr<Poly<UInt, 4>, P>;
+using ConvExpr = SchoolbookPolyMulExpr<Poly<UInt, 4>, P>;
 
 static_assert(std::constructible_from<P, const ConvExpr&>);
 static_assert(std::is_assignable_v<P&, const ConvExpr&>);

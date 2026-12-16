@@ -4,8 +4,8 @@
 #include <cstdint>
 #include <vector>
 
-#include "algebra/detail/negacyclic_convolution.hpp"
 #include "algebra/poly.hpp"
+#include "algebra/poly_mul.hpp"
 
 #include "tfhe/cipher.hpp"
 #include "tfhe/circuit/binary_expansion.hpp"
@@ -48,7 +48,7 @@ struct CountingPolyMul {
   static Poly<Torus, Size> multiply(const Poly<UInt, Size>& lhs,
                                     const Poly<Torus, Size>& rhs) {
     ++poly_mul_calls;
-    return negacyclic_convolution(lhs, rhs);
+    return SchoolbookPolyMul::multiply(lhs, rhs);
   }
 };
 
