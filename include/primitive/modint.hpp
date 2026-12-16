@@ -4,9 +4,11 @@
 #ifndef PRIMITIVE_MODINT_HPP
 #define PRIMITIVE_MODINT_HPP
 
+#include <concepts>
 #include <cstdint>
 #include <iostream>
 #include <limits>
+#include <type_traits>
 
 #include "primitive/uint.hpp"
 #include "primitive/word.hpp"
@@ -36,13 +38,23 @@ class ModInt {
 
   constexpr ModInt() noexcept = default;
 
+  // raw is reduced as the integer it denotes: a negative raw maps to its
+  // mathematical residue, and a raw wider than Word is reduced before it is
+  // narrowed.
   template <std::integral Raw>
-    requires std::convertible_to<Raw, raw_value_type>
   constexpr explicit ModInt(Raw raw = 0) noexcept {
+    using Wide = std::common_type_t<std::make_unsigned_t<Raw>, raw_value_type>;
     if constexpr (mod == 0) {
       value_ = static_cast<raw_value_type>(raw);
+    } else if constexpr (std::is_signed_v<Raw>) {
+      // Negated in unsigned arithmetic so that the minimum of Raw does not
+      // overflow.
+      const Wide magnitude =
+          raw < 0 ? Wide{0} - static_cast<Wide>(raw) : static_cast<Wide>(raw);
+      const auto r = static_cast<raw_value_type>(magnitude % mod);
+      value_ = (raw < 0 && r != 0) ? mod - r : r;
     } else {
-      value_ = static_cast<raw_value_type>(raw) % mod;
+      value_ = static_cast<raw_value_type>(static_cast<Wide>(raw) % mod);
     }
   }
 
@@ -91,7 +103,7 @@ class ModInt {
   }
 
  private:
-  raw_value_type value_;
+  raw_value_type value_ = 0;
 };
 
 template <uint64_t P, typename Word>

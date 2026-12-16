@@ -120,3 +120,36 @@ TEST(ModIntMultiplicationTest, UIntTimesModInt64BitWord) {
   // a * (p - 1) = -a mod p
   EXPECT_EQ((Zp::mod - a_mod) % Zp::mod, (a * Zp(Zp::mod - 1)).value());
 }
+
+template <typename Word>
+class ModIntConstructionTest : public ::testing::Test {};
+
+using ConstructionWords = ::testing::Types<uint32_t, uint64_t>;
+TYPED_TEST_SUITE(ModIntConstructionTest, ConstructionWords);
+
+TYPED_TEST(ModIntConstructionTest, NegativeRawIsReducedToItsResidue) {
+  using Zp = ModInt<7, TypeParam>;
+  EXPECT_EQ(6u, Zp(-1).value());
+  EXPECT_EQ(0u, Zp(-7).value());
+  EXPECT_EQ(6u, Zp(int64_t{-8}).value());
+  // -2^31 = -(7 * 306783378 + 2)
+  EXPECT_EQ(5u, Zp(std::numeric_limits<int32_t>::min()).value());
+  // -2^63 = -(7 * 1317624576693539401 + 1)
+  EXPECT_EQ(6u, Zp(std::numeric_limits<int64_t>::min()).value());
+}
+
+TYPED_TEST(ModIntConstructionTest, RawWiderThanWordIsReducedBeforeNarrowing) {
+  using Zp = ModInt<7, TypeParam>;
+  // 2^32 = 7 * 613566756 + 4
+  EXPECT_EQ(4u, Zp(uint64_t{1} << 32).value());
+}
+
+TYPED_TEST(ModIntConstructionTest, NegativeRawWrapsWhenModIsZero) {
+  using Zp = ModInt<0, TypeParam>;
+  EXPECT_EQ(std::numeric_limits<TypeParam>::max(), Zp(-1).value());
+}
+
+TYPED_TEST(ModIntConstructionTest, DefaultConstructedIsZero) {
+  EXPECT_EQ(0u, (ModInt<7, TypeParam>().value()));
+  EXPECT_EQ(0u, (ModInt<0, TypeParam>().value()));
+}
