@@ -103,7 +103,7 @@ class ModInt {
   }
 
  private:
-  raw_value_type value_;
+  raw_value_type value_ = 0;
 };
 
 template <uint64_t P, typename Word>

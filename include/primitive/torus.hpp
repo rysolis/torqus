@@ -84,7 +84,7 @@ class Torus : public TorusBase<Torus> {
   }
 
  private:
-  raw_value_type value_;
+  raw_value_type value_ = 0;
 };
 
 }  // namespace dbl
@@ -181,7 +181,7 @@ class ModTorus : public TorusBase<ModTorus<QBit, Word>> {
   }
 
  private:
-  raw_value_type value_;
+  raw_value_type value_ = 0;
 };
 
 template <uint32_t QBit, typename Word>

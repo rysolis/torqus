@@ -54,7 +54,7 @@ class UInt {
   }
 
  private:
-  raw_value_type value_;
+  raw_value_type value_ = 0;
 };
 
 inline constexpr UInt operator+(UInt lhs, const UInt& rhs) {

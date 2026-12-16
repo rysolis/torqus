@@ -148,3 +148,8 @@ TYPED_TEST(ModIntConstructionTest, NegativeRawWrapsWhenModIsZero) {
   using Zp = ModInt<0, TypeParam>;
   EXPECT_EQ(std::numeric_limits<TypeParam>::max(), Zp(-1).value());
 }
+
+TYPED_TEST(ModIntConstructionTest, DefaultConstructedIsZero) {
+  EXPECT_EQ(0u, (ModInt<7, TypeParam>().value()));
+  EXPECT_EQ(0u, (ModInt<0, TypeParam>().value()));
+}
