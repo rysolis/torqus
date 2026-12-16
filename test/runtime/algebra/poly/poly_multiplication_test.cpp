@@ -3,8 +3,8 @@
 #include "primitive/torus.hpp"
 #include "primitive/uint.hpp"
 
-#include "algebra/detail/negacyclic_convolution.hpp"
 #include "algebra/poly.hpp"
+#include "algebra/poly_mul.hpp"
 
 namespace multiplication_test {
 
@@ -30,7 +30,7 @@ TYPED_TEST(MultiplicationTest, IdentityCorrectly) {
   Poly<Torus, Ctx::N> rhs{Torus(2), Torus(2), Torus(2), Torus(2)};
 
   Poly<Torus, Ctx::N> expected{Torus(2), Torus(2), Torus(2), Torus(2)};
-  Poly<Torus, Ctx::N> result = negacyclic_convolution(lhs, rhs);
+  Poly<Torus, Ctx::N> result = SchoolbookPolyMul::multiply(lhs, rhs);
 
   EXPECT_EQ(expected.size(), result.size());
   EXPECT_EQ(expected, result);
@@ -43,7 +43,7 @@ TYPED_TEST(MultiplicationTest, ZeroPolynomial) {
   Poly<Torus, Ctx::N> rhs{Torus(2), Torus(2), Torus(2), Torus(2)};
 
   Poly<Torus, Ctx::N> expected{Torus(0), Torus(0), Torus(0), Torus(0)};
-  Poly<Torus, Ctx::N> result = negacyclic_convolution(lhs, rhs);
+  Poly<Torus, Ctx::N> result = SchoolbookPolyMul::multiply(lhs, rhs);
 
   EXPECT_EQ(expected.size(), result.size());
   EXPECT_EQ(expected, result);
@@ -58,7 +58,7 @@ TYPED_TEST(MultiplicationTest, WrapAround) {
   Poly<Torus, Ctx::N> expected{Torus(Torus::raw_max() - 7), Torus(5), Torus(6),
                                Torus(7)};
 
-  Poly<Torus, Ctx::N> result = negacyclic_convolution(lhs, rhs);
+  Poly<Torus, Ctx::N> result = SchoolbookPolyMul::multiply(lhs, rhs);
 
   EXPECT_EQ(expected.size(), result.size());
   EXPECT_EQ(expected, result);
@@ -74,7 +74,7 @@ TYPED_TEST(MultiplicationTest, DoubleApply) {
                                Torus(Torus::raw_max() - 7), Torus(5), Torus(6)};
 
   Poly<Torus, Ctx::N> result =
-      negacyclic_convolution(lhs, negacyclic_convolution(lhs, rhs));
+      SchoolbookPolyMul::multiply(lhs, SchoolbookPolyMul::multiply(lhs, rhs));
 
   EXPECT_EQ(expected.size(), result.size());
   EXPECT_EQ(expected, result);
@@ -88,7 +88,7 @@ TYPED_TEST(MultiplicationTest, AssignOverwrites) {
 
   Poly<Torus, Ctx::N> expected{Torus(2), Torus(2), Torus(2), Torus(2)};
   Poly<Torus, Ctx::N> result{Torus(100), Torus(100), Torus(100), Torus(100)};
-  result = negacyclic_convolution(lhs, rhs);
+  result = SchoolbookPolyMul::multiply(lhs, rhs);
 
   EXPECT_EQ(expected, result);
 }
@@ -101,7 +101,7 @@ TYPED_TEST(MultiplicationTest, AssignAliasedOperand) {
 
   Poly<Torus, Ctx::N> expected{Torus(Torus::raw_max() - 7), Torus(5), Torus(6),
                                Torus(7)};
-  result = negacyclic_convolution(lhs, result);
+  result = SchoolbookPolyMul::multiply(lhs, result);
 
   EXPECT_EQ(expected, result);
 }

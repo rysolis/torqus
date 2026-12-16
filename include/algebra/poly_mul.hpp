@@ -11,7 +11,7 @@
 #include "primitive/uint.hpp"
 
 #include "algebra/detail/expr_trait.hpp"
-#include "algebra/detail/negacyclic_convolution.hpp"
+#include "algebra/detail/schoolbook_poly_mul.hpp"
 #include "algebra/poly.hpp"
 
 // What a polynomial multiplication may return: Poly<Torus, N> itself, or an
@@ -35,7 +35,7 @@ concept poly_mul_concept =
 struct SchoolbookPolyMul {
   template <typename Lhs, typename Rhs>
   static auto multiply(const Lhs& lhs, const Rhs& rhs) {
-    return negacyclic_convolution(lhs, rhs);
+    return SchoolbookPolyMulExpr<Lhs, Rhs>(lhs, rhs);
   }
 };
 

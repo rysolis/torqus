@@ -10,7 +10,7 @@
 #include "primitive/concept/torus.hpp"
 #include "primitive/uint.hpp"
 
-#include "algebra/detail/negacyclic_convolution.hpp"
+#include "algebra/poly_mul.hpp"
 #include "algebra/utility/randomize.hpp"
 
 #include "tfhe/concept/tfhe.hpp"
@@ -38,8 +38,8 @@ TRGSW<typename Params::torus_type, Params::N, Params::l> encrypt(
     randomize(ct[j].a(), eng.get());
     randomize(ct[l + j].a(), eng.get());
 
-    ct[j].b() = negacyclic_convolution(secret_poly, ct[j].a());
-    ct[l + j].b() = negacyclic_convolution(secret_poly, ct[l + j].a());
+    ct[j].b() = SchoolbookPolyMul::multiply(secret_poly, ct[j].a());
+    ct[l + j].b() = SchoolbookPolyMul::multiply(secret_poly, ct[l + j].a());
     for (uint32_t i = 0; i < N; ++i) {
       ct[j].b()[i] = static_cast<Torus>(ct[j].b()[i]) +
                      gaussian_noise<Torus>(eng.get(), alpha_of<Params>::value);

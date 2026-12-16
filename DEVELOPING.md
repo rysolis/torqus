@@ -188,7 +188,7 @@ torqus/
 ├── include/
 │   ├── algebra.hpp       # umbrella: Poly / Vector ring arithmetic
 │   ├── primitive.hpp     # umbrella: modint, torus, uint
-│   ├── algebra/          # polynomials, vectors, ring arithmetic (detail/: SIMD, negacyclic convolution)
+│   ├── algebra/          # polynomials, vectors, ring arithmetic (detail/: SIMD, schoolbook polynomial multiplication)
 │   ├── primitive/        # modint, torus, uint, and their concepts
 │   └── tfhe/
 │       ├── params.hpp          # parameter types (tlwe_core_params, dcp_params, noise_params, ...)
