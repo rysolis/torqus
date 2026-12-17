@@ -127,68 +127,53 @@ example 2⁻⁶⁴ or 2⁻¹²⁸).
 
 ## Measured noise
 
-`noise-histogram` (built with `-DTORQUS_BUILD_TOOLS=ON`) bootstraps
-independent gate outputs and records two errors for each sample: the
-error of a gate output, and the error at the next bootstrap's input
-after two fresh outputs are combined by the gate's linear part and
-modulus-switched. `plot_noise_histogram.py` draws both as histograms,
-with the predicted Gaussian and the margin overlaid.
+`noise-histogram` (built with `-DTORQUS_BUILD_TOOLS=ON`) runs a
+circuit of four layers of gates, in the order AND, OR, AND-NOT, XOR.
+Each gate takes two outputs of the layer before it (the first layer
+takes fresh encryptions), and every gate output's error is recorded.
+`plot_noise_histogram.py` draws the errors of all gate outputs as one
+histogram, with the predicted Gaussian overlaid.
 
 ```sh
-<build-dir>/tools/noise-histogram <and|or|and_not|xor> <samples> out.csv [seed]
+<build-dir>/tools/noise-histogram <samples> out.csv [seed]
 python3 tools/noise_histogram/plot_noise_histogram.py out.csv [out.png]
 ```
 
-Each sample costs two bootstraps (about 12 s of CPU each on the
+Each sample is one gate output and costs one bootstrap (about 12 s of CPU each on the
 development machine; the tool runs them on all cores). The parameter set
 is fixed at the top of
 [`noise_histogram.cpp`](https://github.com/rysolis/torqus/blob/main/tools/noise_histogram/noise_histogram.cpp).
 
 The [Noise Histogram workflow](https://github.com/rysolis/torqus/actions/workflows/noise-histogram.yml)
-runs the tool for AND and XOR with 200 samples each, whenever a change
-that can affect the noise lands on main, and publishes the result to
+runs the tool with 400 samples whenever a change that can affect the
+noise lands on main, and publishes the result to
 [Noise Histograms](Noise-Histograms). The sampling is deterministic for a
 given seed, so the result changes only when the code does. The workflow
-fails if a sample reaches the margin, or if the measured mean square
-error exceeds the predicted variance.
+fails if a gate output decrypts to the wrong bit, or if the measured
+mean square error exceeds the predicted variance.
 
 ### Reading the histograms
 
-Each image has two panels, and the title gives the predicted failure
-probability as a power of two.
+The histogram shows the error of every gate output after GateBootstrap
+and KeySwitch. Bootstrapping discards the input noise and every gate uses
+the same test vector, so all gate kinds share one distribution.
 
-- **Left, "gate output":** the error of one gate output.
-- **Right, "next bootstrap input":** the error that decides failure. The
-  red dashed lines mark the margin.
 - **Bars** are the measured errors, normalized so their area is 1. The
   **curve** is a zero-mean Gaussian with the predicted σ.
 
 The bars should be a single peak lying inside the curve. Since the
 prediction is an upper bound, the measured spread is normally narrower
 than the curve. Bars wider than the curve mean the prediction
-underestimates the real noise, and the failure probability in the title
+underestimates the real noise, and the failure probabilities above
 cannot be trusted. Two peaks, or a cluster of outliers, point to a broken
 operation. A peak slightly off zero is expected (see
 [Key-dependent offset](#key-dependent-offset) below).
 
-The failure probability in the title is computed from the prediction,
-not measured: a few hundred samples cannot observe a rate like 2⁻⁶⁰. What
-the histograms check is that the prediction is not optimistic; once that
-holds, the predicted failure probability is what to judge the parameters
-by.
-
-### A longer run
-
-1000 independent AND samples (2000 gate outputs), seed 0:
-
-| Stage | Predicted σ | Measured σ | Measured mean | Max error |
-| --- | --- | --- | --- | --- |
-| Gate output | 8.5×10⁻³ | 3.6×10⁻³ | −1.32×10⁻³ (s.e. 0.08×10⁻³) | 1.5×10⁻² |
-| Next bootstrap input | 1.35×10⁻² | 5.6×10⁻³ | −2.68×10⁻³ | 2.1×10⁻² |
-
-No sample reached the margin of 0.125. The histograms are single-peaked
-and lie well inside the predicted Gaussian. Measured σ is about 1/2.4 of
-the prediction, as expected from the conservative digit variance above.
+The failure probability is computed from the prediction, not measured:
+a few hundred samples cannot observe a rate like 2⁻⁶⁰. What the
+histogram checks is that the predicted output variance, which the failure
+probability is built on, is not optimistic; once that holds, the
+predicted failure probability is what to judge the parameters by.
 
 ### Key-dependent offset
 

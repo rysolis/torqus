@@ -148,13 +148,13 @@ To see the measured noise against the prediction, build with
 `-DTORQUS_BUILD_TOOLS=ON` and run
 
 ```sh
-<build-dir>/tools/noise-histogram <and|or|and_not|xor> <samples> out.csv [seed]
+<build-dir>/tools/noise-histogram <samples> out.csv [seed]
 python3 tools/noise_histogram/plot_noise_histogram.py out.csv [out.png]
 ```
 
-which plots histograms of a gate output's error and of the next bootstrap
-input's error, with the predicted Gaussian and the margin overlaid. Each
-sample costs two bootstraps; the parameter set is fixed at the top of
+which runs a circuit of AND, OR, AND-NOT and XOR gates and plots a
+histogram of the gate outputs' error, with the predicted Gaussian
+overlaid. Each sample is one gate output and costs one bootstrap; the parameter set is fixed at the top of
 [`noise_histogram.cpp`](tools/noise_histogram/noise_histogram.cpp).
 
 For the per-step variance formulas, the breakdown behind these numbers,

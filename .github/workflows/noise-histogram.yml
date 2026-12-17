@@ -20,8 +20,8 @@ on:
   workflow_dispatch:
     inputs:
       samples:
-        description: "Samples per gate (two bootstraps each)"
-        default: "200"
+        description: "Gate outputs, one bootstrap each"
+        default: "400"
       seed:
         description: "Seed for the keys and samples"
         default: "0"
@@ -31,21 +31,16 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  SAMPLES: ${{ github.event.inputs.samples || '200' }}
+  SAMPLES: ${{ github.event.inputs.samples || '400' }}
   SEED: ${{ github.event.inputs.seed || '0' }}
 
 jobs:
   histogram:
-    name: ${{ matrix.gate }}
+    name: histogram
     runs-on: ubuntu-latest
     permissions:
       contents: read
       packages: write
-
-    strategy:
-      fail-fast: false
-      matrix:
-        gate: [and, xor]
 
     steps:
       - name: Checkout repository
@@ -101,8 +96,7 @@ jobs:
             -v "${{ github.workspace }}:/work" \
             -w /work \
             torqus-build \
-            build/tools/tools/noise-histogram ${{ matrix.gate }} "$SAMPLES" \
-              noise-${{ matrix.gate }}.csv "$SEED"
+            build/tools/tools/noise-histogram "$SAMPLES" noise.csv "$SEED"
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -113,22 +107,22 @@ jobs:
         run: |
           pip install matplotlib numpy
           MPLBACKEND=Agg python tools/noise_histogram/plot_noise_histogram.py \
-            noise-${{ matrix.gate }}.csv noise-${{ matrix.gate }}.png
+            noise.csv noise.png
 
       - name: Upload histogram
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: noise-histogram-${{ matrix.gate }}
+          name: noise-histogram
           path: |
-            noise-${{ matrix.gate }}.csv
-            noise-${{ matrix.gate }}.png
+            noise.csv
+            noise.png
           if-no-files-found: ignore
 
       - name: Check against prediction
-        run: python tools/noise_histogram/check_noise_histogram.py noise-${{ matrix.gate }}.csv
+        run: python tools/noise_histogram/check_noise_histogram.py noise.csv
 
-  # Publishes the histograms of main to the GitHub wiki: the images and CSVs
+  # Publishes the histogram of main to the GitHub wiki: the image and CSV
   # under noise-histogram/, and the Noise-Histograms pages generated from
   # them. Wiki Sync leaves these paths alone. PRs and manual runs (which can
   # change the sample count and seed) are not published.
@@ -152,12 +146,11 @@ jobs:
           sparse-checkout: |
             tools/noise_histogram
 
-      - name: Download histograms
+      - name: Download histogram
         uses: actions/download-artifact@v4
         with:
-          pattern: noise-histogram-*
-          path: histograms
-          merge-multiple: true
+          name: noise-histogram
+          path: histogram
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -176,14 +169,13 @@ jobs:
       - name: Generate pages
         run: |
           mkdir -p wiki-repo/noise-histogram
-          cp histograms/noise-*.csv histograms/noise-*.png wiki-repo/noise-histogram/
+          cp histogram/noise.csv histogram/noise.png wiki-repo/noise-histogram/
           python main/tools/noise_histogram/wiki_page.py \
             --repo "${{ github.repository }}" \
             --commit "${{ github.sha }}" \
             --seed "$SEED" \
             --out wiki-repo \
-            and=histograms/noise-and.csv \
-            xor=histograms/noise-xor.csv
+            histogram/noise.csv
 
       - name: Commit and push if changed
         working-directory: wiki-repo
@@ -192,7 +184,7 @@ jobs:
           git config user.email "github-actions[bot]@users.noreply.github.com"
           if git status --porcelain | grep -q .; then
             git add -A
-            git commit -m "Update noise histograms from ${{ github.sha }}"
+            git commit -m "Update noise histogram from ${{ github.sha }}"
             git push
           else
             echo "Wiki already up to date."
