@@ -6,7 +6,9 @@ name: Wiki Sync
 # are meant to already be publish-ready (page title as the H1, links as
 # absolute github.com URLs rather than relative paths, since the wiki
 # repo doesn't share this repo's directory layout) -- this job copies
-# them across as-is, it doesn't rewrite anything.
+# them across as-is, it doesn't rewrite anything. The Noise-Histograms
+# pages and noise-histogram/ are published by the Noise Histogram workflow
+# instead, so the mirror leaves them alone.
 #
 # The default GITHUB_TOKEN cannot push to a repository's wiki, so this
 # needs a personal access token with the "repo" scope stored as the
@@ -47,7 +49,9 @@ jobs:
 
       - name: Mirror wiki/ onto the wiki repo
         run: |
-          rsync -a --delete --exclude '.git' main/wiki/ wiki-repo/
+          rsync -a --delete --exclude '.git' \
+            --exclude 'Noise-Histograms*.md' --exclude 'noise-histogram/' \
+            main/wiki/ wiki-repo/
 
       - name: Commit and push if changed
         working-directory: wiki-repo

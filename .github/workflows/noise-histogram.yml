@@ -127,3 +127,73 @@ jobs:
 
       - name: Check against prediction
         run: python tools/noise_histogram/check_noise_histogram.py noise-${{ matrix.gate }}.csv
+
+  # Publishes the histograms of main to the GitHub wiki: the images and CSVs
+  # under noise-histogram/, and the Noise-Histograms pages generated from
+  # them. Wiki Sync leaves these paths alone. PRs and manual runs (which can
+  # change the sample count and seed) are not published.
+  publish:
+    name: publish to wiki
+    needs: histogram
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    # Wiki Sync's group, so the two never push to the wiki at the same time.
+    concurrency:
+      group: wiki-sync
+      cancel-in-progress: false
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          path: main
+          sparse-checkout: |
+            tools/noise_histogram
+
+      - name: Download histograms
+        uses: actions/download-artifact@v4
+        with:
+          pattern: noise-histogram-*
+          path: histograms
+          merge-multiple: true
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      # The default GITHUB_TOKEN cannot push to a repository's wiki; this is
+      # the same token Wiki Sync uses.
+      - name: Checkout wiki
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ github.repository }}.wiki
+          path: wiki-repo
+          token: ${{ secrets.WIKI_SYNC_TOKEN }}
+
+      - name: Generate pages
+        run: |
+          mkdir -p wiki-repo/noise-histogram
+          cp histograms/noise-*.csv histograms/noise-*.png wiki-repo/noise-histogram/
+          python main/tools/noise_histogram/wiki_page.py \
+            --repo "${{ github.repository }}" \
+            --commit "${{ github.sha }}" \
+            --seed "$SEED" \
+            --out wiki-repo \
+            and=histograms/noise-and.csv \
+            xor=histograms/noise-xor.csv
+
+      - name: Commit and push if changed
+        working-directory: wiki-repo
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          if git status --porcelain | grep -q .; then
+            git add -A
+            git commit -m "Update noise histograms from ${{ github.sha }}"
+            git push
+          else
+            echo "Wiki already up to date."
+          fi
