@@ -1,23 +1,20 @@
 // Copyright 2026, Ryuhei Morita
 // SPDX-License-Identifier: Apache-2.0
 
-// Samples the real noise of a bootstrapped gate circuit and writes it as CSV
-// for plot_noise_histogram.py, together with VarianceNoisePolicy's predicted
-// standard deviations and log2 failure probability.
+// Samples the real noise of gate outputs in a bootstrapped circuit and
+// writes it as CSV for plot_noise_histogram.py, together with
+// VarianceNoisePolicy's predicted standard deviation.
 //
-// Two stages are recorded:
-//   output -- error of a gate output after GateBootstrap + KeySwitch, i.e.
-//             the noise every ciphertext in a bootstrapped circuit carries.
-//   input  -- error of the phase the next GateBootstrap rotates by: two such
-//             outputs combined by the gate's linear part, then modulus
-//             switched to Z/2N. Decryption fails when |error| >= margin.
+// The circuit has kLayers layers of <width> gates; the gates of a layer
+// are all of one kind, cycling through AND, OR, AND-NOT and XOR. Layer 0
+// takes fresh encryptions of random bits, and gate i of every later layer
+// takes outputs i and i+1 (mod width) of the layer before it. Each gate is
+// GateBootstrap followed by KeySwitch, and each output contributes one
+// sample: its decrypted phase minus the bit the circuit computes in the
+// clear. A gate that decrypts wrongly shows up as an error near +-1/4.
 //
-// Every sample is independent: 2*<samples> gate outputs are bootstrapped
-// (in parallel), each output contributes one output-stage sample, and
-// outputs (2k, 2k+1) are combined into the k-th input-stage sample. Only
-// the bootstrap and key-switch keys are shared, as in real use.
-//
-// Usage: noise_histogram <and|or|and_not|xor> <samples> <out.csv> [seed=0]
+// Usage: noise_histogram <samples> <out.csv> [seed=0]
+// <samples> is rounded up to a multiple of kLayers.
 
 #include <algorithm>
 #include <atomic>
@@ -51,84 +48,46 @@ using Decomp = dcp_params<16, 7>;
 using Kst = kst_params<2, 11>;
 
 using Torus = Lwe::torus_type;
-using rTorus = Rlwe::torus_type;
 constexpr uint32_t n = Lwe::n;
 constexpr uint32_t N = Rlwe::N;
-constexpr uint32_t M = 2 * N;
 
 using Engine = RandomGenerator<std::mt19937>;
+using Ciphertext = TLWE<Torus, n>;
+using BootstrapKey = tfhe::gate::HomAnd<Lwe, Rlwe, Decomp>::bootstrap_key_type;
+using KeySwitchKeyType = KeySwitchKey<Torus, n, Kst::t, N>;
 
-double signed_torus(double t) { return t >= 0.5 ? t - 1.0 : t; }
-
-TLWE<Torus, n> add(const TLWE<Torus, n>& x, const TLWE<Torus, n>& y) {
-  return tfhe::leveled::Add<Lwe>::exec_impl(x, y);
-}
-
-TLWE<Torus, n> sub(const TLWE<Torus, n>& x, const TLWE<Torus, n>& y) {
-  return tfhe::leveled::Sub<Lwe>::exec_impl(x, y);
-}
-
-// The gate's linear part, applied to the two input ciphertexts (or, with
-// plaintext arguments, to their ideal messages).
 template <typename Gate>
-struct LinearPart;
+Ciphertext apply(const Ciphertext& x, const Ciphertext& y,
+                 const BootstrapKey& bk, const KeySwitchKeyType& ksk) {
+  return tfhe::leveled::KeySwitch<ExtractedLwe<Rlwe>, Lwe, Kst>::exec_impl(
+      Gate::exec_impl(x, y, bk), ksk);
+}
 
-template <typename L, typename R, typename D,
-          template <typename, typename, typename> class B>
-struct LinearPart<tfhe::gate::HomAnd<L, R, D, B>> {
-  static TLWE<Torus, n> apply(const TLWE<Torus, n>& x,
-                              const TLWE<Torus, n>& y) {
-    TLWE<Torus, n> offset;
-    offset.b() = -Torus(1u, 8u);
-    return add(offset, add(x, y));
-  }
-  static double ideal(double x, double y) { return x + y - 0.125; }
+struct GateKind {
+  const char* name;
+  Ciphertext (*apply)(const Ciphertext&, const Ciphertext&, const BootstrapKey&,
+                      const KeySwitchKeyType&);
+  bool (*truth)(bool, bool);
 };
 
-template <typename L, typename R, typename D,
-          template <typename, typename, typename> class B>
-struct LinearPart<tfhe::gate::HomOr<L, R, D, B>> {
-  static TLWE<Torus, n> apply(const TLWE<Torus, n>& x,
-                              const TLWE<Torus, n>& y) {
-    TLWE<Torus, n> offset;
-    offset.b() = Torus(1u, 8u);
-    return add(offset, add(x, y));
-  }
-  static double ideal(double x, double y) { return x + y + 0.125; }
+constexpr uint32_t kLayers = 4;
+const GateKind kGates[kLayers] = {
+    {"and", apply<tfhe::gate::HomAnd<Lwe, Rlwe, Decomp>>,
+     [](bool a, bool b) { return a && b; }},
+    {"or", apply<tfhe::gate::HomOr<Lwe, Rlwe, Decomp>>,
+     [](bool a, bool b) { return a || b; }},
+    {"and_not", apply<tfhe::gate::HomAndNot<Lwe, Rlwe, Decomp>>,
+     [](bool a, bool b) { return a && !b; }},
+    {"xor", apply<tfhe::gate::HomXor<Lwe, Rlwe, Decomp>>,
+     [](bool a, bool b) { return a != b; }},
 };
 
-template <typename L, typename R, typename D,
-          template <typename, typename, typename> class B>
-struct LinearPart<tfhe::gate::HomAndNot<L, R, D, B>> {
-  static TLWE<Torus, n> apply(const TLWE<Torus, n>& x,
-                              const TLWE<Torus, n>& y) {
-    TLWE<Torus, n> offset;
-    offset.b() = Torus(1u, 8u);
-    return add(offset, sub(x, y));
-  }
-  static double ideal(double x, double y) { return x - y + 0.125; }
-};
+double encode(bool bit) { return bit ? 0.25 : 0.0; }
 
-template <typename L, typename R, typename D,
-          template <typename, typename, typename> class B>
-struct LinearPart<tfhe::gate::HomXor<L, R, D, B>> {
-  static TLWE<Torus, n> apply(const TLWE<Torus, n>& x,
-                              const TLWE<Torus, n>& y) {
-    TLWE<Torus, n> sum = add(x, y);
-    return add(sum, sum);
-  }
-  static double ideal(double x, double y) { return 2.0 * (x + y); }
-};
-
-// Phase of ct after GateBootstrap's modulus switch to Z/2N, as a torus value.
-double modswitched_phase(const UInt::raw_value_type* secret,
-                         const TLWE<Torus, n>& ct) {
-  uint64_t phase = mod_switch<M>(static_cast<Torus>(ct.b())).value();
-  for (uint32_t i = 0; i < n; ++i) {
-    uint64_t a = mod_switch<M>(static_cast<Torus>(ct.a()[i])).value();
-    phase += (M - (secret[i] * a) % M);
-  }
-  return static_cast<double>(phase % M) / M;
+// t - message as a signed torus value in [-1/2, 1/2).
+double signed_error(double t, double message) {
+  double e = std::fmod(t - message + 2.0, 1.0);
+  return e >= 0.5 ? e - 1.0 : e;
 }
 
 using Clock = std::chrono::steady_clock;
@@ -166,9 +125,7 @@ class Progress {
   std::mutex mutex_;
 };
 
-template <typename Gate>
-int run(uint32_t samples, const std::string& path, uint32_t seed) {
-  const uint32_t outputs = 2 * samples;
+int run(uint32_t width, const std::string& path, uint32_t seed) {
   Clock::time_point keygen_start = Clock::now();
   Engine eng(seed);
   Runtime<Lwe, Engine> lwe_runtime(eng);
@@ -183,106 +140,70 @@ int run(uint32_t samples, const std::string& path, uint32_t seed) {
             << static_cast<int>(seconds_since(keygen_start)) << " s"
             << std::endl;
 
-  // Gate outputs carrying known bits. Their inputs are fresh, but
-  // bootstrapping discards input noise, so each carries the noise of any
-  // gate output in a circuit. Encryption shares one engine, so it runs
-  // here; only the bootstraps run in parallel.
+  // Encryption shares one engine, so it runs here; only the gates run in
+  // parallel.
   std::mt19937 bits(seed + 1);
-  std::vector<TLWE<Torus, n>> lhs(outputs);
-  std::vector<TLWE<Torus, n>> rhs(outputs);
-  std::vector<double> message(outputs);
-  for (uint32_t i = 0; i < outputs; ++i) {
-    bool a = (bits() & 1u) != 0;
-    bool b = (bits() & 1u) != 0;
-    lhs[i] = lwe_runtime.encrypt(a ? Torus(1u, 4u) : Torus(0u));
-    rhs[i] = lwe_runtime.encrypt(b ? Torus(1u, 4u) : Torus(0u));
-    message[i] = (a && b) ? 0.25 : 0.0;
+  std::vector<Ciphertext> wire(width);
+  std::vector<bool> bit(width);
+  for (uint32_t i = 0; i < width; ++i) {
+    bit[i] = (bits() & 1u) != 0;
+    wire[i] = lwe_runtime.encrypt(bit[i] ? Torus(1u, 4u) : Torus(0u));
   }
 
-  std::vector<TLWE<Torus, n>> out_ct(outputs);
-  uint32_t threads = std::max(1u, std::thread::hardware_concurrency());
-  std::cerr << "running " << outputs << " bootstraps on " << threads
-            << " threads" << std::endl;
-  Progress progress(outputs);
-  std::vector<std::thread> workers;
-  for (uint32_t w = 0; w < threads; ++w) {
-    workers.emplace_back([&, w] {
-      for (uint32_t i = w; i < outputs; i += threads) {
-        out_ct[i] =
-            tfhe::gate::HomAnd<Lwe, Rlwe, Decomp>::template exec_impl<Kst>(
-                lhs[i], rhs[i], bk, ksk);
-        progress.done_one();
-      }
-    });
-  }
-  for (auto& worker : workers) {
-    worker.join();
-  }
-
-  using Shape = GateNoiseShape<Gate>;
-  double output_variance = gate_output_variance<Lwe, Rlwe, Decomp, Kst>();
-  double input_variance =
-      gate_bootstrap_input_variance<Gate>(output_variance, output_variance);
-  double log2_pfail = steady_state_gate_log2_failure_probability<Gate, Kst>();
-
+  double predicted_stddev =
+      std::sqrt(gate_output_variance<Lwe, Rlwe, Decomp, Kst>());
   std::ofstream out(path);
-  out << "# margin=" << Shape::margin << '\n'
-      << "# predicted_output_stddev=" << std::sqrt(output_variance) << '\n'
-      << "# predicted_input_stddev=" << std::sqrt(input_variance) << '\n'
-      << "# log2_failure_probability=" << log2_pfail << '\n'
-      << "stage,error\n";
+  out << "# predicted_stddev=" << predicted_stddev << '\n' << "gate,error\n";
 
-  for (uint32_t i = 0; i < outputs; ++i) {
-    double phase = static_cast<double>(lwe_runtime.decrypt(out_ct[i]));
-    out << "output," << signed_torus(phase - message[i]) << '\n';
-  }
-
-  uint32_t failures = 0;
-  for (uint32_t k = 0; k < samples; ++k) {
-    uint32_t i = 2 * k;
-    uint32_t j = 2 * k + 1;
-    TLWE<Torus, n> combined = LinearPart<Gate>::apply(out_ct[i], out_ct[j]);
-    double ideal = LinearPart<Gate>::ideal(message[i], message[j]);
-    double error = signed_torus(std::fmod(
-        modswitched_phase(lwe_runtime.secret(), combined) - ideal + 2.0, 1.0));
-    out << "input," << error << '\n';
-    if (std::abs(error) >= Shape::margin) {
-      ++failures;
+  uint32_t threads = std::max(1u, std::thread::hardware_concurrency());
+  std::cerr << "running " << kLayers * width << " gates on " << threads
+            << " threads" << std::endl;
+  Progress progress(kLayers * width);
+  uint32_t wrong = 0;
+  for (const GateKind& gate : kGates) {
+    std::vector<Ciphertext> next(width);
+    std::vector<std::thread> workers;
+    for (uint32_t w = 0; w < threads; ++w) {
+      workers.emplace_back([&, w] {
+        for (uint32_t i = w; i < width; i += threads) {
+          next[i] = gate.apply(wire[i], wire[(i + 1) % width], bk, ksk);
+          progress.done_one();
+        }
+      });
     }
+    for (auto& worker : workers) {
+      worker.join();
+    }
+
+    std::vector<bool> next_bit(width);
+    for (uint32_t i = 0; i < width; ++i) {
+      next_bit[i] = gate.truth(bit[i], bit[(i + 1) % width]);
+      double phase = static_cast<double>(lwe_runtime.decrypt(next[i]));
+      double error = signed_error(phase, encode(next_bit[i]));
+      out << gate.name << ',' << error << '\n';
+      if (std::abs(error) >= 0.125) {
+        ++wrong;
+      }
+    }
+    wire = std::move(next);
+    bit = std::move(next_bit);
   }
 
-  std::cerr << "predicted output stddev: " << std::sqrt(output_variance)
-            << "\npredicted input stddev:  " << std::sqrt(input_variance)
-            << "\nlog2 failure probability: " << log2_pfail
-            << "\nobserved failures: " << failures << '/' << samples << '\n';
+  std::cerr << "predicted stddev: " << predicted_stddev
+            << "\nwrong outputs: " << wrong << '/' << kLayers * width << '\n';
   return 0;
 }
 
 }  // namespace
 
 int main(int argc, char** argv) {
-  if (argc < 4) {
-    std::cerr << "usage: " << argv[0]
-              << " <and|or|and_not|xor> <samples> <out.csv> [seed]\n";
+  if (argc < 3) {
+    std::cerr << "usage: " << argv[0] << " <samples> <out.csv> [seed]\n";
     return 2;
   }
-  std::string gate = argv[1];
-  auto samples = static_cast<uint32_t>(std::stoul(argv[2]));
-  std::string path = argv[3];
-  uint32_t seed = argc > 4 ? static_cast<uint32_t>(std::stoul(argv[4])) : 0;
-
-  if (gate == "and") {
-    return run<tfhe::gate::HomAnd<Lwe, Rlwe, Decomp>>(samples, path, seed);
-  }
-  if (gate == "or") {
-    return run<tfhe::gate::HomOr<Lwe, Rlwe, Decomp>>(samples, path, seed);
-  }
-  if (gate == "and_not") {
-    return run<tfhe::gate::HomAndNot<Lwe, Rlwe, Decomp>>(samples, path, seed);
-  }
-  if (gate == "xor") {
-    return run<tfhe::gate::HomXor<Lwe, Rlwe, Decomp>>(samples, path, seed);
-  }
-  std::cerr << "unknown gate: " << gate << '\n';
-  return 2;
+  auto samples = static_cast<uint32_t>(std::stoul(argv[1]));
+  std::string path = argv[2];
+  uint32_t seed = argc > 3 ? static_cast<uint32_t>(std::stoul(argv[3])) : 0;
+  uint32_t width = std::max(2u, (samples + kLayers - 1) / kLayers);
+  return run(width, path, seed);
 }
