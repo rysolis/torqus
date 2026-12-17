@@ -1,4 +1,5 @@
 /build/
 /.vscode/
 /coverage.info
-/ROADMAP.local.md__pycache__/
+/ROADMAP.local.md
+__pycache__/
