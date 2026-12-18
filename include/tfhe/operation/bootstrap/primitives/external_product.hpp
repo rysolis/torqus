@@ -45,6 +45,11 @@ class ExternalProduct {
   static TRLWE<Torus, N> exec_impl(const TRGSW<Torus, N, l, PolyMul>& trgsw,
                                    const TRLWE<Torus, N>& trlwe) {
     using traits = poly_mul_traits<PolyMul>;
+    // Each sum adds 2l products; the digits are balanced, in [-B/2, B/2).
+    static_assert(
+        traits::template can_accumulate<Torus, N, std::size_t{2} * l, B / 2>,
+        "PolyMul cannot sum the external product's products for these "
+        "parameters (see poly_mul_traits::can_accumulate)");
     GadgetTRLWE<Rlwe, Decomp> gadget(trlwe);
 
     typename traits::template accumulator_type<Torus, N> acc_a{};

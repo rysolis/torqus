@@ -5,6 +5,7 @@
 #define ALGEBRA_POLY_MUL_HPP
 
 #include <concepts>
+#include <cstddef>
 #include <cstdint>
 #include <type_traits>
 #include <utility>
@@ -49,6 +50,11 @@ struct evaluated_or_self<T> {
 // then takes and returns transformed values. A scheme without them
 // (SchoolbookPolyMul) multiplies coefficient-form polynomials, and forward
 // and inverse here return their argument unchanged.
+//
+// lhs coefficients are small signed integers held in UInt as their residue
+// modulo 2^w (w the bit width of UInt): -3 is held as 2^w - 3. A forward
+// that maps them into a field of its own (e.g. an NTT modulus) has to read
+// values in the upper half of UInt as negative, or they are no longer small.
 template <typename PolyMul>
 struct poly_mul_traits {
   // Whether PolyMul transforms a P (Poly<UInt, N> or Poly<Torus, N>).
@@ -81,6 +87,27 @@ struct poly_mul_traits {
       return (acc);
     }
   }
+
+  // Whether summing `terms` products, each of a Poly<UInt, N> whose
+  // coefficients have absolute value at most lhs_bound and a Poly<Torus, N>,
+  // comes out right. A scheme whose sums can overflow (e.g. an NTT whose
+  // modulus is too small for them) provides can_accumulate with these
+  // template parameters; without it, any sum is taken to fit.
+  template <typename Torus, uint32_t N, std::size_t terms,
+            std::uint64_t lhs_bound>
+  static constexpr bool can_accumulate = [] {
+    if constexpr (requires {
+                    {
+                      PolyMul::template can_accumulate<Torus, N, terms,
+                                                       lhs_bound>
+                    } -> std::convertible_to<bool>;
+                  }) {
+      return static_cast<bool>(
+          PolyMul::template can_accumulate<Torus, N, terms, lhs_bound>);
+    } else {
+      return true;
+    }
+  }();
 
   // What forward makes of a Poly<T, N>.
   template <typename T, uint32_t N>
