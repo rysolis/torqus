@@ -55,17 +55,26 @@ class BlindRotate {
     // divides both 2^32 and 2^64 evenly.
     ModInt<M> b = amount[n];
     uint32_t neg_b = static_cast<uint32_t>(-b.value());
-    TRLWE<Torus, N> cand0(rotate(tv.a(), neg_b), rotate(tv.b(), neg_b));
+    TRLWE<Torus, N> acc = rotate(tv, neg_b);
 
     for (size_t i = 0; i < n; ++i) {
       ModInt<M> ai = amount[i];
       uint32_t ai_amount = static_cast<uint32_t>(ai.value());
-      TRLWE<Torus, N> cand1(rotate(cand0.a(), ai_amount),
-                            rotate(cand0.b(), ai_amount));
-
-      cand0 = CMux<Rlwe, Decomp, ExtProd>::exec_impl(bk[i], cand0, cand1);
+      // CMux(bk_i, acc, X^a_i * acc) = acc + ExtProd(bk_i, X^a_i * acc - acc)
+      acc += external_product(bk[i], rotate(acc, ai_amount) - acc);
     }
-    return cand0;
+    return acc;
+  }
+
+ private:
+  // An ExtProd that takes only a TRLWE gets the expression evaluated first.
+  template <typename Trgsw, typename In>
+  static TRLWE<Torus, N> external_product(const Trgsw& trgsw, const In& in) {
+    if constexpr (requires { ExtProd<Rlwe, Decomp>::exec_impl(trgsw, in); }) {
+      return ExtProd<Rlwe, Decomp>::exec_impl(trgsw, in);
+    } else {
+      return ExtProd<Rlwe, Decomp>::exec_impl(trgsw, TRLWE<Torus, N>(in));
+    }
   }
 };
 

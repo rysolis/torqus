@@ -136,15 +136,18 @@ class GadgetRepr {
   static constexpr uint32_t B = Decomp::B;
   static constexpr uint32_t Bbit = std::bit_width(B - 1);
 
-  // Torus shoule be ModTorus<QBit> !!
-  template <torus_concept Torus>
-  explicit GadgetRepr(const Poly<Torus, N>& poly) {
+  // poly is a Poly<Torus, N> or a coefficient expression evaluating to one;
+  // each coefficient is read once. Torus should be ModTorus<QBit>.
+  template <typename P>
+    requires torus_concept<typename P::value_type> && (P::size() == N)
+  explicit GadgetRepr(const P& poly) {
+    using Torus = typename P::value_type;
     static_assert(Torus::qbit >= Bbit * l,
                   "Torus qbit must be greater than or equal to Bbit * l");
     for (size_t j = 0; j < N; ++j) {
+      const auto coeff = static_cast<Torus>(poly[j]);
       for (size_t i = 0; i < l; ++i) {
-        repr_[i][j] =
-            balanced::gadget_digit<Decomp>(static_cast<Torus>(poly[j]), i);
+        repr_[i][j] = balanced::gadget_digit<Decomp>(coeff, i);
       }
     }
   }
@@ -191,9 +194,13 @@ class GadgetTRLWE {
   GadgetTRLWE(GadgetRepr<Rlwe, Decomp> a, GadgetRepr<Rlwe, Decomp> b)
       : a_(std::move(a)), b_(std::move(b)) {}
 
-  template <typename Torus>
-  explicit GadgetTRLWE(const TRLWE<Torus, Rlwe::N>& trlwe)
-      : a_(trlwe.a()), b_(trlwe.b()) {}
+  // trlwe is a TRLWE or a TrlweExpr.
+  template <typename In>
+    requires requires(const In& in) {
+      GadgetRepr<Rlwe, Decomp>(in.a());
+      GadgetRepr<Rlwe, Decomp>(in.b());
+    }
+  explicit GadgetTRLWE(const In& trlwe) : a_(trlwe.a()), b_(trlwe.b()) {}
 
   [[nodiscard]]
   const GadgetRepr<Rlwe, Decomp>& a() const noexcept {
