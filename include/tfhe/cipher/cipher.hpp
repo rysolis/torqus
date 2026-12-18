@@ -40,7 +40,7 @@ class Cipher {
   }
 
   // Valid only when is_ready(). The && overload moves out of a temporary
-  // Cipher instead of copying (e.g. `lift.encrypt(v).ready()`).
+  // Cipher instead of copying (e.g. `Cipher<Lwe, Rlwe>(ct).ready()`).
   const TLWE<Torus, n>& ready() const& {
     return std::get<TLWE<Torus, n>>(state_);
   }
