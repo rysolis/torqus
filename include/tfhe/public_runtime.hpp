@@ -8,6 +8,7 @@
 #include <random>
 #include <utility>
 
+#include "tfhe/cipher/dial.hpp"
 #include "tfhe/concept/tfhe.hpp"
 #include "tfhe/structure/ciphertext/tlwe.hpp"
 #include "tfhe/structure/key/public_key.hpp"
@@ -37,6 +38,12 @@ class PublicRuntime {
 
   TLWE<Torus, n> encrypt(const Torus& pt) {
     return public_key::encrypt(pk_, eng_.get(), pt);
+  }
+
+  // Encrypts the Torus value at dial's tick (see tfhe/cipher/dial.hpp).
+  template <uint32_t Resolution>
+  TLWE<Torus, n> encrypt(Dial<Resolution> dial) {
+    return encrypt(to_torus<Torus>(dial));
   }
 
  private:

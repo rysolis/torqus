@@ -89,28 +89,29 @@ TYPED_TEST_SUITE(HomAndCorrectnessTest, hom_and_test::TestContexts);
 TYPED_TEST(HomAndCorrectnessTest, VerifyCorrectness) {
   using Lwe = typename TypeParam::context::lwe_params;
   using Rlwe = typename TypeParam::context::rlwe_params;
+  using Ciphertext = Cipher<Lwe, Rlwe>;
   using Decomp = typename TypeParam::context::dcp_params;
-
-  Boundary<Lwe, Rlwe, Decomp, RandomGenerator<std::mt19937>, Tracking> boundary(
-      this->lwe_runtime_, this->rlwe_runtime_);
 
   for (const auto& tc : TestFixture::cases()) {
     // ==================================
     // Arrange
     // ==================================
-    Cipher<Lwe, Rlwe> lhs_ct = boundary.template lift<4>(tc.lhs);
-    Cipher<Lwe, Rlwe> rhs_ct = boundary.template lift<4>(tc.rhs);
+    const Dial<4> lhs(tc.lhs);
+    const Dial<4> rhs(tc.rhs);
+    Ciphertext lhs_ct = this->lwe_runtime_.encrypt(lhs);
+    Ciphertext rhs_ct = this->lwe_runtime_.encrypt(rhs);
 
     // ==================================
     // Act
     // ==================================
-    Cipher<Lwe, Rlwe> res_ct(tfhe::gate::HomAnd<Lwe, Rlwe, Decomp>::exec_impl(
+    Ciphertext res_ct(tfhe::gate::HomAnd<Lwe, Rlwe, Decomp>::exec_impl(
         lhs_ct.ready(), rhs_ct.ready(), this->BK_));
 
     // ==================================
     // Assert
     // ==================================
-    bool res = boundary.template drop<4>(res_ct);
+    bool res =
+        Dial<4>(this->rlwe_runtime_.decrypt(res_ct.pending())).index() == 1;
 
     std::cout << "\n========================================\n";
     std::cout << "           HomAnd Test\n";

@@ -10,6 +10,7 @@
 #include "primitive/concept/torus.hpp"
 #include "primitive/uint.hpp"
 
+#include "tfhe/cipher/dial.hpp"
 #include "tfhe/cryptor.hpp"
 #include "tfhe/cryptor/traits.hpp"
 #include "tfhe/feature.hpp"
@@ -95,6 +96,17 @@ class Runtime {
     return res;
   }
 
+  // Encrypts the Torus value at dial's tick (see tfhe/cipher/dial.hpp). Only
+  // a Runtime whose plaintext is a Torus value (the Lwe side) takes a Dial.
+  template <uint32_t Resolution, typename Torus = typename Params::torus_type>
+  ciphertext_t<cryptor_type, Torus> encrypt(Dial<Resolution> dial) {
+    return encrypt(to_torus<Torus>(dial));
+  }
+
+  // The decrypted value still carries the ciphertext's noise. Keep it with
+  // the secret key's holder: the noise reveals a linear equation in the
+  // secret key, and enough of them give the key away. Read the tick through a
+  // Dial (see tfhe/cipher/dial.hpp) and share only that.
   template <typename Ciphertext>
   plaintext_t<cryptor_type, Ciphertext> decrypt(const Ciphertext& ct) {
     return cryptor().decrypt(ct);

@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include <cstdint>
+#include <stdexcept>
 
 #include "primitive/torus.hpp"
 
@@ -27,132 +28,80 @@ class DialTest : public ::testing::Test {};
 
 TYPED_TEST_SUITE(DialTest, dial_test::TestContexts);
 
-// Dial<4, Torus> reproduces the exact {0, 1/4} boolean encoding
-// tfhe/gate/Hom* already relies on (see hom_and_test.cpp's Torus(0u) /
-// Torus(1u, 4u) literals) -- a ciphertext encrypted from Dial(...).value()
-// has to be usable by those gates unchanged. Resolution is 4, not 2: those
-// gates sum two messages and compare against a single fixed decision
-// boundary, which only works if each message stays under half the circle,
-// so they reserve slots 2 and 3 as headroom and use only 0 and 1 -- Dial
-// itself has no opinion about that; it just wraps a Torus value.
+// Dial<4>'s ticks 0 and 1 are the {0, 1/4} encoding tfhe/gate/Hom* use (see
+// hom_and_test.cpp's Torus(0u) / Torus(1u, 4u) literals).
 TYPED_TEST(DialTest, BoolMatchesExistingGateConvention) {
   using Torus = typename TypeParam::torus_type;
-  using D = Dial<4, Torus>;
 
-  EXPECT_EQ(D(0).value(), Torus(0u));
-  EXPECT_EQ(D(1).value(), Torus(1u, 4u));
-
-  // index accepts bool implicitly, so callers spell out intent directly
-  // rather than remembering which index means what.
-  EXPECT_EQ(D(false).value(), D(0).value());
-  EXPECT_EQ(D(true).value(), D(1).value());
+  EXPECT_EQ(to_torus<Torus>(Dial<4>(0)), Torus(0u));
+  EXPECT_EQ(to_torus<Torus>(Dial<4>(1)), Torus(1u, 4u));
+  EXPECT_EQ(Dial<4>(false).index(), 0u);
+  EXPECT_EQ(Dial<4>(true).index(), 1u);
 }
 
-TYPED_TEST(DialTest, ConstructedFromIndexMatchesFormula) {
-  using Torus = typename TypeParam::torus_type;
-
-  {
-    using D = Dial<4, Torus>;
-    for (uint32_t i = 0; i < D::resolution; ++i) {
-      EXPECT_EQ(D(i).value(), Torus(i, 4u));
-    }
-  }
-  {
-    using D = Dial<8, Torus>;
-    for (uint32_t i = 0; i < D::resolution; ++i) {
-      EXPECT_EQ(D(i).value(), Torus(i, 8u));
-    }
+// Tick i sits at i / Resolution of the circle, and a Dial looking at that
+// value reads tick i, for power-of-two and other resolutions alike.
+template <typename Torus, uint32_t Resolution>
+void expect_ticks_round_trip() {
+  for (uint32_t i = 0; i < Resolution; ++i) {
+    const Torus value = to_torus<Torus>(Dial<Resolution>(i));
+    EXPECT_EQ(value, Torus(i, Resolution));
+    EXPECT_EQ(Dial<Resolution>(value).index(), i);
   }
 }
 
-// Viewing the Torus sitting at a given index through a fresh Dial of the
-// same shape reads back that same index -- the "window" round-trips.
-TYPED_TEST(DialTest, IndexRoundTripsThroughConstruction) {
+TYPED_TEST(DialTest, TicksRoundTrip) {
   using Torus = typename TypeParam::torus_type;
-  using D = Dial<4, Torus>;
+  expect_ticks_round_trip<Torus, 4>();
+  expect_ticks_round_trip<Torus, 8>();
+  expect_ticks_round_trip<Torus, 9>();
+}
 
-  for (uint32_t i = 0; i < D::resolution; ++i) {
-    Torus raw = D(i).value();
-    EXPECT_EQ(D(raw).index(), i);
+// A value off its tick by less than margin() still reads as that tick. Tick
+// 0 covers the wraparound: a value just below 0 lands just under 1.
+template <typename Torus, uint32_t Resolution>
+void expect_offset_within_margin_reads_the_tick() {
+  const Torus offset = to_torus<Torus>(Dial<64>(1));
+  for (uint32_t i = 0; i < Resolution; ++i) {
+    Torus above = to_torus<Torus>(Dial<Resolution>(i));
+    above += offset;
+    EXPECT_EQ(Dial<Resolution>(above).index(), i);
+
+    Torus below = to_torus<Torus>(Dial<Resolution>(i));
+    below -= offset;
+    EXPECT_EQ(Dial<Resolution>(below).index(), i);
   }
 }
 
-// index() must still resolve to the right slot under noise up to (but not
-// past) margin(). i == 0 exercises the wraparound case: subtracting noise
-// from slot 0 wraps to just below 1.
-TYPED_TEST(DialTest, IndexToleratesNoiseWithinMargin) {
+TYPED_TEST(DialTest, WobbleWithinMarginReadsTheTick) {
   using Torus = typename TypeParam::torus_type;
-  using D = Dial<4, Torus>;
-
-  // A fraction of D's own margin, built via Dial itself rather than
-  // duplicating its numerator/denominator construction here.
-  Torus tiny = Dial<64, Torus>(1).value();
-
-  for (uint32_t i = 0; i < D::resolution; ++i) {
-    Torus above = D(i).value();
-    above += tiny;
-    EXPECT_EQ(D(above).index(), i);
-
-    Torus below = D(i).value();
-    below -= tiny;
-    EXPECT_EQ(D(below).index(), i);
-  }
+  expect_offset_within_margin_reads_the_tick<Torus, 4>();
+  expect_offset_within_margin_reads_the_tick<Torus, 9>();
 }
 
-TYPED_TEST(DialTest, MarginIsHalfSlotWidth) {
+// A value exactly halfway between two ticks rounds up to the next one.
+TYPED_TEST(DialTest, HalfwayReadsTheNextTick) {
   using Torus = typename TypeParam::torus_type;
-  using D = Dial<4, Torus>;
-
-  EXPECT_EQ(D::margin(), Torus(1u, 8u));
+  EXPECT_EQ(Dial<4>(Torus(1u, 8u)).index(), 1u);
+  EXPECT_EQ(Dial<4>(Torus(7u, 8u)).index(), 0u);
 }
 
-// Resolution doesn't have to be a power of two -- e.g. a scheme deriving
-// its slot count from a noise budget (not bit alignment) may land on
-// something like 9. index() falls back to a genuine multiply/round in
-// that case (see dial.hpp) instead of the power-of-two bit-shift path,
-// but the round-trip/noise-tolerance/margin behavior stays identical.
-TYPED_TEST(DialTest,
-           NonPowerOfTwoResolutionConstructedFromIndexMatchesFormula) {
+// A Dial built around a value off its tick keeps only the tick, not the
+// offset.
+TYPED_TEST(DialTest, KeepsOnlyTheTick) {
   using Torus = typename TypeParam::torus_type;
-  using D = Dial<9, Torus>;
-
-  static_assert(!D::is_power_of_two);
-  for (uint32_t i = 0; i < D::resolution; ++i) {
-    EXPECT_EQ(D(i).value(), Torus(i, 9u));
-  }
+  Torus off_tick = to_torus<Torus>(Dial<4>(1));
+  off_tick += to_torus<Torus>(Dial<64>(1));
+  EXPECT_EQ(to_torus<Torus>(Dial<4>(off_tick)), Torus(1u, 4u));
 }
 
-TYPED_TEST(DialTest,
-           NonPowerOfTwoResolutionIndexRoundTripsThroughConstruction) {
+TYPED_TEST(DialTest, MarginIsHalfTheTickSpacing) {
   using Torus = typename TypeParam::torus_type;
-  using D = Dial<9, Torus>;
-
-  for (uint32_t i = 0; i < D::resolution; ++i) {
-    Torus raw = D(i).value();
-    EXPECT_EQ(D(raw).index(), i);
-  }
+  EXPECT_EQ(Dial<4>::margin<Torus>(), Torus(1u, 8u));
+  EXPECT_EQ(Dial<9>::margin<Torus>(), Torus(1u, 18u));
 }
 
-TYPED_TEST(DialTest, NonPowerOfTwoResolutionIndexToleratesNoiseWithinMargin) {
-  using Torus = typename TypeParam::torus_type;
-  using D = Dial<9, Torus>;
-
-  Torus tiny = Dial<64, Torus>(1).value();
-
-  for (uint32_t i = 0; i < D::resolution; ++i) {
-    Torus above = D(i).value();
-    above += tiny;
-    EXPECT_EQ(D(above).index(), i);
-
-    Torus below = D(i).value();
-    below -= tiny;
-    EXPECT_EQ(D(below).index(), i);
-  }
-}
-
-TYPED_TEST(DialTest, NonPowerOfTwoResolutionMarginIsHalfSlotWidth) {
-  using Torus = typename TypeParam::torus_type;
-  using D = Dial<9, Torus>;
-
-  EXPECT_EQ(D::margin(), Torus(1u, 18u));
+TEST(DialIndexTest, IndexOutsideTheDialThrows) {
+  EXPECT_THROW(Dial<4>(4), std::out_of_range);
+  EXPECT_NO_THROW(Dial<4>(3));
 }

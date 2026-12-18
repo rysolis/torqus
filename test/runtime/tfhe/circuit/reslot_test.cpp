@@ -89,9 +89,9 @@ class CircuitReslotCorrectnessTest
 TYPED_TEST_SUITE(CircuitReslotCorrectnessTest,
                  circuit_reslot_test::TestContexts);
 
-// A ciphertext lifted at Dial<2, Torus> (0 or 1/2) -- e.g. a ballot bit
-// encoded outside this library's own gate suite -- comes back moved to
-// Dial<4, Torus> (0 or 1/4), the step HomAnd/HomOr/HomAndNot/HomXor expect.
+// A ciphertext encrypted on a Dial<2> (ticks at 0 and 1/2) comes back moved
+// onto a Dial<4> (ticks at 0 and 1/4), the dial HomAnd/HomOr/HomAndNot/HomXor
+// expect.
 // materialize() does the KeySwitch itself -- no separate key-switching
 // object needed by the caller (see Reslot's own doc comment; exec() alone
 // staying Rlwe-shaped/pending is covered by CipherTest's own Reslot* tests,
@@ -99,20 +99,17 @@ TYPED_TEST_SUITE(CircuitReslotCorrectnessTest,
 TYPED_TEST(CircuitReslotCorrectnessTest, MovesAndMaterializesInOneCall) {
   using Lwe = typename TypeParam::context::lwe_params;
   using Rlwe = typename TypeParam::context::rlwe_params;
-  using Decomp = typename TypeParam::context::dcp_params;
-
-  // One Boundary now covers both resolutions -- lift<2>()/drop<4>() name
-  // the resolution per call, not per Boundary (see boundary.hpp).
-  Boundary<Lwe, Rlwe, Decomp, RandomGenerator<std::mt19937>, Tracking> boundary(
-      this->lwe_runtime_, this->rlwe_runtime_);
+  using Ciphertext = Cipher<Lwe, Rlwe>;
 
   for (const auto& tc : TestFixture::cases()) {
-    Cipher<Lwe, Rlwe> ct = boundary.template lift<2>(tc.value);
+    const Dial<2> value(tc.value);
+    Ciphertext ct = this->lwe_runtime_.encrypt(value);
 
-    Cipher<Lwe, Rlwe> resloted = this->reslot_.exec(ct);
+    Ciphertext resloted = this->reslot_.exec(ct);
     this->reslot_.materialize(resloted);
 
-    bool res = boundary.template drop<4>(resloted);
+    bool res =
+        Dial<4>(this->lwe_runtime_.decrypt(resloted.ready())).index() == 1;
 
     std::cout << "\n========================================\n";
     std::cout << "         Circuit::Reslot Test\n";
@@ -134,21 +131,21 @@ TYPED_TEST(CircuitReslotCorrectnessTest, MovesAndMaterializesInOneCall) {
 TYPED_TEST(CircuitReslotCorrectnessTest, FuseKeySwitchMatchesDefault) {
   using Lwe = typename TypeParam::context::lwe_params;
   using Rlwe = typename TypeParam::context::rlwe_params;
+  using Ciphertext = Cipher<Lwe, Rlwe>;
   using Decomp = typename TypeParam::context::dcp_params;
   using Kst = typename TypeParam::context::kst_params;
   using Torus = typename Lwe::torus_type;
 
-  Boundary<Lwe, Rlwe, Decomp, RandomGenerator<std::mt19937>, Tracking> boundary(
-      this->lwe_runtime_, this->rlwe_runtime_);
   tfhe::circuit::Reslot<2, 4, Lwe, Rlwe, Decomp, Kst,
                         tfhe::bootstrap::GateBootstrap, true>
       fused_reslot(this->bk_, this->ksk_);
 
   for (const auto& tc : TestFixture::cases()) {
-    Cipher<Lwe, Rlwe> ct = boundary.template lift<2>(tc.value);
+    const Dial<2> value(tc.value);
+    Ciphertext ct = this->lwe_runtime_.encrypt(value);
 
-    Cipher<Lwe, Rlwe> expected = this->reslot_.exec(ct);
-    Cipher<Lwe, Rlwe> actual = fused_reslot.exec(ct);
+    Ciphertext expected = this->reslot_.exec(ct);
+    Ciphertext actual = fused_reslot.exec(ct);
 
     const TLWE<Torus, Lwe::n>& expected_ready =
         this->reslot_.materialize(expected);

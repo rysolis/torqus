@@ -199,7 +199,7 @@ torqus/
 │       ├── key.hpp             # -> structure/key/: bootstrap / key-switch / public keys
 │       ├── operation.hpp       # -> operation/: leveled ops, bootstrap primitives
 │       ├── gate.hpp            # -> gate/: homomorphic gates (AND, AND-NOT, OR, XOR)
-│       ├── cipher.hpp          # -> cipher/: plaintext/ciphertext ergonomics (Dial, Cipher, Boundary)
+│       ├── cipher.hpp          # -> cipher/: plaintext/ciphertext ergonomics (Dial, Cipher)
 │       ├── circuit.hpp         # -> circuit/: gate-level circuits (BinaryExpansion, Reslot)
 │       ├── math.hpp            # -> math/: modulus switching
 │       ├── serialize.hpp       # -> serialize/: wire (de)serialization

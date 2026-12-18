@@ -91,9 +91,8 @@ the umbrella header that pulls in its subdirectory.
 | Leveled arithmetic | `Add`, `Sub`, `KeySwitch`, `SampleExtract` | [`tfhe/operation.hpp`](include/tfhe/operation.hpp) |
 | Bootstrap primitives | `BlindRotate`, `ExternalProduct`, `CMux`, `GateBootstrap` | [`tfhe/operation.hpp`](include/tfhe/operation.hpp) |
 | Gates | `HomAnd`, `HomAndNot`, `HomOr`, `HomXor` | [`tfhe/gate.hpp`](include/tfhe/gate.hpp) |
-| Plaintext codec | `Dial` (names a Torus value by one of `Resolution` evenly-spaced slots) | [`tfhe/cipher.hpp`](include/tfhe/cipher.hpp) |
+| Plaintext codec | `Dial` (looks at a Torus value through `Resolution` evenly spaced ticks: built at a tick, `Runtime::encrypt` and `PublicRuntime::encrypt` take it; built around a decrypted value, `index()` reads its tick) | [`tfhe/cipher.hpp`](include/tfhe/cipher.hpp) |
 | Ciphertext state | `Cipher` (hides whether a ciphertext is Lwe- or Rlwe-shaped) | [`tfhe/cipher.hpp`](include/tfhe/cipher.hpp) |
-| Plaintext/ciphertext boundary | `Boundary` (`lift()`: plaintext -> `Cipher`, always available; `drop()`: `Cipher` -> plaintext, only once constructed with the secret -- see `has_secret()`), `PublicBoundary` (`lift()`-only, no secret at all) | [`tfhe/cipher.hpp`](include/tfhe/cipher.hpp) |
 | Circuits | `BinaryExpansion` (gate-level binary expansion, built on `Cipher`), `Reslot` (bootstraps a `Cipher` onto a different `Dial` resolution) -- both own a `materialize()` method that `KeySwitch`es a `Cipher` back to Lwe-shaped | [`tfhe/circuit.hpp`](include/tfhe/circuit.hpp) |
 | Serialization | wire (de)serialization for the ciphertext/key types above | [`tfhe/serialize.hpp`](include/tfhe/serialize.hpp) |
 
@@ -318,30 +317,31 @@ the other crashes the process.
 
 ### Example: a homomorphic AND gate
 
-Encrypt three bits under a single secret-holding party and chain two
-`HomAnd` calls: [`Cipher`](include/tfhe/cipher.hpp) hides whether a
-ciphertext is Lwe- or Rlwe-shaped, so a gate's raw `TLWE` in/out can be
-wrapped/unwrapped at the call site without the caller having to track
-which shape it currently is. `Party` below is this example's own class,
-not something `tfhe/cipher.hpp` provides -- it owns both `Runtime`s and
-the `BootstrapKey`/`KeySwitchKey` they produce, and crosses the
-plaintext/ciphertext boundary through a `Boundary` built from those same
-two `Runtime`s on the spot (see [Supported Operations](#supported-operations)
-for `Boundary`/`PublicBoundary`, which a party holding only one secret, or
-none, uses directly instead). A gate's result is Rlwe-shaped until
-`materialize()`s it back down to Lwe-shaped via `KeySwitch`
-(`Cipher::materialize<Kst>()`), so it can feed into another gate call.
-`Cipher`, `Dial`, and `Boundary` come in through the single umbrella
-header `tfhe/cipher.hpp` (see
-[Project Structure](DEVELOPING.md#project-structure)) rather than
-reaching into the subdirectory it pulls in for you:
+Encrypt three bits and chain two `HomAnd` calls. A plaintext is a
+[`Dial`](include/tfhe/cipher/dial.hpp): the gates read their inputs on a
+`Dial<4>`, with tick 1 as true and tick 0 as false. `Runtime::encrypt`
+takes the `Dial`, and a decrypted value is looked at through a `Dial` to
+read its tick
+(see the [Dial wiki page](https://github.com/rysolis/torqus/wiki/Dial),
+[日本語](https://github.com/rysolis/torqus/wiki/Dial-ja)).
+[`Cipher`](include/tfhe/cipher.hpp) hides whether a ciphertext is Lwe- or
+Rlwe-shaped: a gate's result is Rlwe-shaped until
+`Cipher::materialize<Kst>()` switches it back to Lwe-shaped, so it can feed
+into another gate or be decrypted.
+
+The second, Rlwe-side `Runtime` is needed only to generate the bootstrap
+key and the key-switching key, so it lives only inside that step.
 
 ```cpp
+#include <cstdint>
+#include <utility>
+
 #include "primitive.hpp"
 
 #include "tfhe/cipher.hpp"
 #include "tfhe/gate/hom_and.hpp"
 #include "tfhe/params.hpp"
+#include "tfhe/runtime.hpp"
 #include "tfhe/utility/random_generator.hpp"
 
 // 128-bit-security dimensions (see gate_bootstrap_test.cpp).
@@ -350,68 +350,37 @@ using Lwe = lwe_params<tlwe_core_params<Torus, 630>, noise_params<15>>;
 using Rlwe = rlwe_params<trlwe_core_params<Torus, 1024>, noise_params<25>>;
 using Decomp = dcp_params<16, 7>;
 using Kst = kst_params<2, 11>;
-
-template <typename Engine>
-class Party {
- public:
-  explicit Party(Engine& eng)
-      : lwe_runtime_(eng),
-        rlwe_runtime_(eng),
-        bk_(rlwe_runtime_.template generate_bootstrap_key<Lwe, Rlwe, Decomp>(
-            lwe_runtime_.secret())),
-        ksk_(lwe_runtime_
-                 .template generate_key_switch_key<ExtractedLwe<Rlwe>, Lwe,
-                                                    Kst>(
-                     rlwe_runtime_.secret())) {}
-
-  // 4 slots, true/false at indices 1/0, matching HomAnd's {0, 1/4}
-  // message space.
-  Cipher<Lwe, Rlwe> lift(bool bit) {
-    return Cipher<Lwe, Rlwe>(
-        Boundary<Lwe, Rlwe, Decomp, Engine>(lwe_runtime_, rlwe_runtime_)
-            .template lift<4>(bit));
-  }
-
-  uint32_t drop(const Cipher<Lwe, Rlwe>& bit) {
-    return Boundary<Lwe, Rlwe, Decomp, Engine>(lwe_runtime_, rlwe_runtime_)
-        .template drop<4>(bit);
-  }
-
-  // Converts bit in place to Lwe-shaped via KeySwitch -- a no-op if
-  // already ready.
-  void materialize(Cipher<Lwe, Rlwe>& bit) {
-    bit.template materialize<Kst>(ksk_);
-  }
-
-  const BootstrapKey<Rlwe::torus_type, Rlwe::N, Decomp::l, Lwe::n>&
-  bootstrap_key() const {
-    return bk_;
-  }
-
- private:
-  Runtime<Lwe, Engine> lwe_runtime_;
-  Runtime<ParamsPack<Rlwe, Decomp>, Engine> rlwe_runtime_;
-  BootstrapKey<Rlwe::torus_type, Rlwe::N, Decomp::l, Lwe::n> bk_;
-  KeySwitchKey<Lwe::torus_type, Lwe::n, Kst::t, Rlwe::N> ksk_;
-};
+using Ciphertext = Cipher<Lwe, Rlwe>;
 
 int main() {
   SecureRandomEngine eng;
 
-  Party party(eng);
+  // Holds the secret key: encrypts the inputs and decrypts the result.
+  Runtime<Lwe, SecureRandomEngine> runtime(eng);
 
-  Cipher<Lwe, Rlwe> a_ct = party.lift(true);
-  Cipher<Lwe, Rlwe> b_ct = party.lift(false);
-  Cipher<Lwe, Rlwe> c_ct = party.lift(true);
+  // The keys the gates run with.
+  auto [bk, ksk] = [&] {
+    Runtime<ParamsPack<Rlwe, Decomp>, SecureRandomEngine> rlwe(eng);
+    return std::pair(
+        rlwe.generate_bootstrap_key<Lwe, Rlwe, Decomp>(runtime.secret()),
+        runtime.generate_key_switch_key<ExtractedLwe<Rlwe>, Lwe, Kst>(
+            rlwe.secret()));
+  }();
 
-  Cipher<Lwe, Rlwe> ab_ct = tfhe::gate::HomAnd<Lwe, Rlwe, Decomp>::exec_impl(
-      a_ct.ready(), b_ct.ready(), party.bootstrap_key());
-  party.materialize(ab_ct);
+  const Dial<4> yes(true);
+  const Dial<4> no(false);
+  Ciphertext a_ct = runtime.encrypt(yes);
+  Ciphertext b_ct = runtime.encrypt(no);
+  Ciphertext c_ct = runtime.encrypt(yes);
 
-  Cipher<Lwe, Rlwe> abc_ct = tfhe::gate::HomAnd<Lwe, Rlwe, Decomp>::exec_impl(
-      ab_ct.ready(), c_ct.ready(), party.bootstrap_key());
+  using And = tfhe::gate::HomAnd<Lwe, Rlwe, Decomp>;
+  Ciphertext ab_ct = And::exec_impl(a_ct.ready(), b_ct.ready(), bk);
+  ab_ct.materialize<Kst>(ksk);
+  Ciphertext abc_ct = And::exec_impl(ab_ct.ready(), c_ct.ready(), bk);
+  abc_ct.materialize<Kst>(ksk);
 
-  bool plaintext = party.drop(abc_ct);  // (true AND false) AND true = false
+  // (true AND false) AND true = false, tick 0
+  uint32_t result = Dial<4>(runtime.decrypt(abc_ct.ready())).index();
 }
 ```
 

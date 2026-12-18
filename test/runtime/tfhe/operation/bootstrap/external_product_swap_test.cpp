@@ -36,6 +36,7 @@ namespace external_product_swap_test {
 
 using Lwe = ToyParams::Lwe;
 using Rlwe = ToyParams::Rlwe;
+using Ciphertext = Cipher<Lwe, Rlwe>;
 using Decomp = ToyParams::Decomp;
 using Kst = ToyParams::Kst;
 
@@ -201,13 +202,13 @@ class ExternalProductSwapTest : public ::testing::Test {
 
 TEST_F(ExternalProductSwapTest, HomAndUsesSwappedExternalProductAndKey) {
   const WrappedBootstrapKey<n> wrapped_bk(bk_);
-  Boundary<Lwe, Rlwe, Decomp, RandomGenerator<std::mt19937>> boundary(
-      lwe_runtime_, rlwe_runtime_);
 
   for (bool lhs : {false, true}) {
     for (bool rhs : {false, true}) {
-      Cipher<Lwe, Rlwe> lhs_ct = boundary.template lift<4>(lhs);
-      Cipher<Lwe, Rlwe> rhs_ct = boundary.template lift<4>(rhs);
+      const Dial<4> lhs_dial(lhs);
+      const Dial<4> rhs_dial(rhs);
+      Ciphertext lhs_ct = lwe_runtime_.encrypt(lhs_dial);
+      Ciphertext rhs_ct = lwe_runtime_.encrypt(rhs_dial);
 
       wrapped_calls = 0;
       const auto swapped =
@@ -225,8 +226,8 @@ TEST_F(ExternalProductSwapTest, HomAndUsesSwappedExternalProductAndKey) {
       }
       EXPECT_EQ(reference.b(), swapped.b());
 
-      Cipher<Lwe, Rlwe> res_ct(swapped);
-      EXPECT_EQ(lhs && rhs, boundary.template drop<4>(res_ct));
+      EXPECT_EQ(Dial<4>(rlwe_runtime_.decrypt(swapped)).index(),
+                Dial<4>(lhs && rhs).index());
     }
   }
 }
@@ -238,10 +239,9 @@ TEST_F(ExternalProductSwapTest, HomAndAccumulatesInTransformedDomain) {
   // Both polynomials of the 2l rows of each of the n TRGSWs, once.
   EXPECT_EQ(static_cast<int>(4 * l * n), forward_calls);
 
-  Boundary<Lwe, Rlwe, Decomp, RandomGenerator<std::mt19937>> boundary(
-      lwe_runtime_, rlwe_runtime_);
-  Cipher<Lwe, Rlwe> lhs_ct = boundary.template lift<4>(true);
-  Cipher<Lwe, Rlwe> rhs_ct = boundary.template lift<4>(true);
+  const Dial<4> one(true);
+  Ciphertext lhs_ct = lwe_runtime_.encrypt(one);
+  Ciphertext rhs_ct = lwe_runtime_.encrypt(one);
 
   forward_calls = 0;
   transformed_mul_calls = 0;
