@@ -63,8 +63,8 @@ log2 p_fail = log2 erfc(margin / (σ_in · √2))
 
 | ゲート | 次の bootstrap 入力での σ | log2 p_fail |
 | --- | --- | --- |
-| AND / OR / AND-NOT | 1.348×10⁻²（2^-12.4） | −65.6 |
-| XOR | 2.478×10⁻²（2^-10.7） | −77.1 |
+| AND / OR / AND-NOT | 1.348×10⁻²（2^-12.4） | -65.6 |
+| XOR | 2.478×10⁻²（2^-10.7） | -77.1 |
 
 これを、用途が許せる失敗率（たとえば 2⁻⁶⁴ や 2⁻¹²⁸）と比べてください。
 
@@ -100,14 +100,14 @@ python3 tools/noise_histogram/plot_noise_histogram.py out.csv [out.png]
 
 | seed（鍵） | ゲート出力の平均 |
 | --- | --- |
-| 0 | −1.32×10⁻³ ± 0.08×10⁻³ |
+| 0 | -1.32×10⁻³ ± 0.08×10⁻³ |
 | 1 | +0.73×10⁻³ ± 0.32×10⁻³ |
 | 2 | +0.79×10⁻³ ± 0.31×10⁻³ |
 
-[-K/2, K/2) の balanced な桁の平均は −1/2 です（K=2 なら {−1, 0}）。鍵切り替え鍵の誤差 e_ij は鍵の生成時に決まるので、Σ d_ij · e_ij の平均 −½ · Σ e_ij はその鍵に固有の定数になり、典型的な大きさは ½ · √(N·t) · Lwe alpha ≈ 1.6×10⁻³ です。鍵をランダムとみなせばこのずれは予測した分散に含まれる（E[d²] = Var(d) + E[d]²）ので、失敗確率が過小になることはありません。ただし 1 つの鍵に固定すると、余裕を片側だけ削ります。平均が 0 の桁を使えば消えます。
+[-K/2, K/2) の balanced な桁の平均は -1/2 です（K=2 なら {-1, 0}）。鍵切り替え鍵の誤差 e_ij は鍵の生成時に決まるので、Σ d_ij · e_ij の平均 -½ · Σ e_ij はその鍵に固有の定数になり、典型的な大きさは ½ · √(N·t) · Lwe alpha ≈ 1.6×10⁻³ です。鍵をランダムとみなせばこのずれは予測した分散に含まれる（E[d²] = Var(d) + E[d]²）ので、失敗確率が過小になることはありません。ただし 1 つの鍵に固定すると、余裕を片側だけ削ります。平均が 0 の桁を使えば消えます。
 
 ## テストが確認していること
 
-演算ごとのテスト（`gate_bootstrap_test.cpp`、`key_switch_test.cpp`、`cmux_test.cpp` など）は、各結果を `NoisePolicy<Op>`（[`noise.hpp`](https://github.com/rysolis/torqus/blob/main/include/tfhe/utility/analysis/noise.hpp)）の最悪評価の上界と、予測した分散から求めた 1 サンプル用の 99% のしきい値 `confidence_threshold`（[`tracker_if.hpp`](https://github.com/rysolis/torqus/blob/main/include/tfhe/utility/analysis/tracker_if.hpp)）と比べます。しきい値は、サブガウスの裾の評価 P(|X| > t) ≤ 2·exp(−t²/(2σ²)) に係数の数での union bound をかけたものです。これで捉えるのは演算や式の誤りで、パラメータが弱すぎることではありません。
+演算ごとのテスト（`gate_bootstrap_test.cpp`、`key_switch_test.cpp`、`cmux_test.cpp` など）は、各結果を `NoisePolicy<Op>`（[`noise.hpp`](https://github.com/rysolis/torqus/blob/main/include/tfhe/utility/analysis/noise.hpp)）の最悪評価の上界と、予測した分散から求めた 1 サンプル用の 99% のしきい値 `confidence_threshold`（[`tracker_if.hpp`](https://github.com/rysolis/torqus/blob/main/include/tfhe/utility/analysis/tracker_if.hpp)）と比べます。しきい値は、サブガウスの裾の評価 P(|X| > t) ≤ 2·exp(-t²/(2σ²)) に係数の数での union bound をかけたものです。これで捉えるのは演算や式の誤りで、パラメータが弱すぎることではありません。
 
 公開鍵暗号化（0 の暗号文を複数足したもの）の雑音は扱っていません。

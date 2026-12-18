@@ -88,8 +88,8 @@ log2 p_fail = log2 erfc(margin / (σ_in · √2))
 
 | Gate | σ at next bootstrap input | log2 p_fail |
 | --- | --- | --- |
-| AND / OR / AND-NOT | 1.348×10⁻² (2^-12.4) | −65.6 |
-| XOR | 2.478×10⁻² (2^-10.7) | −77.1 |
+| AND / OR / AND-NOT | 1.348×10⁻² (2^-12.4) | -65.6 |
+| XOR | 2.478×10⁻² (2^-10.7) | -77.1 |
 
 Compare these with the failure rate your application tolerates (for
 example 2⁻⁶⁴ or 2⁻¹²⁸).
@@ -147,13 +147,13 @@ The mean error changes with the key:
 
 | Seed (key) | Gate output mean |
 | --- | --- |
-| 0 | −1.32×10⁻³ ± 0.08×10⁻³ |
+| 0 | -1.32×10⁻³ ± 0.08×10⁻³ |
 | 1 | +0.73×10⁻³ ± 0.32×10⁻³ |
 | 2 | +0.79×10⁻³ ± 0.31×10⁻³ |
 
-Balanced digits in [-K/2, K/2) have mean −1/2 (for K=2 they are
-{−1, 0}). The key-switch key's errors e_ij are fixed when the key is
-generated, so Σ d_ij · e_ij has mean −½ · Σ e_ij, a constant for that
+Balanced digits in [-K/2, K/2) have mean -1/2 (for K=2 they are
+{-1, 0}). The key-switch key's errors e_ij are fixed when the key is
+generated, so Σ d_ij · e_ij has mean -½ · Σ e_ij, a constant for that
 key, of typical size ½ · √(N·t) · Lwe alpha ≈ 1.6×10⁻³. Over random keys
 the offset is part of the predicted variance (E[d²] = Var(d) + E[d]²),
 so the failure probability is not understated, but for one fixed key it
@@ -168,7 +168,7 @@ The operation tests (`gate_bootstrap_test.cpp`, `key_switch_test.cpp`,
 and a single-sample 99% threshold from the predicted variance,
 `confidence_threshold`
 ([`tracker_if.hpp`](https://github.com/rysolis/torqus/blob/main/include/tfhe/utility/analysis/tracker_if.hpp)):
-the sub-Gaussian tail bound P(|X| > t) ≤ 2·exp(−t²/(2σ²)) with a union
+the sub-Gaussian tail bound P(|X| > t) ≤ 2·exp(-t²/(2σ²)) with a union
 bound over the coefficients. They catch a broken operation or formula,
 not a parameter set that is too weak.
 

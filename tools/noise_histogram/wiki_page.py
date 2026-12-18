@@ -4,9 +4,10 @@
 """Write the Noise-Histograms wiki pages (English and Japanese) from
 noise_histogram's CSV.
 
-The pages show the parameters the tool ran with, the histogram image, a
-table of the measured noise per gate kind against the prediction, and
-the failure probability per gate, predicted and from the measured noise. The image and the CSV are linked at
+The pages show the parameters the tool ran with, the histogram image, the
+measured noise of all gate outputs against the prediction, and the
+failure probability, predicted and from the measured noise. The image
+and the CSV are linked at
 noise-histogram/noise.{png,csv} in the wiki repository, where the caller
 is expected to copy them.
 
@@ -32,7 +33,7 @@ def sci(x):
     if round(abs(mantissa), 2) >= 10:
         mantissa /= 10
         exponent += 1
-    sign = "−" if mantissa < 0 else ""
+    sign = "-" if mantissa < 0 else ""
     return f"{sign}{abs(mantissa):.2f}×10{str(exponent).translate(SUPERSCRIPT)}"
 
 
@@ -62,6 +63,18 @@ def alpha(log2_value):
 
 GATE_NAMES = {"and": "AND", "or": "OR", "and_not": "AND-NOT", "xor": "XOR"}
 
+
+def gate_shapes(meta, gates):
+    """Gate kinds grouped by what their failure probability depends on:
+    [(names, coefficient squares summed, margin, predicted log2 p_fail)]."""
+    shapes = {}
+    for gate in gates:
+        c = sum(meta[f"{gate}.{side}_coefficient_square"]
+                for side in ("lhs", "rhs"))
+        key = (c, meta[f"{gate}.margin"], meta[f"{gate}.predicted_log2_failure"])
+        shapes.setdefault(key, []).append(GATE_NAMES.get(gate, gate))
+    return [(" / ".join(names), *key) for key, names in shapes.items()]
+
 TEXT = {
     "en": {
         "title": "# Noise Histograms",
@@ -78,7 +91,7 @@ TEXT = {
         "failure_intro": (
             "A gate fails when the phase it bootstraps leaves its margin. "
             "\"Predicted\" uses the predicted output variance; \"from "
-            "measurement\" uses the measured mean square error of the gate "
+            "measurement\" uses the mean square error measured over all gate "
             "outputs above (mean included) in its place, with the "
             "modulus-switch term predicted as before. Both treat the phase "
             "error as Gaussian."
@@ -90,8 +103,7 @@ TEXT = {
         ),
         "seed": "Seed",
         "predicted": "Predicted σ of a gate output: {sigma}.",
-        "header": "| Gate | Outputs | Measured RMS | Measured mean | Max \\|error\\| |",
-        "all": "All",
+        "header": "| Gate outputs | Measured RMS | Measured mean | Max \\|error\\| |",
         "csv": "Raw data",
     },
     "ja": {
@@ -109,8 +121,9 @@ TEXT = {
         "failure_title": "## 失敗確率",
         "failure_intro": (
             "ゲートは、bootstrap する位相が余裕を外れると失敗します。"
-            "「予測」は予測した出力の分散から、「実測から」は上のゲート出力の"
-            "平均二乗誤差（平均のずれを含む）をその代わりに使って求めた値です。"
+            "「予測」は予測した出力の分散から、「実測から」は上で全ゲート出力に"
+            "ついて測った平均二乗誤差（平均のずれを含む）をその代わりに使って"
+            "求めた値です。"
             "modulus switch の項はどちらも予測値です。どちらも位相の誤差を"
             "ガウス分布とみなしています。"
         ),
@@ -121,8 +134,7 @@ TEXT = {
         ),
         "seed": "seed",
         "predicted": "ゲート出力の予測 σ：{sigma}。",
-        "header": "| ゲート | 出力の数 | 実測 RMS | 実測の平均 | 最大 \\|誤差\\| |",
-        "all": "全体",
+        "header": "| ゲート出力の数 | 実測 RMS | 実測の平均 | 最大 \\|誤差\\| |",
         "csv": "生データ",
     },
 }
@@ -160,25 +172,17 @@ def page(lang, args, meta, errors):
         t["predicted"].format(sigma=sci(meta["predicted_stddev"])),
         "",
         t["header"],
-        "| --- | --- | --- | --- | --- |",
+        "| --- | --- | --- | --- |",
     ]
-    rows = [(GATE_NAMES.get(g, g), e) for g, e in errors.items()]
-    rows.append((f"**{t['all']}**", data))
-    for name, gate_errors in rows:
-        rms, mean, peak = stats(gate_errors)
-        lines.append(f"| {name} | {len(gate_errors)} | {sci(rms)} | "
-                     f"{sci(mean)} | {sci(peak)} |")
-    measured_variance = sum(e * e for e in data) / len(data)
+    rms, mean, peak = stats(data)
+    lines.append(f"| {len(data)} | {sci(rms)} | {sci(mean)} | {sci(peak)} |")
+    measured_variance = rms * rms
     lines += ["", t["failure_title"], "", t["failure_intro"], "",
               t["failure_header"], "| --- | --- | --- | --- |"]
-    for gate in errors:
-        c = sum(meta[f"{gate}.{side}_coefficient_square"]
-                for side in ("lhs", "rhs"))
-        margin = meta[f"{gate}.margin"]
+    for names, c, margin, predicted in gate_shapes(meta, errors):
         measured = log2_failure(
             c * measured_variance + meta["modswitch_variance"], margin)
-        lines.append(f"| {GATE_NAMES.get(gate, gate)} | 1/{round(1 / margin)} | "
-                     f"{meta[f'{gate}.predicted_log2_failure']:.1f} | "
+        lines.append(f"| {names} | 1/{round(1 / margin)} | {predicted:.1f} | "
                      f"{measured:.1f} |")
     lines += [
         "",
