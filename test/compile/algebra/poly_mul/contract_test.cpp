@@ -1,4 +1,5 @@
 #include <concepts>
+#include <cstddef>
 #include <cstdint>
 
 #include "primitive/torus.hpp"
@@ -64,6 +65,13 @@ struct MultipliesCoefficients {
   static Poly<T, N> inverse(const Spectrum<T>&);
 };
 
+// A scheme that can sum only up to a limit says so through can_accumulate.
+struct Bounded : Transforms {
+  template <typename T, uint32_t Size, std::size_t terms,
+            std::uint64_t lhs_bound>
+  static constexpr bool can_accumulate = terms * lhs_bound <= 64;
+};
+
 // SchoolbookPolyMul returns an expression evaluating to Poly<Torus, N>.
 static_assert(poly_mul_concept<SchoolbookPolyMul, Torus, N>);
 static_assert(poly_mul_concept<ReturnsPoly, Torus, N>);
@@ -92,5 +100,14 @@ static_assert(
 static_assert(
     std::same_as<poly_mul_traits<Transforms>::transformed_type<Torus, N>,
                  Spectrum<Torus>>);
+
+// Without can_accumulate, any sum is taken to fit.
+static_assert(
+    poly_mul_traits<SchoolbookPolyMul>::can_accumulate<Torus, N, 1000, 1000>);
+static_assert(
+    poly_mul_traits<Transforms>::can_accumulate<Torus, N, 1000, 1000>);
+static_assert(poly_mul_concept<Bounded, Torus, N>);
+static_assert(poly_mul_traits<Bounded>::can_accumulate<Torus, N, 4, 16>);
+static_assert(!poly_mul_traits<Bounded>::can_accumulate<Torus, N, 4, 32>);
 
 }  // namespace poly_mul_contract_test
