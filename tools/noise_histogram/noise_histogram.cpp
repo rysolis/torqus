@@ -14,7 +14,7 @@
 // clear. A gate that decrypts wrongly shows up as an error near +-1/4.
 //
 // Usage: noise_histogram <samples> <out.csv> [seed=0]
-// <samples> is rounded up to a multiple of kLayers.
+// <samples> is rounded up to a multiple of kLayers, and to at least 12.
 
 #include <algorithm>
 #include <atomic>
@@ -68,18 +68,35 @@ struct GateKind {
   Ciphertext (*apply)(const Ciphertext&, const Ciphertext&, const BootstrapKey&,
                       const KeySwitchKeyType&);
   bool (*truth)(bool, bool);
+  // Its bootstrap input: lhs/rhs coefficients squared and the margin.
+  double lhs_coefficient_square;
+  double rhs_coefficient_square;
+  double margin;
+  double predicted_log2_failure;
 };
+
+template <typename Gate>
+GateKind kind(const char* name, bool (*truth)(bool, bool)) {
+  using Shape = GateNoiseShape<Gate>;
+  return {name,
+          apply<Gate>,
+          truth,
+          Shape::lhs_coefficient_square,
+          Shape::rhs_coefficient_square,
+          Shape::margin,
+          steady_state_gate_log2_failure_probability<Gate, Kst>()};
+}
 
 constexpr uint32_t kLayers = 4;
 const GateKind kGates[kLayers] = {
-    {"and", apply<tfhe::gate::HomAnd<Lwe, Rlwe, Decomp>>,
-     [](bool a, bool b) { return a && b; }},
-    {"or", apply<tfhe::gate::HomOr<Lwe, Rlwe, Decomp>>,
-     [](bool a, bool b) { return a || b; }},
-    {"and_not", apply<tfhe::gate::HomAndNot<Lwe, Rlwe, Decomp>>,
-     [](bool a, bool b) { return a && !b; }},
-    {"xor", apply<tfhe::gate::HomXor<Lwe, Rlwe, Decomp>>,
-     [](bool a, bool b) { return a != b; }},
+    kind<tfhe::gate::HomAnd<Lwe, Rlwe, Decomp>>(
+        "and", [](bool a, bool b) { return a && b; }),
+    kind<tfhe::gate::HomOr<Lwe, Rlwe, Decomp>>(
+        "or", [](bool a, bool b) { return a || b; }),
+    kind<tfhe::gate::HomAndNot<Lwe, Rlwe, Decomp>>(
+        "and_not", [](bool a, bool b) { return a && !b; }),
+    kind<tfhe::gate::HomXor<Lwe, Rlwe, Decomp>>(
+        "xor", [](bool a, bool b) { return a != b; }),
 };
 
 double encode(bool bit) { return bit ? 0.25 : 0.0; }
@@ -153,7 +170,28 @@ int run(uint32_t width, const std::string& path, uint32_t seed) {
   double predicted_stddev =
       std::sqrt(gate_output_variance<Lwe, Rlwe, Decomp, Kst>());
   std::ofstream out(path);
-  out << "# predicted_stddev=" << predicted_stddev << '\n' << "gate,error\n";
+  out.precision(9);
+  out << "# torus_bits=" << Torus::qbit << '\n'
+      << "# n=" << n << '\n'
+      << "# lwe_alpha_log2=" << std::log2(alpha_of<Lwe>::value) << '\n'
+      << "# N=" << N << '\n'
+      << "# rlwe_alpha_log2=" << std::log2(alpha_of<Rlwe>::value) << '\n'
+      << "# Bg=" << Decomp::B << '\n'
+      << "# l=" << Decomp::l << '\n'
+      << "# K=" << Kst::K << '\n'
+      << "# t=" << Kst::t << '\n'
+      << "# predicted_stddev=" << predicted_stddev << '\n'
+      << "# modswitch_variance=" << modswitch_variance<Lwe, Rlwe>() << '\n';
+  for (const GateKind& gate : kGates) {
+    out << "# " << gate.name
+        << ".lhs_coefficient_square=" << gate.lhs_coefficient_square << '\n'
+        << "# " << gate.name
+        << ".rhs_coefficient_square=" << gate.rhs_coefficient_square << '\n'
+        << "# " << gate.name << ".margin=" << gate.margin << '\n'
+        << "# " << gate.name
+        << ".predicted_log2_failure=" << gate.predicted_log2_failure << '\n';
+  }
+  out << "gate,error\n";
 
   uint32_t threads = std::max(1u, std::thread::hardware_concurrency());
   std::cerr << "running " << kLayers * width << " gates on " << threads
@@ -204,6 +242,8 @@ int main(int argc, char** argv) {
   auto samples = static_cast<uint32_t>(std::stoul(argv[1]));
   std::string path = argv[2];
   uint32_t seed = argc > 3 ? static_cast<uint32_t>(std::stoul(argv[3])) : 0;
-  uint32_t width = std::max(2u, (samples + kLayers - 1) / kLayers);
+  // With 2, gate 1 takes gate 0's inputs swapped: AND and OR then give two
+  // equal outputs, and the next layer's inputs cancel.
+  uint32_t width = std::max(3u, (samples + kLayers - 1) / kLayers);
   return run(width, path, seed);
 }

@@ -60,6 +60,17 @@ This keeps input written by other implementations readable.
 Example: a `BootstrapKey<ModTorus<32, uint32_t>, 1024, 3, 630>` is
 630 × 6 × 2 × 1024 × 4 = 30,965,760 bytes.
 
+### Prepared bootstrap keys
+
+`bootstrap_key::prepare<PolyMul>(bk)` makes a `BootstrapKey<Torus, N, l,
+n, PolyMul>`. When `PolyMul` transforms polynomials (has `forward`), its
+rows hold `RowPoly`, the type `forward` returns, and the key is encoded
+in the same order as above, each row's `a` and `b` through
+`Serde<RowPoly>`. That `Serde` is written by whoever defines `RowPoly`;
+its byte size and descriptor decide the key's. A `PolyMul` without
+`forward` keeps plain rows, and its key has no encoding of its own:
+store the key as generated and prepare it after loading.
+
 ### std::vector
 
 | Type | Encoding (in order) | Bytes |
@@ -126,6 +137,7 @@ recursive and ends at a scalar.
 | `TRLWE<Torus, N>` | `33, N,` descriptor of `Torus` |
 | `TRGSW<Torus, N, l>` | `34, N, l,` descriptor of `Torus` |
 | `BootstrapKey<Torus, N, l, n>` | `48, N, l, n,` descriptor of `Torus` |
+| `BootstrapKey<Torus, N, l, n, PolyMul>` (prepared) | `48, N, l, n,` descriptor of `RowPoly` |
 | `KeySwitchKey<Torus, n, t, m>` | `49, n, t, m,` descriptor of `Torus` |
 | `PublicKey<Ciphertext, PkSamples>` | `50, PkSamples,` descriptor of `Ciphertext` |
 
