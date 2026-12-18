@@ -43,17 +43,22 @@
 // usual. An explicit choice, not detected from Backend -- Backend must
 // actually provide the Kst-templated overload when FuseKeySwitch is true.
 //
-// Takes Backend's bootstrap_key_type and the KeySwitchKey directly -- a
-// caller just passes its own key values straight through. Holds raw
-// pointers to both (not copies) -- the referenced keys must outlive this
-// BinaryExpansion.
+// Takes the bootstrap key and the KeySwitchKey directly -- a caller just
+// passes its own key values straight through. Key is the bootstrap key's
+// type: Backend's bootstrap_key_type by default, or a key
+// bootstrap_key::prepare made for another polynomial multiplication, which
+// the gates then run with; make_binary_expansion below fills it in from
+// the key. Holds raw pointers to both keys (not copies) -- the referenced
+// keys must outlive this BinaryExpansion.
 namespace tfhe::circuit {
 
-template <uint32_t H, typename Lwe, typename Rlwe, typename Decomp,
-          typename Kst,
-          template <typename, typename, typename> class Backend =
-              tfhe::bootstrap::GateBootstrap,
-          bool FuseKeySwitch = false>
+template <
+    uint32_t H, typename Lwe, typename Rlwe, typename Decomp, typename Kst,
+    template <typename, typename, typename> class Backend =
+        tfhe::bootstrap::GateBootstrap,
+    bool FuseKeySwitch = false,
+    typename Key = typename Backend<Lwe, Rlwe, Decomp>::bootstrap_key_type>
+  requires bootstrap_key_for<Backend<Lwe, Rlwe, Decomp>, Lwe, Rlwe, Key>
 class BinaryExpansion {
  public:
   using Torus = typename Lwe::torus_type;
@@ -75,8 +80,7 @@ class BinaryExpansion {
   static constexpr uint32_t k = std::bit_width(H - 1);
 
   BinaryExpansion() = default;
-  BinaryExpansion(const bootstrap_key_type& bk,
-                  const KeySwitchKey<Torus, n, t, N>& ksk)
+  BinaryExpansion(const Key& bk, const KeySwitchKey<Torus, n, t, N>& ksk)
       : bk_(&bk), ksk_(&ksk) {}
 
   // One slot of the one-hot output. The k-step gate chain is sequential
@@ -139,9 +143,23 @@ class BinaryExpansion {
     return {exec_slot_impl(static_cast<uint32_t>(Hs), v)...};
   }
 
-  const bootstrap_key_type* bk_;
+  const Key* bk_;
   const KeySwitchKey<Torus, n, t, N>* ksk_;
 };
+
+// BinaryExpansion running with the given bootstrap key, whichever
+// polynomial multiplication it is for.
+template <uint32_t H, typename Lwe, typename Rlwe, typename Decomp,
+          typename Kst,
+          template <typename, typename, typename> class Backend =
+              tfhe::bootstrap::GateBootstrap,
+          bool FuseKeySwitch = false, typename Key>
+BinaryExpansion<H, Lwe, Rlwe, Decomp, Kst, Backend, FuseKeySwitch, Key>
+make_binary_expansion(const Key& bk,
+                      const KeySwitchKey<typename Lwe::torus_type, Lwe::n,
+                                         Kst::t, Rlwe::N>& ksk) {
+  return {bk, ksk};
+}
 
 }  // namespace tfhe::circuit
 

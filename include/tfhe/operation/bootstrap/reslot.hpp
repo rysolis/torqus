@@ -56,9 +56,11 @@ class Reslot {
   using bootstrap_key_type =
       typename Backend<Lwe, Rlwe, Decomp>::bootstrap_key_type;
 
-  template <uint32_t InResolution, uint32_t OutResolution>
-  static TLWE<rTorus, N> exec_impl(const TLWE<Torus, n>& c,
-                                   const bootstrap_key_type& bk) {
+  // bk is bootstrap_key_type, or a key bootstrap_key::prepare made for
+  // another polynomial multiplication, which this then runs with.
+  template <uint32_t InResolution, uint32_t OutResolution, typename Key>
+    requires bootstrap_key_for<Backend<Lwe, Rlwe, Decomp>, Lwe, Rlwe, Key>
+  static TLWE<rTorus, N> exec_impl(const TLWE<Torus, n>& c, const Key& bk) {
     static_assert(InResolution % 2 == 0,
                   "Reslot needs InResolution/2 doublings of the input to "
                   "land its true value exactly on 1/2; an odd InResolution "
@@ -81,10 +83,12 @@ class Reslot {
   // instead (see gate_bootstrap.hpp), returning the Lwe-dimension result
   // directly. An explicit choice by the caller (circuit::Reslot), not
   // detected from Backend -- Backend must actually provide this overload.
-  template <uint32_t InResolution, uint32_t OutResolution, typename Kst>
-    requires kst_concept<Kst>
+  template <uint32_t InResolution, uint32_t OutResolution, typename Kst,
+            typename Key>
+    requires kst_concept<Kst> &&
+             bootstrap_key_for<Backend<Lwe, Rlwe, Decomp>, Lwe, Rlwe, Key>
   static TLWE<Torus, n> exec_impl(
-      const TLWE<Torus, n>& c, const bootstrap_key_type& bk,
+      const TLWE<Torus, n>& c, const Key& bk,
       const KeySwitchKey<Torus, n, Kst::t, N>& ksk) {
     static_assert(InResolution % 2 == 0,
                   "Reslot needs InResolution/2 doublings of the input to "

@@ -46,14 +46,13 @@ constexpr ModInt<M> mod_switch(const ModTorus<QBit, Word>& t) {
 
 namespace tfhe::bootstrap {
 
-// ExtProd is the external product inside BlindRotate's CMux; replacing it
-// (e.g. with an NTT-based one) changes nothing else in the bootstrap. It
-// also decides bootstrap_key_type, the key every exec_impl here takes.
-//
-// Gates and circuits take a Backend with exactly <Lwe, Rlwe, Decomp>, so
-// pass a variant through an alias template:
+// ExtProd is the external product inside BlindRotate's CMux. To change only
+// the polynomial multiplication, keep the default and give the gate a key
+// from bootstrap_key::prepare. Replace ExtProd to change the external
+// product itself; it decides bootstrap_key_type. Gates and circuits take a
+// Backend with exactly <Lwe, Rlwe, Decomp>, so pass it through an alias:
 //   template <typename L, typename R, typename D>
-//   using NttGateBootstrap = BasicGateBootstrap<L, R, D, NttExternalProduct>;
+//   using MyGateBootstrap = BasicGateBootstrap<L, R, D, MyExternalProduct>;
 template <typename Lwe, typename Rlwe, typename Decomp,
           template <typename, typename> class ExtProd>
 class BasicGateBootstrap {
@@ -72,9 +71,16 @@ class BasicGateBootstrap {
 
   // Bootstrap only -- returns the Rlwe-dimension result. KeySwitch is the
   // caller's job (see HomAnd/HomAndNot/BinaryExpansion's own materialize()).
+  // Key is bootstrap_key_type, or any key BlindRotate takes with ExtProd
+  // (e.g. one bootstrap_key::prepare made for another polynomial
+  // multiplication).
+  template <typename Key>
+    requires requires(const TRLWE<rTorus, N>& tv,
+                      const Vector<ModInt<M>, n + 1>& amount, const Key& bk) {
+      BlindRotate<Lwe, Rlwe, Decomp, ExtProd>::exec_impl(tv, amount, bk);
+    }
   static TLWE<rTorus, N> exec_impl(const rTorus mu, const TRLWE<rTorus, N>& tv,
-                                   const TLWE<Torus, n>& tlwe,
-                                   const bootstrap_key_type& bk) {
+                                   const TLWE<Torus, n>& tlwe, const Key& bk) {
     // convert TLWE to Vector<ModInt<M>>
     Vector<ModInt<M>, n + 1> amount;
     for (size_t i = 0; i < n; ++i) {
@@ -99,12 +105,14 @@ class BasicGateBootstrap {
   // Opt-in: a caller (HomAnd/HomAndNot/BinaryExpansion/Reslot) reaches this
   // only by explicitly supplying Kst, same as calling this one and not the
   // plain overload above is itself the opt-in.
-  template <typename Kst>
-    requires kst_concept<Kst>
+  template <typename Kst, typename Key>
+    requires kst_concept<Kst> &&
+             requires(const rTorus mu, const TRLWE<rTorus, N>& tv,
+                      const TLWE<Torus, n>& tlwe,
+                      const Key& bk) { exec_impl(mu, tv, tlwe, bk); }
   static TLWE<Torus, n> exec_impl(
       const rTorus mu, const TRLWE<rTorus, N>& tv, const TLWE<Torus, n>& tlwe,
-      const bootstrap_key_type& bk,
-      const KeySwitchKey<Torus, n, Kst::t, N>& ksk) {
+      const Key& bk, const KeySwitchKey<Torus, n, Kst::t, N>& ksk) {
     return leveled::KeySwitch<ExtractedLwe<Rlwe>, Lwe, Kst>::exec_impl(
         exec_impl(mu, tv, tlwe, bk), ksk);
   }

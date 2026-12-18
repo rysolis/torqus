@@ -11,13 +11,21 @@
 #include "primitive/concept/primitive.hpp"
 #include "primitive/torus.hpp"
 
+#include "algebra/poly.hpp"
+#include "algebra/poly_mul.hpp"
 #include "algebra/vector.hpp"
 
 #include "tfhe/concept/tfhe.hpp"
 #include "tfhe/structure/ciphertext/trgsw.hpp"
 #include "tfhe/structure/ciphertext/trlwe.hpp"
 
-template <torus_concept Torus, uint32_t N, uint32_t l>
+// PolyMul is the polynomial multiplication the external product multiplies
+// this TRGSW with (see algebra/poly_mul.hpp). The rows hold Poly<Torus, N>
+// here; for a PolyMul that transforms polynomials, the specialization below
+// holds them transformed. A TRGSW as encrypted is for SchoolbookPolyMul;
+// bootstrap_key::prepare makes a bootstrap key's TRGSWs for another one.
+template <torus_concept Torus, uint32_t N, uint32_t l,
+          typename PolyMul = SchoolbookPolyMul>
 class TRGSW {
  public:
   TRGSW() = default;
@@ -59,6 +67,37 @@ class TRGSW {
   // with no extra allocation -- see BootstrapKey's own storage comment
   // for the contrasting case (n can be large).
   std::array<TRLWE<Torus, N>, std::size_t{2} * l> trlwe_rows_;
+};
+
+// A TRGSW whose row polynomials are held as PolyMul::forward made them, so
+// the external product multiplies with them as they are.
+template <torus_concept Torus, uint32_t N, uint32_t l, typename PolyMul>
+  requires poly_mul_traits<PolyMul>::template
+transforms<Poly<Torus, N>> class TRGSW<Torus, N, l, PolyMul> {
+  using RowPoly =
+      typename poly_mul_traits<PolyMul>::template transformed_type<Torus, N>;
+
+ public:
+  class Row {
+   public:
+    RowPoly& a() noexcept { return a_; }
+    const RowPoly& a() const noexcept { return a_; }
+    RowPoly& b() noexcept { return b_; }
+    const RowPoly& b() const noexcept { return b_; }
+
+   private:
+    RowPoly a_{};
+    RowPoly b_{};
+  };
+
+  TRGSW() = default;
+  Row& operator[](size_t idx) noexcept { return rows_[idx]; }
+  const Row& operator[](size_t idx) const noexcept { return rows_[idx]; }
+
+  uint32_t level() const noexcept { return 2 * l; }
+
+ private:
+  std::array<Row, std::size_t{2} * l> rows_{};
 };
 
 template <typename To, typename From, uint32_t N, uint32_t l>

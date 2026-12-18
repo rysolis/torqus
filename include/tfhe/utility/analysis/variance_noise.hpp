@@ -74,20 +74,21 @@ double cmux_vartheta(double selector_variance) {
 
 }  // namespace variance_noise_detail
 
-// The bootstrap policies below cover any PolyMul or ExtProd swapped in (see
-// external_product.hpp, gate_bootstrap.hpp) as long as it computes the
-// exact product on the standard key: a pre-transformed key doesn't match
-// compute()'s TRGSW/BootstrapKey parameters, and the rounding error of an
-// approximate (e.g. floating-point FFT) product isn't in these bounds.
+// The bootstrap policies below cover the key as generated, multiplied
+// with SchoolbookPolyMul, and any ExtProd swapped in that computes the
+// exact product on that key. A key bootstrap_key::prepare made for another
+// polynomial multiplication (or an ExtProd's own key) doesn't match
+// compute()'s TRGSW/BootstrapKey parameters and isn't tracked, and the
+// rounding error of an approximate (e.g. floating-point FFT) product isn't
+// in these bounds.
 //
 // Corollary 3.14 (Average-case External Product), k=1:
 //   Var(Err(A box b)) <= (k+1)*l*N*beta^2*Var(Err(A))
 //                        + (1+kN)*||muA||_2^2*eps^2 + ||muA||_2^2*Var(Err(b))
 // with ||muA||_2^2 <= 1 for a bit-message TRGSW.
-template <typename Rlwe, typename Decomp, typename PolyMul>
+template <typename Rlwe, typename Decomp>
   requires trlwe_concept<Rlwe> && decompose_concept<Decomp>
-struct VarianceNoisePolicy<
-    tfhe::bootstrap::BasicExternalProduct<Rlwe, Decomp, PolyMul>> {
+struct VarianceNoisePolicy<tfhe::bootstrap::ExternalProduct<Rlwe, Decomp>> {
   static constexpr uint32_t N = Rlwe::N;
   static constexpr uint32_t B = Decomp::B;
   static constexpr uint32_t l = Decomp::l;

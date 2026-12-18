@@ -39,9 +39,15 @@ class BlindRotate {
   using bootstrap_key_type =
       typename ExtProd<Rlwe, Decomp>::template bootstrap_key_type<n>;
 
+  // Key is bootstrap_key_type, or any key whose TRGSWs ExtProd takes (e.g.
+  // one bootstrap_key::prepare made for another polynomial multiplication).
+  template <typename Key>
+    requires requires(const Key& bk, const TRLWE<Torus, N>& trlwe) {
+      ExtProd<Rlwe, Decomp>::exec_impl(bk[0], trlwe);
+    }
   static TRLWE<Torus, N> exec_impl(const TRLWE<Torus, N>& tv,
                                    const Vector<ModInt<M>, n + 1>& amount,
-                                   const bootstrap_key_type& bk) {
+                                   const Key& bk) {
     // rotate() takes its amount as uint32_t, which M (always a small
     // power of two, at most 2 * the ring dimension N) fits comfortably
     // regardless of ModInt<M>'s own Word -- (-b.value()) mod M is the
