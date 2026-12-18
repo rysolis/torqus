@@ -94,7 +94,7 @@ decltype(auto) prepare(const BootstrapKey<Torus, N, l, n>& bk) {
     using traits = poly_mul_traits<PolyMul>;
     BootstrapKey<Torus, N, l, n, PolyMul> prepared;
     for (size_t i = 0; i < n; ++i) {
-      for (size_t j = 0; j < 2 * l; ++j) {
+      for (size_t j = 0; j < std::size_t{2} * l; ++j) {
         if constexpr (traits::template transforms<Poly<Torus, N>>) {
           prepared[i][j].a() = traits::forward(bk[i][j].a());
           prepared[i][j].b() = traits::forward(bk[i][j].b());
