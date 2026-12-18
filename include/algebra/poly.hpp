@@ -22,6 +22,10 @@
 
 struct expr_tag {};
 
+// An expr_tag expression read coefficient by coefficient: expr[i] computes
+// coefficient i when read (see algebra/detail/coeff_expr.hpp).
+struct coeff_expr_tag : expr_tag {};
+
 template <typename Expr>
 struct accumulate_impl;
 
@@ -140,7 +144,8 @@ inline Poly<T, Size> operator+(Poly<T, Size> lhs, const Poly<T, Size>& rhs) {
 }
 
 template <typename T, uint32_t Size, typename Expr>
-  requires std::derived_from<Expr, expr_tag>
+  requires std::derived_from<Expr, expr_tag> &&
+           (!std::derived_from<Expr, coeff_expr_tag>)
 inline Poly<T, Size> operator+(Poly<T, Size> lhs, const Expr& rhs) {
   return lhs += rhs;
 }
@@ -152,7 +157,8 @@ inline Poly<T, Size> operator-(Poly<T, Size> lhs, const Poly<T, Size>& rhs) {
 }
 
 template <typename T, uint32_t Size, typename Expr>
-  requires std::derived_from<Expr, expr_tag>
+  requires std::derived_from<Expr, expr_tag> &&
+           (!std::derived_from<Expr, coeff_expr_tag>)
 inline Poly<T, Size> operator-(Poly<T, Size> lhs, const Expr& rhs) {
   return lhs -= rhs;
 }

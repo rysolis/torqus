@@ -105,3 +105,17 @@ TYPED_TEST(MultiplicationTest, AssignAliasedOperand) {
 
   EXPECT_EQ(expected, result);
 }
+
+TYPED_TEST(MultiplicationTest, AccumulateAliasedOperand) {
+  using Ctx = TypeParam;
+  using Torus = typename Ctx::Torus;
+  Poly<UInt, Ctx::N> lhs{UInt(0), UInt(1), UInt(0), UInt(0)};
+  Poly<Torus, Ctx::N> result{Torus(5), Torus(6), Torus(7), Torus(8)};
+
+  // result + X * result, with X * result = (-8, 5, 6, 7).
+  Poly<Torus, Ctx::N> expected{Torus(Torus::raw_max() - 2), Torus(11),
+                               Torus(13), Torus(15)};
+  result += SchoolbookPolyMul::multiply(lhs, result);
+
+  EXPECT_EQ(expected, result);
+}

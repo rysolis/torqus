@@ -4,6 +4,10 @@
 #ifndef ALGEBRA_DETAIL_SCHOOLBOOK_POLY_MUL_HPP
 #define ALGEBRA_DETAIL_SCHOOLBOOK_POLY_MUL_HPP
 
+#include <concepts>
+#include <cstddef>
+#include <optional>
+
 #include "algebra/detail/expr_trait.hpp"
 #include "algebra/poly.hpp"
 
@@ -26,14 +30,29 @@ struct evaluated_type<SchoolbookPolyMulExpr<Lhs, Rhs>> {
 
 template <typename Lhs, typename Rhs>
 struct accumulate_impl<SchoolbookPolyMulExpr<Lhs, Rhs>> {
+  // The operand itself when it already is a T, else evaluated into copy. An
+  // operand that is out is copied too, as out is written while it is read.
+  template <typename T, typename Operand, typename Out>
+  static const T* operand(const Operand& op, const Out& out,
+                          std::optional<T>& copy) {
+    if constexpr (std::same_as<Operand, T>) {
+      if (static_cast<const void*>(&op) != static_cast<const void*>(&out)) {
+        return &op;
+      }
+    }
+    return &copy.emplace(op);
+  }
+
   template <typename Out, typename AddOp, typename SubOp>
   static void apply(Out& out, const SchoolbookPolyMulExpr<Lhs, Rhs>& expr,
                     AddOp add_op, SubOp sub_op) {
     using lhs_type = evaluated_type_t<Lhs>;
     using rhs_type = evaluated_type_t<Rhs>;
 
-    lhs_type lhs(expr.lhs_);
-    rhs_type rhs(expr.rhs_);
+    std::optional<lhs_type> lhs_copy;
+    std::optional<rhs_type> rhs_copy;
+    const lhs_type& lhs = *operand(expr.lhs_, out, lhs_copy);
+    const rhs_type& rhs = *operand(expr.rhs_, out, rhs_copy);
 
     constexpr size_t N = rhs_type::size();
 

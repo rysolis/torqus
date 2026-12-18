@@ -13,6 +13,37 @@
 #include "primitive/torus.hpp"
 
 #include "algebra/poly.hpp"
+#include "algebra/rotate.hpp"
+
+// A TRLWE-shaped pair of coefficient expressions (see
+// algebra/detail/coeff_expr.hpp), computed when a TRLWE is made from it.
+template <typename A, typename B>
+class TrlweExpr {
+ public:
+  TrlweExpr(A a, B b) : a_(a), b_(b) {}
+
+  const A& a() const noexcept { return a_; }
+  const B& b() const noexcept { return b_; }
+
+ private:
+  A a_;
+  B b_;
+};
+
+template <torus_concept Torus, uint32_t N>
+class TRLWE;
+
+// X^m * trlwe, both polynomials rotated. Refers to trlwe.
+template <torus_concept Torus, uint32_t N>
+[[nodiscard]] auto rotate(const TRLWE<Torus, N>& trlwe, uint32_t m) {
+  return TrlweExpr(rotate(trlwe.a(), m), rotate(trlwe.b(), m));
+}
+
+template <typename A, typename B, torus_concept Torus, uint32_t N>
+[[nodiscard]] auto operator-(const TrlweExpr<A, B>& lhs,
+                             const TRLWE<Torus, N>& rhs) {
+  return TrlweExpr(lhs.a() - rhs.a(), lhs.b() - rhs.b());
+}
 
 template <torus_concept Torus, uint32_t N>
 class TRLWE {
@@ -20,6 +51,9 @@ class TRLWE {
   TRLWE() = default;
   // NOLINT(bugprone-easily-swappable-parameters)
   TRLWE(const Poly<Torus, N>& a, const Poly<Torus, N>& b) : a_(a), b_(b) {}
+
+  template <typename A, typename B>
+  TRLWE(const TrlweExpr<A, B>& expr) : a_(expr.a()), b_(expr.b()) {}
 
   template <typename F>
     requires requires(F& f) {

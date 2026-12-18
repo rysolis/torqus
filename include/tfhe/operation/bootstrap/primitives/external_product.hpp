@@ -4,6 +4,7 @@
 #ifndef TFHE_EXTERNAL_PRODUCT_HPP
 #define TFHE_EXTERNAL_PRODUCT_HPP
 
+#include <concepts>
 #include <cstddef>
 #include <cstdint>
 
@@ -40,10 +41,13 @@ class ExternalProduct {
   template <uint32_t n>
   using bootstrap_key_type = BootstrapKey<Torus, N, l, n>;
 
-  template <typename PolyMul>
-    requires poly_mul_concept<PolyMul, Torus, N>
+  // trlwe is a TRLWE or a TrlweExpr evaluating to one (e.g. BlindRotate's
+  // rotate(acc, a) - acc); it is read once, before anything is written.
+  template <typename PolyMul, typename In>
+    requires poly_mul_concept<PolyMul, Torus, N> &&
+             std::constructible_from<GadgetTRLWE<Rlwe, Decomp>, const In&>
   static TRLWE<Torus, N> exec_impl(const TRGSW<Torus, N, l, PolyMul>& trgsw,
-                                   const TRLWE<Torus, N>& trlwe) {
+                                   const In& trlwe) {
     using traits = poly_mul_traits<PolyMul>;
     // Each sum adds 2l products; the digits are balanced, in [-B/2, B/2).
     static_assert(
