@@ -4,8 +4,10 @@
 """Write the Noise-Histograms wiki pages (English and Japanese) from
 noise_histogram's CSV.
 
-The pages show the histogram image and a table of the measured noise per
-gate kind against the prediction. The image and the CSV are linked at
+The pages show the parameters the tool ran with, the histogram image, the
+measured noise of all gate outputs against the prediction, and the
+failure probability, predicted and from the measured noise. The image
+and the CSV are linked at
 noise-histogram/noise.{png,csv} in the wiki repository, where the caller
 is expected to copy them.
 
@@ -31,7 +33,7 @@ def sci(x):
     if round(abs(mantissa), 2) >= 10:
         mantissa /= 10
         exponent += 1
-    sign = "−" if mantissa < 0 else ""
+    sign = "-" if mantissa < 0 else ""
     return f"{sign}{abs(mantissa):.2f}×10{str(exponent).translate(SUPERSCRIPT)}"
 
 
@@ -42,7 +44,36 @@ def stats(data):
     return rms, mean, peak
 
 
+def log2_erfc(x):
+    """log2 erfc(x), by erfc's asymptotic expansion where erfc underflows."""
+    value = math.erfc(x)
+    if value > 0:
+        return math.log2(value)
+    return -x * x / math.log(2) - math.log2(x * math.sqrt(math.pi))
+
+
+def log2_failure(variance, margin):
+    """log2 Pr[|e| >= margin] for a zero-mean Gaussian e."""
+    return log2_erfc(margin / math.sqrt(2 * variance))
+
+
+def alpha(log2_value):
+    return f"2{str(round(log2_value)).translate(SUPERSCRIPT)}"
+
+
 GATE_NAMES = {"and": "AND", "or": "OR", "and_not": "AND-NOT", "xor": "XOR"}
+
+
+def gate_shapes(meta, gates):
+    """Gate kinds grouped by what their failure probability depends on:
+    [(names, coefficient squares summed, margin, predicted log2 p_fail)]."""
+    shapes = {}
+    for gate in gates:
+        c = sum(meta[f"{gate}.{side}_coefficient_square"]
+                for side in ("lhs", "rhs"))
+        key = (c, meta[f"{gate}.margin"], meta[f"{gate}.predicted_log2_failure"])
+        shapes.setdefault(key, []).append(GATE_NAMES.get(gate, gate))
+    return [(" / ".join(names), *key) for key, names in shapes.items()]
 
 TEXT = {
     "en": {
@@ -55,15 +86,24 @@ TEXT = {
             "explained in [Bootstrap Noise Bounds](Bootstrap-Noise-Bounds)."
         ),
         "commit": "Commit",
-        "params": (
-            "Parameters: the 128-bit set fixed at the top of "
-            "[`noise_histogram.cpp`]({tool})"
+        "params": "Parameters, fixed at the top of [`noise_histogram.cpp`]({tool}):",
+        "failure_title": "## Failure probability",
+        "failure_intro": (
+            "A gate fails when the phase it bootstraps leaves its margin. "
+            "\"Predicted\" uses the predicted output variance; \"from "
+            "measurement\" uses the mean square error measured over all gate "
+            "outputs above (mean included) in its place, with the "
+            "modulus-switch term predicted as before. Both treat the phase "
+            "error as Gaussian."
+        ),
+        "failure_header": "| Gate | Margin | Predicted log2 p_fail | From measurement |",
+        "observed": (
+            "Observed: {wrong} of {total} gate outputs decrypted to the wrong "
+            "bit."
         ),
         "seed": "Seed",
         "predicted": "Predicted σ of a gate output: {sigma}.",
-        "header": "| Gate | Outputs | Measured RMS | Measured mean | Max \\|error\\| |",
-        "all": "All",
-        "wrong": "Gate outputs that decrypted to the wrong bit: {wrong}.",
+        "header": "| Gate outputs | Measured RMS | Measured mean | Max \\|error\\| |",
         "csv": "Raw data",
     },
     "ja": {
@@ -77,15 +117,24 @@ TEXT = {
             "で説明しています。"
         ),
         "commit": "コミット",
-        "params": (
-            "パラメータ：[`noise_histogram.cpp`]({tool}) の冒頭に固定した "
-            "128-bit のパラメータ"
+        "params": "パラメータ（[`noise_histogram.cpp`]({tool}) の冒頭に固定）：",
+        "failure_title": "## 失敗確率",
+        "failure_intro": (
+            "ゲートは、bootstrap する位相が余裕を外れると失敗します。"
+            "「予測」は予測した出力の分散から、「実測から」は上で全ゲート出力に"
+            "ついて測った平均二乗誤差（平均のずれを含む）をその代わりに使って"
+            "求めた値です。"
+            "modulus switch の項はどちらも予測値です。どちらも位相の誤差を"
+            "ガウス分布とみなしています。"
+        ),
+        "failure_header": "| ゲート | 余裕 | 予測の log2 p_fail | 実測から |",
+        "observed": (
+            "実際の結果：{total} 個のゲート出力のうち、誤った bit に復号された"
+            "ものは {wrong} 個。"
         ),
         "seed": "seed",
         "predicted": "ゲート出力の予測 σ：{sigma}。",
-        "header": "| ゲート | 出力の数 | 実測 RMS | 実測の平均 | 最大 \\|誤差\\| |",
-        "all": "全体",
-        "wrong": "誤った bit に復号されたゲート出力：{wrong} 個。",
+        "header": "| ゲート出力の数 | 実測 RMS | 実測の平均 | 最大 \\|誤差\\| |",
         "csv": "生データ",
     },
 }
@@ -106,26 +155,38 @@ def page(lang, args, meta, errors):
             workflow=f"{repo_url}/actions/workflows/noise-histogram.yml"),
         "",
         f"- {t['commit']}: [`{args.commit[:7]}`]({repo_url}/commit/{args.commit})",
-        "- " + t["params"].format(
-            tool=f"{repo_url}/blob/{args.commit}/tools/noise_histogram/noise_histogram.cpp"),
         f"- {t['seed']}: {args.seed}",
+        "",
+        t["params"].format(
+            tool=f"{repo_url}/blob/{args.commit}/tools/noise_histogram/noise_histogram.cpp"),
+        "",
+        "| Torus | Lwe n | Lwe alpha | Rlwe N | Rlwe alpha | Bg | l | KeySwitch K | t |",
+        "| --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+        f"| {int(meta['torus_bits'])} bit | {int(meta['n'])} | "
+        f"{alpha(meta['lwe_alpha_log2'])} | {int(meta['N'])} | "
+        f"{alpha(meta['rlwe_alpha_log2'])} | {int(meta['Bg'])} | "
+        f"{int(meta['l'])} | {int(meta['K'])} | {int(meta['t'])} |",
         "",
         f"![noise histogram]({raw_url}/noise-histogram/noise.png)",
         "",
         t["predicted"].format(sigma=sci(meta["predicted_stddev"])),
         "",
         t["header"],
-        "| --- | --- | --- | --- | --- |",
+        "| --- | --- | --- | --- |",
     ]
-    rows = [(GATE_NAMES.get(g, g), e) for g, e in errors.items()]
-    rows.append((f"**{t['all']}**", data))
-    for name, gate_errors in rows:
-        rms, mean, peak = stats(gate_errors)
-        lines.append(f"| {name} | {len(gate_errors)} | {sci(rms)} | "
-                     f"{sci(mean)} | {sci(peak)} |")
+    rms, mean, peak = stats(data)
+    lines.append(f"| {len(data)} | {sci(rms)} | {sci(mean)} | {sci(peak)} |")
+    measured_variance = rms * rms
+    lines += ["", t["failure_title"], "", t["failure_intro"], "",
+              t["failure_header"], "| --- | --- | --- | --- |"]
+    for names, c, margin, predicted in gate_shapes(meta, errors):
+        measured = log2_failure(
+            c * measured_variance + meta["modswitch_variance"], margin)
+        lines.append(f"| {names} | 1/{round(1 / margin)} | {predicted:.1f} | "
+                     f"{measured:.1f} |")
     lines += [
         "",
-        t["wrong"].format(wrong=wrong),
+        t["observed"].format(wrong=wrong, total=len(data)),
         "",
         f"{t['csv']}: [noise.csv]({raw_url}/noise-histogram/noise.csv)",
     ]
