@@ -27,17 +27,23 @@
 // detected from Backend -- Backend must actually provide the
 // Kst-templated overload when FuseKeySwitch is true.
 //
-// Takes Backend's bootstrap_key_type and the KeySwitchKey directly -- a
-// caller just passes its own key values straight through. Holds raw
-// pointers to both (not copies) -- the referenced keys must outlive this
-// Reslot.
+// Takes the bootstrap key and the KeySwitchKey directly -- a caller just
+// passes its own key values straight through. Key is the bootstrap key's
+// type: Backend's bootstrap_key_type by default, or a key
+// bootstrap_key::prepare made for another polynomial multiplication, which
+// the bootstrap then runs with; make_reslot below fills it in from the key.
+// Holds raw pointers to both keys (not copies) -- the referenced keys must
+// outlive this Reslot.
 namespace tfhe::circuit {
 
 template <uint32_t InResolution, uint32_t OutResolution, typename Lwe,
           typename Rlwe, typename Decomp, typename Kst,
           template <typename, typename, typename> class Backend =
               tfhe::bootstrap::GateBootstrap,
-          bool FuseKeySwitch = false>
+          bool FuseKeySwitch = false,
+          typename Key =
+              typename Backend<Lwe, Rlwe, Decomp>::bootstrap_key_type>
+  requires bootstrap_key_for<Backend<Lwe, Rlwe, Decomp>, Lwe, Rlwe, Key>
 class Reslot {
  public:
   using Torus = typename Lwe::torus_type;
@@ -57,7 +63,7 @@ class Reslot {
   static constexpr uint32_t t = Kst::t;
 
   Reslot() = default;
-  Reslot(const bootstrap_key_type& bk, const KeySwitchKey<Torus, n, t, N>& ksk)
+  Reslot(const Key& bk, const KeySwitchKey<Torus, n, t, N>& ksk)
       : bk_(&bk), ksk_(&ksk) {}
 
   Cipher<Lwe, Rlwe> exec(const Cipher<Lwe, Rlwe>& bit) const {
@@ -82,9 +88,23 @@ class Reslot {
   }
 
  private:
-  const bootstrap_key_type* bk_;
+  const Key* bk_;
   const KeySwitchKey<Torus, n, t, N>* ksk_;
 };
+
+// Reslot running with the given bootstrap key, whichever polynomial
+// multiplication it is for.
+template <uint32_t InResolution, uint32_t OutResolution, typename Lwe,
+          typename Rlwe, typename Decomp, typename Kst,
+          template <typename, typename, typename> class Backend =
+              tfhe::bootstrap::GateBootstrap,
+          bool FuseKeySwitch = false, typename Key>
+Reslot<InResolution, OutResolution, Lwe, Rlwe, Decomp, Kst, Backend,
+       FuseKeySwitch, Key>
+make_reslot(const Key& bk, const KeySwitchKey<typename Lwe::torus_type, Lwe::n,
+                                              Kst::t, Rlwe::N>& ksk) {
+  return {bk, ksk};
+}
 
 }  // namespace tfhe::circuit
 

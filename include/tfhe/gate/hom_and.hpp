@@ -59,9 +59,12 @@ class HomAnd {
   using bootstrap_key_type =
       typename Backend<Lwe, Rlwe, Decomp>::bootstrap_key_type;
 
+  // bk is bootstrap_key_type, or a key bootstrap_key::prepare made for
+  // another polynomial multiplication, which the gate then runs with.
+  template <typename Key>
+    requires bootstrap_key_for<Backend<Lwe, Rlwe, Decomp>, Lwe, Rlwe, Key>
   static TLWE<rTorus, N> exec_impl(const TLWE<Torus, n>& c1,
-                                   const TLWE<Torus, n>& c2,
-                                   const bootstrap_key_type& bk) {
+                                   const TLWE<Torus, n>& c2, const Key& bk) {
     static constexpr Torus mu(1u, 4u);
     TRLWE<rTorus, N> tv;
     tv.b() = testvector::generate<rTorus, N>(rTorus(mu.value() >> 1u));
@@ -75,11 +78,11 @@ class HomAnd {
     return Backend<Lwe, Rlwe, Decomp>::exec_impl(mu, tv, combined, bk);
   }
 
-  template <typename Kst>
-    requires kst_concept<Kst>
+  template <typename Kst, typename Key>
+    requires kst_concept<Kst> &&
+             bootstrap_key_for<Backend<Lwe, Rlwe, Decomp>, Lwe, Rlwe, Key>
   static TLWE<Torus, n> exec_impl(
-      const TLWE<Torus, n>& c1, const TLWE<Torus, n>& c2,
-      const bootstrap_key_type& bk,
+      const TLWE<Torus, n>& c1, const TLWE<Torus, n>& c2, const Key& bk,
       const KeySwitchKey<Torus, n, Kst::t, N>& ksk) {
     static constexpr Torus mu(1u, 4u);
     TRLWE<rTorus, N> tv;

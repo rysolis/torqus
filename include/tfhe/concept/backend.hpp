@@ -40,4 +40,18 @@ concept gate_backend_concept =
       } -> std::same_as<TLWE<typename Rlwe::torus_type, Rlwe::N>>;
     };
 
+// A bootstrap key Backend runs with: the key as generated
+// (Backend::bootstrap_key_type) or one bootstrap_key::prepare made for
+// another polynomial multiplication. Gates and circuits take any such key
+// and run with the multiplication it is for.
+template <typename Backend, typename Lwe, typename Rlwe, typename Key>
+concept bootstrap_key_for = requires(
+    const typename Rlwe::torus_type mu,
+    const TRLWE<typename Rlwe::torus_type, Rlwe::N>& tv,
+    const TLWE<typename Lwe::torus_type, Lwe::n>& tlwe, const Key& bk) {
+  {
+    Backend::exec_impl(mu, tv, tlwe, bk)
+  } -> std::same_as<TLWE<typename Rlwe::torus_type, Rlwe::N>>;
+};
+
 #endif  // TFHE_CONCEPT_BACKEND_HPP

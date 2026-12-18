@@ -4,6 +4,9 @@
 #ifndef TFHE_EXTERNAL_PRODUCT_HPP
 #define TFHE_EXTERNAL_PRODUCT_HPP
 
+#include <cstddef>
+#include <cstdint>
+
 #include "primitive/concept/torus.hpp"
 
 #include "algebra/poly_mul.hpp"
@@ -16,49 +19,47 @@
 
 namespace tfhe::bootstrap {
 
-// PolyMul (see algebra/poly_mul.hpp) runs each of the 4l polynomial
-// multiplications on its own, so a transform-based PolyMul pays a forward and
-// inverse transform per multiplication. To accumulate in the transform domain
-// instead, replace the whole external product (see BasicGateBootstrap's
-// ExtProd).
-//
-// BasicGateBootstrap takes an external product with exactly <Rlwe, Decomp>,
-// so pass a variant through an alias template:
-//   template <typename R, typename D>
-//   using NttMulExternalProduct = BasicExternalProduct<R, D, NttPolyMul>;
-template <typename Rlwe, typename Decomp, typename PolyMul>
-  requires trlwe_concept<Rlwe> && decompose_concept<Decomp> &&
-           poly_mul_concept<PolyMul, typename Rlwe::torus_type, Rlwe::N>
-class BasicExternalProduct {
+// Sums the 4l products of the decomposed TRLWE and the TRGSW, multiplying
+// with the polynomial multiplication the TRGSW is for (its PolyMul, see
+// TRGSW and bootstrap_key::prepare), through poly_mul_traits (see
+// algebra/poly_mul.hpp): each digit is transformed once and used for both
+// output polynomials, products accumulate in the transformed domain, and
+// only the two sums are transformed back. With SchoolbookPolyMul nothing is
+// transformed.
+template <typename Rlwe, typename Decomp>
+  requires trlwe_concept<Rlwe> && decompose_concept<Decomp>
+class ExternalProduct {
  public:
+  using Torus = typename Rlwe::torus_type;
   static constexpr uint32_t N = Rlwe::N;
-
   static constexpr uint32_t B = Decomp::B;
   static constexpr uint32_t l = Decomp::l;
 
-  // The bootstrap key BlindRotate hands this class one TRGSW of at a time.
-  // A replacement (e.g. NTT-based) external product names its own,
-  // pre-transformed key type here instead.
+  // The bootstrap key as generated. A key bootstrap_key::prepare made for
+  // another PolyMul is taken as well.
   template <uint32_t n>
-  using bootstrap_key_type = BootstrapKey<typename Rlwe::torus_type, N, l, n>;
+  using bootstrap_key_type = BootstrapKey<Torus, N, l, n>;
 
-  template <torus_concept Torus>
-  static TRLWE<Torus, N> exec_impl(const TRGSW<Torus, N, l>& trgsw,
+  template <typename PolyMul>
+    requires poly_mul_concept<PolyMul, Torus, N>
+  static TRLWE<Torus, N> exec_impl(const TRGSW<Torus, N, l, PolyMul>& trgsw,
                                    const TRLWE<Torus, N>& trlwe) {
+    using traits = poly_mul_traits<PolyMul>;
     GadgetTRLWE<Rlwe, Decomp> gadget(trlwe);
-    TRLWE<Torus, N> res;
-    for (size_t i = 0; i < Decomp::l; ++i) {
-      res.a() += PolyMul::multiply(gadget.a()[i], trgsw[i].a());
-      res.a() += PolyMul::multiply(gadget.b()[i], trgsw[l + i].a());
-      res.b() += PolyMul::multiply(gadget.a()[i], trgsw[i].b());
-      res.b() += PolyMul::multiply(gadget.b()[i], trgsw[l + i].b());
+
+    typename traits::template accumulator_type<Torus, N> acc_a{};
+    typename traits::template accumulator_type<Torus, N> acc_b{};
+    for (size_t i = 0; i < l; ++i) {
+      decltype(auto) digit_a = traits::forward(gadget.a()[i]);
+      decltype(auto) digit_b = traits::forward(gadget.b()[i]);
+      acc_a += traits::multiply(digit_a, trgsw[i].a());
+      acc_a += traits::multiply(digit_b, trgsw[l + i].a());
+      acc_b += traits::multiply(digit_a, trgsw[i].b());
+      acc_b += traits::multiply(digit_b, trgsw[l + i].b());
     }
-    return res;
+    return TRLWE<Torus, N>(traits::inverse(acc_a), traits::inverse(acc_b));
   }
 };
-
-template <typename Rlwe, typename Decomp>
-using ExternalProduct = BasicExternalProduct<Rlwe, Decomp, SchoolbookPolyMul>;
 
 }  // namespace tfhe::bootstrap
 

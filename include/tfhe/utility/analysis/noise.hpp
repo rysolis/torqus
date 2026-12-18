@@ -42,11 +42,13 @@ struct NoisePolicy<tfhe::leveled::Sub<Params>> {
   }
 };
 
-// The bootstrap policies below cover any PolyMul or ExtProd swapped in (see
-// external_product.hpp, gate_bootstrap.hpp) as long as it computes the
-// exact product on the standard key: a pre-transformed key doesn't match
-// compute()'s TRGSW/BootstrapKey parameters, and the rounding error of an
-// approximate (e.g. floating-point FFT) product isn't in these bounds.
+// The bootstrap policies below cover the key as generated, multiplied
+// with SchoolbookPolyMul, and any ExtProd swapped in that computes the
+// exact product on that key. A key bootstrap_key::prepare made for another
+// polynomial multiplication (or an ExtProd's own key) doesn't match
+// compute()'s TRGSW/BootstrapKey parameters and isn't tracked, and the
+// rounding error of an approximate (e.g. floating-point FFT) product isn't
+// in these bounds.
 //
 // Theorem 3.13 (Worst-case External Product, Chillotti et al., "TFHE: Fast
 // Fully Homomorphic Encryption over the Torus", eprint.iacr.org/2018/421),
@@ -55,10 +57,9 @@ struct NoisePolicy<tfhe::leveled::Sub<Params>> {
 //                           + ||muA||_1*(1+kN)*eps + ||muA||_1*||Err(b)||_inf
 // with beta=B/2 (Lemma 3.7's gadget quality) and ||muA||_1 <= 1 for a
 // bit-message TRGSW A (here `lhs`).
-template <typename Rlwe, typename Decomp, typename PolyMul>
+template <typename Rlwe, typename Decomp>
   requires trlwe_concept<Rlwe> && decompose_concept<Decomp>
-struct NoisePolicy<
-    tfhe::bootstrap::BasicExternalProduct<Rlwe, Decomp, PolyMul>> {
+struct NoisePolicy<tfhe::bootstrap::ExternalProduct<Rlwe, Decomp>> {
   static constexpr uint32_t N = Rlwe::N;
   static constexpr uint32_t B = Decomp::B;
   static constexpr uint32_t l = Decomp::l;
