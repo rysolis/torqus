@@ -20,7 +20,7 @@ The gates (`HomAnd`, `HomOr`, `HomAndNot`, `HomXor`) look at their inputs throug
 ```cpp
 const Dial<4> one(true);
 Ciphertext bit = encryptor.encrypt(one);
-bit = HomAnd<Lwe, Rlwe, Decomp>::exec(bit, other, eval_key);
+bit = evaluator.hom_and(bit, other);
 uint32_t tick = Dial<4>(decryptor.decrypt(bit)).index();
 ```
 
@@ -39,4 +39,4 @@ The value `Decryptor::decrypt` returns still carries the ciphertext's noise. Kno
 | `EvalKey` | no | no |
 | `SecretKey` | yes, through an `Encryptor` | yes, through a `Decryptor` |
 
-A gate runs with the `EvalKey` and returns a ciphertext that decrypts as it is. Looking at a value through a Dial needs no key.
+An `Evaluator` runs a gate with the `EvalKey` and returns a ciphertext that decrypts as it is. Looking at a value through a Dial needs no key.

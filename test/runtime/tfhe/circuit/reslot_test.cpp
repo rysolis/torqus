@@ -54,7 +54,7 @@ class CircuitReslotFixture : public ::testing::Test {
   const EvalKey<Lwe, Rlwe, Decomp, Kst>& eval_key_ = keys_.eval_key;
   Encryptor<SecretKey<Lwe>, Engine, Tracking> encryptor_{secret_key_, eng_};
   Decryptor<Lwe> decryptor_{secret_key_};
-  tfhe::circuit::Reslot<2, 4, Lwe, Rlwe, Decomp, Kst> reslot_{eval_key_};
+  using Circuit = tfhe::circuit::Reslot<2, 4, Lwe, Rlwe, Decomp, Kst>;
 };
 
 template <typename Config>
@@ -84,7 +84,7 @@ TYPED_TEST(CircuitReslotCorrectnessTest, MovesOntoTheNewDial) {
     const Dial<2> value(tc.value);
     Ciphertext ct = this->encryptor_.encrypt(value);
 
-    Ciphertext resloted = this->reslot_.exec(ct);
+    Ciphertext resloted = TestFixture::Circuit::exec(ct, this->eval_key_);
 
     bool res = Dial<4>(this->decryptor_.decrypt(resloted)).index() == 1;
 
@@ -100,8 +100,8 @@ TYPED_TEST(CircuitReslotCorrectnessTest, MovesOntoTheNewDial) {
   }
 }
 
-// this->reslot_ has FuseKeySwitch=false (the default): exec() bootstraps
-// and then key-switches. fused_reslot below has FuseKeySwitch=true instead,
+// Circuit has FuseKeySwitch=false (the default): exec() bootstraps
+// and then key-switches. Fused below has FuseKeySwitch=true instead,
 // same Backend (GateBootstrap) -- same EvalKey, same input, confirming both
 // agree bit-for-bit.
 TYPED_TEST(CircuitReslotCorrectnessTest, FuseKeySwitchMatchesDefault) {
@@ -112,16 +112,15 @@ TYPED_TEST(CircuitReslotCorrectnessTest, FuseKeySwitchMatchesDefault) {
   using Kst = typename TypeParam::context::kst_params;
   using Torus = typename Lwe::torus_type;
 
-  tfhe::circuit::Reslot<2, 4, Lwe, Rlwe, Decomp, Kst,
-                        tfhe::bootstrap::GateBootstrap, true>
-      fused_reslot(this->eval_key_);
+  using Fused = tfhe::circuit::Reslot<2, 4, Lwe, Rlwe, Decomp, Kst,
+                                      tfhe::bootstrap::GateBootstrap, true>;
 
   for (const auto& tc : TestFixture::cases()) {
     const Dial<2> value(tc.value);
     Ciphertext ct = this->encryptor_.encrypt(value);
 
-    Ciphertext expected = this->reslot_.exec(ct);
-    Ciphertext actual = fused_reslot.exec(ct);
+    Ciphertext expected = TestFixture::Circuit::exec(ct, this->eval_key_);
+    Ciphertext actual = Fused::exec(ct, this->eval_key_);
 
     EXPECT_EQ(actual.b(), expected.b());
     for (uint32_t j = 0; j < Lwe::n; ++j) {

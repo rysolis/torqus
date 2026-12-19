@@ -4,10 +4,10 @@
 #ifndef TFHE_OPERATION_HPP
 #define TFHE_OPERATION_HPP
 
-// operation/evaluator.hpp is deliberately not included here: it pulls in
+// operation/tracked.hpp is deliberately not included here: it pulls in
 // utility/analysis/noise.hpp, which itself includes this file to see every
 // op class's definition before specializing NoisePolicy for each -- adding
-// evaluator.hpp here would make that a cycle. Include it directly if
+// tracked.hpp here would make that a cycle. Include it directly if
 // tracking-aware exec() is needed.
 #include "tfhe/operation/bootstrap/blindrotate.hpp"
 #include "tfhe/operation/bootstrap/gate_bootstrap.hpp"

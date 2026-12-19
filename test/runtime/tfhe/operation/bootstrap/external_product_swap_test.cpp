@@ -16,6 +16,7 @@
 #include "tfhe/circuit/reslot.hpp"
 #include "tfhe/decryptor.hpp"
 #include "tfhe/encryptor.hpp"
+#include "tfhe/evaluator.hpp"
 #include "tfhe/gate/hom_and.hpp"
 #include "tfhe/key_generation.hpp"
 #include "tfhe/operation/bootstrap/gate_bootstrap.hpp"
@@ -152,14 +153,12 @@ static_assert(std::same_as<
                                     WrappedGateBootstrap>::bootstrap_key_type,
               WrappedBootstrapKey<n>>);
 
-// The circuits' factories take the key's type from the EvalKey.
+// An Evaluator takes the key's type from the EvalKey it is given.
 static_assert(
-    std::same_as<decltype(tfhe::circuit::make_reslot<2, 4>(
-                     std::declval<const EvalKey<Lwe, Rlwe, Decomp, Kst,
-                                                TransformedKey>&>())),
-                 tfhe::circuit::Reslot<2, 4, Lwe, Rlwe, Decomp, Kst,
-                                       tfhe::bootstrap::GateBootstrap, false,
-                                       TransformedKey>>);
+    std::same_as<decltype(Evaluator(std::declval<EvalKey<Lwe, Rlwe, Decomp, Kst,
+                                                         TransformedKey>>())),
+                 Evaluator<Lwe, Rlwe, Decomp, Kst,
+                           tfhe::bootstrap::GateBootstrap, TransformedKey>>);
 
 }  // namespace external_product_swap_test
 

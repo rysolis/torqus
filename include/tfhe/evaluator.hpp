@@ -1,0 +1,124 @@
+// Copyright 2026 Ryuhei Morita
+// SPDX-License-Identifier: Apache-2.0
+
+#ifndef TFHE_EVALUATOR_HPP
+#define TFHE_EVALUATOR_HPP
+
+#include <array>
+#include <cstdint>
+#include <memory>
+#include <stdexcept>
+#include <utility>
+#include <vector>
+
+#include "tfhe/cipher/cipher.hpp"
+#include "tfhe/circuit/binary_expansion.hpp"
+#include "tfhe/circuit/reslot.hpp"
+#include "tfhe/concept/backend.hpp"
+#include "tfhe/gate/hom_and.hpp"
+#include "tfhe/gate/hom_and_not.hpp"
+#include "tfhe/gate/hom_or.hpp"
+#include "tfhe/gate/hom_xor.hpp"
+#include "tfhe/operation/bootstrap/gate_bootstrap.hpp"
+#include "tfhe/structure/key/eval_key.hpp"
+
+// Evaluator holds an EvalKey and runs the gates and circuits with it, so a
+// caller passes only ciphertexts:
+//
+//   Evaluator evaluator(std::move(eval_key));
+//   Cipher<Lwe> ab = evaluator.hom_and(a, b);
+//   auto onehot = evaluator.binary_expansion<4>(bits);
+//
+// The EvalKey is shared, not copied: several Evaluators (e.g. one per
+// thread) can hold the same one through a shared_ptr, and it lives as long
+// as any of them does. set_eval_key swaps it for another; it is not safe to
+// call while another thread runs this Evaluator.
+//
+// Backend is the bootstrap the gates and circuits run (see HomAnd's own doc
+// comment, tfhe/gate/hom_and.hpp), and Key is the EvalKey's bootstrap key
+// type: Backend's bootstrap_key_type, or a key eval_key::prepare made for
+// another polynomial multiplication.
+template <typename Lwe, typename Rlwe, typename Decomp, typename Kst,
+          template <typename, typename, typename> class Backend =
+              tfhe::bootstrap::GateBootstrap,
+          typename Key =
+              typename Backend<Lwe, Rlwe, Decomp>::bootstrap_key_type>
+  requires bootstrap_key_for<Backend<Lwe, Rlwe, Decomp>, Lwe, Rlwe, Key>
+class Evaluator {
+ public:
+  using eval_key_type = EvalKey<Lwe, Rlwe, Decomp, Kst, Key>;
+  using ciphertext_type = Cipher<Lwe>;
+
+  explicit Evaluator(eval_key_type evk)
+      : evk_(std::make_shared<const eval_key_type>(std::move(evk))) {}
+
+  explicit Evaluator(std::shared_ptr<const eval_key_type> evk)
+      : evk_(checked(std::move(evk))) {}
+
+  void set_eval_key(eval_key_type evk) {
+    evk_ = std::make_shared<const eval_key_type>(std::move(evk));
+  }
+
+  void set_eval_key(std::shared_ptr<const eval_key_type> evk) {
+    evk_ = checked(std::move(evk));
+  }
+
+  const eval_key_type& eval_key() const noexcept { return *evk_; }
+
+  Cipher<Lwe> hom_and(const Cipher<Lwe>& c1, const Cipher<Lwe>& c2) const {
+    return tfhe::gate::HomAnd<Lwe, Rlwe, Decomp, Backend>::exec(c1, c2, *evk_);
+  }
+
+  Cipher<Lwe> hom_and_not(const Cipher<Lwe>& c1, const Cipher<Lwe>& c2) const {
+    return tfhe::gate::HomAndNot<Lwe, Rlwe, Decomp, Backend>::exec(c1, c2,
+                                                                   *evk_);
+  }
+
+  Cipher<Lwe> hom_or(const Cipher<Lwe>& c1, const Cipher<Lwe>& c2) const {
+    return tfhe::gate::HomOr<Lwe, Rlwe, Decomp, Backend>::exec(c1, c2, *evk_);
+  }
+
+  Cipher<Lwe> hom_xor(const Cipher<Lwe>& c1, const Cipher<Lwe>& c2) const {
+    return tfhe::gate::HomXor<Lwe, Rlwe, Decomp, Backend>::exec(c1, c2, *evk_);
+  }
+
+  // The one-hot expansion of ceil(log2(H)) bit-ciphertexts (see
+  // tfhe/circuit/binary_expansion.hpp).
+  template <uint32_t H>
+  std::array<Cipher<Lwe>, H> binary_expansion(
+      const std::vector<Cipher<Lwe>>& bits) const {
+    return tfhe::circuit::BinaryExpansion<H, Lwe, Rlwe, Decomp, Kst,
+                                          Backend>::exec(bits, *evk_);
+  }
+
+  // ct moved from a Dial<InResolution> onto a Dial<OutResolution> (see
+  // tfhe/circuit/reslot.hpp).
+  template <uint32_t InResolution, uint32_t OutResolution>
+  Cipher<Lwe> reslot(const Cipher<Lwe>& ct) const {
+    return tfhe::circuit::Reslot<InResolution, OutResolution, Lwe, Rlwe, Decomp,
+                                 Kst, Backend>::exec(ct, *evk_);
+  }
+
+ private:
+  static std::shared_ptr<const eval_key_type> checked(
+      std::shared_ptr<const eval_key_type> evk) {
+    if (!evk) {
+      throw std::invalid_argument("Evaluator: null EvalKey");
+    }
+    return evk;
+  }
+
+  std::shared_ptr<const eval_key_type> evk_;
+};
+
+template <typename Lwe, typename Rlwe, typename Decomp, typename Kst,
+          typename Key>
+Evaluator(EvalKey<Lwe, Rlwe, Decomp, Kst, Key>)
+    -> Evaluator<Lwe, Rlwe, Decomp, Kst, tfhe::bootstrap::GateBootstrap, Key>;
+
+template <typename Lwe, typename Rlwe, typename Decomp, typename Kst,
+          typename Key>
+Evaluator(std::shared_ptr<const EvalKey<Lwe, Rlwe, Decomp, Kst, Key>>)
+    -> Evaluator<Lwe, Rlwe, Decomp, Kst, tfhe::bootstrap::GateBootstrap, Key>;
+
+#endif  // TFHE_EVALUATOR_HPP

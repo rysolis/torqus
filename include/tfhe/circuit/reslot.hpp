@@ -24,23 +24,18 @@
 // An explicit choice, not detected from Backend -- Backend must actually
 // provide the Kst-templated overload when FuseKeySwitch is true.
 //
-// Takes the EvalKey the gates run with. Key is its bootstrap key's type:
-// Backend's bootstrap_key_type by default, or a key eval_key::prepare made
-// for another polynomial multiplication, which the bootstrap then runs with;
-// make_reslot below fills it in from the EvalKey. Holds a raw pointer to the
-// EvalKey (not a copy) -- it must outlive this Reslot.
+// exec takes the EvalKey to run with. Its bootstrap key is Backend's
+// bootstrap_key_type, or a key eval_key::prepare made for another polynomial
+// multiplication, which the bootstrap then runs with. Evaluator
+// (tfhe/evaluator.hpp) holds the EvalKey and calls this.
 namespace tfhe::circuit {
 
 template <uint32_t InResolution, uint32_t OutResolution, typename Lwe,
           typename Rlwe, typename Decomp, typename Kst,
           template <typename, typename, typename> class Backend =
               tfhe::bootstrap::GateBootstrap,
-          bool FuseKeySwitch = false,
-          typename Key =
-              typename Backend<Lwe, Rlwe, Decomp>::bootstrap_key_type>
-  requires bootstrap_key_for<Backend<Lwe, Rlwe, Decomp>, Lwe, Rlwe, Key>
-class Reslot {
- public:
+          bool FuseKeySwitch = false>
+struct Reslot {
   using Torus = typename Lwe::torus_type;
   static constexpr uint32_t n = Lwe::n;
 
@@ -55,41 +50,23 @@ class Reslot {
 
   using bootstrap_key_type =
       typename Backend<Lwe, Rlwe, Decomp>::bootstrap_key_type;
-  using eval_key_type = EvalKey<Lwe, Rlwe, Decomp, Kst, Key>;
 
-  Reslot() = default;
-  explicit Reslot(const eval_key_type& evk) : evk_(&evk) {}
-
-  Cipher<Lwe> exec(const Cipher<Lwe>& bit) const {
+  template <typename Key>
+    requires bootstrap_key_for<Backend<Lwe, Rlwe, Decomp>, Lwe, Rlwe, Key>
+  static Cipher<Lwe> exec(const Cipher<Lwe>& bit,
+                          const EvalKey<Lwe, Rlwe, Decomp, Kst, Key>& evk) {
     using Bootstrap = tfhe::bootstrap::Reslot<Lwe, Rlwe, Decomp, Backend>;
     if constexpr (FuseKeySwitch) {
       return Bootstrap::template exec_impl<InResolution, OutResolution, Kst>(
-          bit, evk_->bootstrap_key(), evk_->key_switch_key());
+          bit, evk.bootstrap_key(), evk.key_switch_key());
     } else {
       return tfhe::leveled::KeySwitch<ExtractedLwe<Rlwe>, Lwe, Kst>::exec_impl(
           Bootstrap::template exec_impl<InResolution, OutResolution>(
-              bit, evk_->bootstrap_key()),
-          evk_->key_switch_key());
+              bit, evk.bootstrap_key()),
+          evk.key_switch_key());
     }
   }
-
- private:
-  const eval_key_type* evk_ = nullptr;
 };
-
-// Reslot running with the given EvalKey, whichever polynomial
-// multiplication its bootstrap key is for.
-template <uint32_t InResolution, uint32_t OutResolution,
-          template <typename, typename, typename> class Backend =
-              tfhe::bootstrap::GateBootstrap,
-          bool FuseKeySwitch = false, typename Lwe, typename Rlwe,
-          typename Decomp, typename Kst, typename Key>
-Reslot<InResolution, OutResolution, Lwe, Rlwe, Decomp, Kst, Backend,
-       FuseKeySwitch, Key>
-make_reslot(const EvalKey<Lwe, Rlwe, Decomp, Kst, Key>& evk) {
-  return Reslot<InResolution, OutResolution, Lwe, Rlwe, Decomp, Kst, Backend,
-                FuseKeySwitch, Key>(evk);
-}
 
 }  // namespace tfhe::circuit
 

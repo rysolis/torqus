@@ -95,6 +95,7 @@ the umbrella header that pulls in its subdirectory.
 | Encryption | `Encryptor` (encrypts under a `SecretKey` or a `PublicKey`), `Decryptor` (decrypts under a `SecretKey`) | [`tfhe/encryptor.hpp`](include/tfhe/encryptor.hpp), [`tfhe/decryptor.hpp`](include/tfhe/decryptor.hpp) |
 | Plaintext codec | `Dial` (looks at a Torus value through `Resolution` evenly spaced ticks: built at a tick, `Encryptor::encrypt` takes it; built around a decrypted value, `index()` reads its tick) | [`tfhe/cipher.hpp`](include/tfhe/cipher.hpp) |
 | Ciphertext | `Cipher<Lwe>` (the Lwe-shaped ciphertext the keys encrypt and the gates take and return) | [`tfhe/cipher.hpp`](include/tfhe/cipher.hpp) |
+| Evaluation | `Evaluator` (holds an `EvalKey` and runs the gates and circuits with it: `hom_and`, `hom_and_not`, `hom_or`, `hom_xor`, `binary_expansion<H>`, `reslot<In, Out>`; `set_eval_key` swaps the key) | [`tfhe/evaluator.hpp`](include/tfhe/evaluator.hpp) |
 | Circuits | `BinaryExpansion` (gate-level binary expansion), `Reslot` (bootstraps a `Cipher` onto a different `Dial` resolution) -- both take an `EvalKey` and return Lwe-shaped ciphertexts | [`tfhe/circuit.hpp`](include/tfhe/circuit.hpp) |
 | Serialization | wire (de)serialization for the ciphertext/key types above | [`tfhe/serialize.hpp`](include/tfhe/serialize.hpp) |
 
@@ -107,11 +108,14 @@ via `Encryptor(public_key, eng)` for a Torus/`Poly<Torus,N>` message
 (`tfhe/cryptor/detail/trgsw_cryptor.hpp`) for a `Poly<UInt,N>` one -- e.g. a
 `CMux` selector bit nobody holding the secret ever needs to see either.
 
-A gate's `exec` takes Lwe-shaped ciphertexts and an `EvalKey`, bootstraps,
-and key-switches the result back to Lwe-shaped, so it feeds the next gate or
-decryption as it is (see the `HomAnd` example below). The lower-level
-`exec_impl` overloads return the bootstrap's Rlwe-domain result instead, or
-fuse the `KeySwitch` in through the `Backend`.
+An `Evaluator` holds the `EvalKey`, so its gates take only ciphertexts. Each
+gate bootstraps and key-switches the result back to Lwe-shaped, so it feeds
+the next gate or decryption as it is (see the `HomAnd` example below). The
+`EvalKey` is held through a `shared_ptr`, so several `Evaluator`s can share
+one. Underneath, a gate's `exec(c1, c2, eval_key)` does the same with the
+key passed in; its lower-level `exec_impl` overloads return the bootstrap's
+result before the `KeySwitch` (an `Extracted`), or fuse the `KeySwitch` in
+through the `Backend`.
 
 ***
 
@@ -320,8 +324,8 @@ the other crashes the process.
 Encrypt three bits and chain two `HomAnd` calls. A plaintext is a
 [`Dial`](include/tfhe/cipher/dial.hpp): the gates read their inputs on a
 `Dial<4>`, with tick 1 as true and tick 0 as false. `generate_keys` makes
-the `SecretKey` and the `EvalKey`, which the gates run with and which holds
-no secret. An `Encryptor` encrypts the `Dial` under the `SecretKey`, and a
+the `SecretKey` and the `EvalKey`, which holds no secret; an `Evaluator`
+holds the `EvalKey` and runs the gates with it. An `Encryptor` encrypts the `Dial` under the `SecretKey`, and a
 `Decryptor` decrypts the result. A decrypted
 value is looked at through a `Dial` to read its tick (see the
 [Dial wiki page](https://github.com/rysolis/torqus/wiki/Dial),
@@ -329,11 +333,12 @@ value is looked at through a `Dial` to read its tick (see the
 
 ```cpp
 #include <cstdint>
+#include <utility>
 
 #include "primitive.hpp"
 
 #include "tfhe/cipher.hpp"
-#include "tfhe/gate/hom_and.hpp"
+#include "tfhe/evaluator.hpp"
 #include "tfhe/params.hpp"
 #include "tfhe/decryptor.hpp"
 #include "tfhe/encryptor.hpp"
@@ -347,13 +352,13 @@ using Rlwe = rlwe_params<trlwe_core_params<Torus, 1024>, noise_params<25>>;
 using Decomp = dcp_params<16, 7>;
 using Kst = kst_params<2, 11>;
 using Ciphertext = Cipher<Lwe>;
-using And = tfhe::gate::HomAnd<Lwe, Rlwe, Decomp>;
 
 int main() {
   SecureRandomEngine eng;
   auto [secret_key, eval_key] = generate_keys<Lwe, Rlwe, Decomp, Kst>(eng);
   Encryptor encryptor(secret_key, eng);
   Decryptor decryptor(secret_key);
+  Evaluator evaluator(std::move(eval_key));
 
   const Dial<4> one(true);
   const Dial<4> zero(false);
@@ -361,8 +366,8 @@ int main() {
   Ciphertext b_ct = encryptor.encrypt(zero);
   Ciphertext c_ct = encryptor.encrypt(one);
 
-  Ciphertext ab_ct = And::exec(a_ct, b_ct, eval_key);
-  Ciphertext abc_ct = And::exec(ab_ct, c_ct, eval_key);
+  Ciphertext ab_ct = evaluator.hom_and(a_ct, b_ct);
+  Ciphertext abc_ct = evaluator.hom_and(ab_ct, c_ct);
 
   // (true AND false) AND true = false, tick 0
   uint32_t result = Dial<4>(decryptor.decrypt(abc_ct)).index();

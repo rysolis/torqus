@@ -12,7 +12,7 @@
 #include "tfhe/encryptor.hpp"
 #include "tfhe/feature.hpp"
 #include "tfhe/key_generation.hpp"
-#include "tfhe/operation/evaluator.hpp"
+#include "tfhe/operation/tracked.hpp"
 #include "tfhe/params.hpp"
 #include "tfhe/secret_key.hpp"
 #include "tfhe/structure/ciphertext/tlwe.hpp"
@@ -139,9 +139,9 @@ TYPED_TEST(KeySwitchCorrectnessTest, VerifyCorrectness) {
     // // ==================================
     // // Act
     // // ==================================
-    TLWE<Torus, n> res_ct = tfhe::operation::Evaluator<
-        tfhe::leveled::KeySwitch<SrcLwe, DstLwe, Kst>,
-        Tracking>::exec(tlwe, this->KSK_);
+    TLWE<Torus, n> res_ct =
+        tfhe::operation::Tracked<tfhe::leveled::KeySwitch<SrcLwe, DstLwe, Kst>,
+                                 Tracking>::exec(tlwe, this->KSK_);
     // ==================================
     // Assert
     // ==================================

@@ -35,23 +35,18 @@
 // explicit choice, not detected from Backend -- Backend must actually
 // provide the Kst-templated overload when FuseKeySwitch is true.
 //
-// Takes the EvalKey the gates run with. Key is its bootstrap key's type:
-// Backend's bootstrap_key_type by default, or a key eval_key::prepare made
-// for another polynomial multiplication, which the gates then run with;
-// make_binary_expansion below fills it in from the EvalKey. Holds a raw
-// pointer to the EvalKey (not a copy) -- it must outlive this
-// BinaryExpansion.
+// exec takes the EvalKey the gates run with. Its bootstrap key is
+// Backend's bootstrap_key_type, or a key eval_key::prepare made for another
+// polynomial multiplication, which the gates then run with. Evaluator
+// (tfhe/evaluator.hpp) holds the EvalKey and calls this.
 namespace tfhe::circuit {
 
-template <
-    uint32_t H, typename Lwe, typename Rlwe, typename Decomp, typename Kst,
-    template <typename, typename, typename> class Backend =
-        tfhe::bootstrap::GateBootstrap,
-    bool FuseKeySwitch = false,
-    typename Key = typename Backend<Lwe, Rlwe, Decomp>::bootstrap_key_type>
-  requires bootstrap_key_for<Backend<Lwe, Rlwe, Decomp>, Lwe, Rlwe, Key>
-class BinaryExpansion {
- public:
+template <uint32_t H, typename Lwe, typename Rlwe, typename Decomp,
+          typename Kst,
+          template <typename, typename, typename> class Backend =
+              tfhe::bootstrap::GateBootstrap,
+          bool FuseKeySwitch = false>
+struct BinaryExpansion {
   using Torus = typename Lwe::torus_type;
   static constexpr uint32_t n = Lwe::n;
 
@@ -66,18 +61,17 @@ class BinaryExpansion {
 
   using bootstrap_key_type =
       typename Backend<Lwe, Rlwe, Decomp>::bootstrap_key_type;
-  using eval_key_type = EvalKey<Lwe, Rlwe, Decomp, Kst, Key>;
 
   static constexpr uint32_t k = std::bit_width(H - 1);
-
-  BinaryExpansion() = default;
-  explicit BinaryExpansion(const eval_key_type& evk) : evk_(&evk) {}
 
   // One slot of the one-hot output. The k-step gate chain is sequential,
   // but slots are independent -- farm them across threads instead of
   // calling exec directly if needed.
-  Cipher<Lwe> exec_slot_impl(uint32_t h,
-                             const std::vector<Cipher<Lwe>>& v) const {
+  template <typename Key>
+    requires bootstrap_key_for<Backend<Lwe, Rlwe, Decomp>, Lwe, Rlwe, Key>
+  static Cipher<Lwe> exec_slot_impl(
+      uint32_t h, const std::vector<Cipher<Lwe>>& v,
+      const EvalKey<Lwe, Rlwe, Decomp, Kst, Key>& evk) {
     using And = tfhe::gate::HomAnd<Lwe, Rlwe, Decomp, Backend>;
     using AndNot = tfhe::gate::HomAndNot<Lwe, Rlwe, Decomp, Backend>;
 
@@ -87,45 +81,34 @@ class BinaryExpansion {
     for (size_t i = 0; i < k; ++i) {
       const bool bit = ((h >> i) & 1u) != 0;
       if constexpr (FuseKeySwitch) {
-        acc =
-            bit ? And::template exec_impl<Kst>(acc, v[i], evk_->bootstrap_key(),
-                                               evk_->key_switch_key())
-                : AndNot::template exec_impl<Kst>(
-                      acc, v[i], evk_->bootstrap_key(), evk_->key_switch_key());
+        acc = bit ? And::template exec_impl<Kst>(acc, v[i], evk.bootstrap_key(),
+                                                 evk.key_switch_key())
+                  : AndNot::template exec_impl<Kst>(
+                        acc, v[i], evk.bootstrap_key(), evk.key_switch_key());
       } else {
-        acc =
-            bit ? And::exec(acc, v[i], *evk_) : AndNot::exec(acc, v[i], *evk_);
+        acc = bit ? And::exec(acc, v[i], evk) : AndNot::exec(acc, v[i], evk);
       }
     }
     return acc;
   }
 
-  std::array<Cipher<Lwe>, H> exec(const std::vector<Cipher<Lwe>>& v) const {
-    return exec_impl(v, std::make_index_sequence<H>{});
+  template <typename Key>
+    requires bootstrap_key_for<Backend<Lwe, Rlwe, Decomp>, Lwe, Rlwe, Key>
+  static std::array<Cipher<Lwe>, H> exec(
+      const std::vector<Cipher<Lwe>>& v,
+      const EvalKey<Lwe, Rlwe, Decomp, Kst, Key>& evk) {
+    return exec_impl(v, evk, std::make_index_sequence<H>{});
   }
 
  private:
-  template <size_t... Hs>
-  std::array<Cipher<Lwe>, H> exec_impl(const std::vector<Cipher<Lwe>>& v,
-                                       std::index_sequence<Hs...>) const {
-    return {exec_slot_impl(static_cast<uint32_t>(Hs), v)...};
+  template <typename Key, size_t... Hs>
+  static std::array<Cipher<Lwe>, H> exec_impl(
+      const std::vector<Cipher<Lwe>>& v,
+      const EvalKey<Lwe, Rlwe, Decomp, Kst, Key>& evk,
+      std::index_sequence<Hs...>) {
+    return {exec_slot_impl(static_cast<uint32_t>(Hs), v, evk)...};
   }
-
-  const eval_key_type* evk_ = nullptr;
 };
-
-// BinaryExpansion running with the given EvalKey, whichever polynomial
-// multiplication its bootstrap key is for.
-template <uint32_t H,
-          template <typename, typename, typename> class Backend =
-              tfhe::bootstrap::GateBootstrap,
-          bool FuseKeySwitch = false, typename Lwe, typename Rlwe,
-          typename Decomp, typename Kst, typename Key>
-BinaryExpansion<H, Lwe, Rlwe, Decomp, Kst, Backend, FuseKeySwitch, Key>
-make_binary_expansion(const EvalKey<Lwe, Rlwe, Decomp, Kst, Key>& evk) {
-  return BinaryExpansion<H, Lwe, Rlwe, Decomp, Kst, Backend, FuseKeySwitch,
-                         Key>(evk);
-}
 
 }  // namespace tfhe::circuit
 

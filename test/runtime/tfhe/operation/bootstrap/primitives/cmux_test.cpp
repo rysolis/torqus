@@ -17,7 +17,7 @@
 #include "tfhe/encryptor.hpp"
 #include "tfhe/feature.hpp"
 #include "tfhe/key_generation.hpp"
-#include "tfhe/operation/evaluator.hpp"
+#include "tfhe/operation/tracked.hpp"
 #include "tfhe/params.hpp"
 #include "tfhe/secret_key.hpp"
 #include "tfhe/structure/ciphertext/trgsw.hpp"
@@ -127,8 +127,8 @@ TYPED_TEST(CMuxCorrectnessTest, VerifyCorrectness) {
     // Act
     // ==================================
     TRLWE<rTorus, N> res_ct =
-        tfhe::operation::Evaluator<tfhe::bootstrap::CMux<Rlwe, Decomp>,
-                                   Tracking>::exec(selector_ct, lhs_ct, rhs_ct);
+        tfhe::operation::Tracked<tfhe::bootstrap::CMux<Rlwe, Decomp>,
+                                 Tracking>::exec(selector_ct, lhs_ct, rhs_ct);
 
     // ==================================
     // Assert
@@ -224,7 +224,7 @@ TYPED_TEST(CMuxCorrectnessTest,
     // those formulas assume. See the plain 0.25 decode-margin check below
     // instead (same hard ceiling cited in README's Bootstrap Noise Bounds).
     TRLWE<rTorus, N> res_ct =
-        tfhe::operation::Evaluator<tfhe::bootstrap::CMux<Rlwe, Decomp>>::exec(
+        tfhe::operation::Tracked<tfhe::bootstrap::CMux<Rlwe, Decomp>>::exec(
             selector_ct, lhs_ct, rhs_ct);
 
     // ==================================

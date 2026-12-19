@@ -20,7 +20,7 @@ torqus では、平文を**ダイヤル**越しに見ます。`Dial<Resolution>`
 ```cpp
 const Dial<4> one(true);
 Ciphertext bit = encryptor.encrypt(one);
-bit = HomAnd<Lwe, Rlwe, Decomp>::exec(bit, other, eval_key);
+bit = evaluator.hom_and(bit, other);
 uint32_t tick = Dial<4>(decryptor.decrypt(bit)).index();
 ```
 
@@ -39,4 +39,4 @@ uint32_t tick = Dial<4>(decryptor.decrypt(bit)).index();
 | `EvalKey`（評価鍵） | できない | できない |
 | `SecretKey`（秘密鍵） | `Encryptor` を通してできる | `Decryptor` を通してできる |
 
-ゲートは `EvalKey` で計算し、そのまま復号できる暗号文を返します。値を Dial 越しに見るのに鍵はいりません。
+`Evaluator` は `EvalKey` でゲートを計算し、そのまま復号できる暗号文を返します。値を Dial 越しに見るのに鍵はいりません。

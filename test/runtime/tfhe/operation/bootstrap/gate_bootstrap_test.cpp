@@ -12,7 +12,7 @@
 #include "tfhe/encryptor.hpp"
 #include "tfhe/feature.hpp"
 #include "tfhe/key_generation.hpp"
-#include "tfhe/operation/evaluator.hpp"
+#include "tfhe/operation/tracked.hpp"
 #include "tfhe/secret_key.hpp"
 #include "tfhe/structure/ciphertext/tlwe.hpp"
 #include "tfhe/structure/ciphertext/trlwe.hpp"
@@ -51,7 +51,7 @@ using ToyContext =
 // its own lattice-estimator-verified alpha for these
 // exact dimensions (2^-15 for n=630, 2^-25 for N=1024). NoisePolicy's own
 // bound blows past 0.25 at this alpha (no
-// longer asserted on, see evaluator.hpp), which is exactly why the real
+// longer asserted on, see tracked.hpp), which is exactly why the real
 // check here is VerifyCorrectness's variance-model threshold below, not
 // the worst-case one.
 using Context = ParameterSet<ProductionParams::Lwe, ProductionParams::Rlwe,
@@ -132,7 +132,7 @@ TYPED_TEST(GateBootstrapCorrectnessTest, VerifyCorrectness) {
 
   // Alongside the worst-case NoisePolicy check below, also check norm
   // against VarianceNoisePolicy's predicted stddev (get_variance_tracker_if(),
-  // populated automatically by SecretKey/Evaluator under Tracking) at a
+  // populated automatically by Encryptor/Tracked under Tracking) at a
   // single-shot 99% two-sided confidence threshold -- cheaper than a
   // many-trial statistical suite, at the cost of less power. res_ct's error
   // is a single scalar (sample-extracted LWE, not a polynomial), so
@@ -156,7 +156,7 @@ TYPED_TEST(GateBootstrapCorrectnessTest, VerifyCorrectness) {
     // ==================================
     // Act
     // ==================================
-    TLWE<rTorus, N> res_ct = tfhe::operation::Evaluator<
+    TLWE<rTorus, N> res_ct = tfhe::operation::Tracked<
         tfhe::bootstrap::GateBootstrap<Lwe, Rlwe, Decomp>,
         Tracking>::exec(mu, tv, tlwe_rot, this->BK_);
 

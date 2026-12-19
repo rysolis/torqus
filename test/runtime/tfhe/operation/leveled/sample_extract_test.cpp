@@ -9,7 +9,7 @@
 #include "tfhe/decryptor.hpp"
 #include "tfhe/encryptor.hpp"
 #include "tfhe/key_generation.hpp"
-#include "tfhe/operation/evaluator.hpp"
+#include "tfhe/operation/tracked.hpp"
 #include "tfhe/params.hpp"
 #include "tfhe/secret_key.hpp"
 #include "tfhe/utility/random_generator.hpp"
@@ -112,8 +112,9 @@ TYPED_TEST(SampleExtractCorrectnessTest, VerifyCorrectness) {
     // ==================================
     // Act
     // ==================================
-    TLWE<Torus, n> res_ct = tfhe::operation::Evaluator<
-        tfhe::leveled::SampleExtract<Lwe, Rlwe>>::exec(pt_ct, idx);
+    TLWE<Torus, n> res_ct =
+        tfhe::operation::Tracked<tfhe::leveled::SampleExtract<Lwe, Rlwe>>::exec(
+            pt_ct, idx);
 
     // ==================================
     // Assert

@@ -28,8 +28,8 @@
 // 3.11), not exact predictions.
 //
 // Tracker arguments carry variances (Var(Err(ct))); key variances are read
-// from get_key_variance_tracker_if(). SecretKey/Evaluator register both
-// automatically under the Tracking feature.
+// from get_key_variance_tracker_if(). Encryptor/key generation/Tracked register
+// both automatically under the Tracking feature.
 template <typename Op>
 struct VarianceNoisePolicy;
 

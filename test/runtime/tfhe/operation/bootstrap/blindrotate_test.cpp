@@ -21,7 +21,7 @@
 #include "tfhe/encryptor.hpp"
 #include "tfhe/feature.hpp"
 #include "tfhe/key_generation.hpp"
-#include "tfhe/operation/evaluator.hpp"
+#include "tfhe/operation/tracked.hpp"
 #include "tfhe/params.hpp"
 #include "tfhe/secret_key.hpp"
 #include "tfhe/structure/ciphertext/trgsw.hpp"
@@ -159,7 +159,7 @@ TYPED_TEST(BlindRotateCorrectnessTest, VerifyCorrectness) {
     // ==================================
     // Act
     // ==================================
-    TRLWE<rTorus, N> res_ct = tfhe::operation::Evaluator<
+    TRLWE<rTorus, N> res_ct = tfhe::operation::Tracked<
         tfhe::bootstrap::BlindRotate<Lwe, Rlwe, Decomp>,
         Tracking>::exec(tv, phase_ct, this->BK_);
     // ==================================

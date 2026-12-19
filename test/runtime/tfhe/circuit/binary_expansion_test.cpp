@@ -66,8 +66,7 @@ class BinaryExpansionFixture : public ::testing::Test {
   const EvalKey<Lwe, Rlwe, Decomp, Kst>& eval_key_ = keys_.eval_key;
   Encryptor<SecretKey<Lwe>, Engine, Tracking> encryptor_{secret_key_, eng_};
   Decryptor<Lwe> decryptor_{secret_key_};
-  tfhe::circuit::BinaryExpansion<4, Lwe, Rlwe, Decomp, Kst> expansion_{
-      eval_key_};
+  using Circuit = tfhe::circuit::BinaryExpansion<4, Lwe, Rlwe, Decomp, Kst>;
 };
 
 template <typename Config>
@@ -110,7 +109,8 @@ TYPED_TEST(BinaryExpansionCorrectnessTest, VerifyCorrectness) {
     // ==================================
     // Act
     // ==================================
-    std::array<Ciphertext, 4> res_ct = this->expansion_.exec(operand_ct);
+    std::array<Ciphertext, 4> res_ct =
+        TestFixture::Circuit::exec(operand_ct, this->eval_key_);
 
     // ==================================
     // Assert
@@ -145,7 +145,8 @@ TYPED_TEST(BinaryExpansionCorrectnessTest, OneSlotAtATime) {
                                        this->encryptor_.encrypt(b)};
 
     for (uint32_t h = 0; h < 4; ++h) {
-      Ciphertext res_ct = this->expansion_.exec_slot_impl(h, operand_ct);
+      Ciphertext res_ct =
+          TestFixture::Circuit::exec_slot_impl(h, operand_ct, this->eval_key_);
       bool res = Dial<4>(this->decryptor_.decrypt(res_ct)).index() == 1;
       bool expected = (h == tc.hot);
       EXPECT_EQ(res, expected);
@@ -153,8 +154,8 @@ TYPED_TEST(BinaryExpansionCorrectnessTest, OneSlotAtATime) {
   }
 }
 
-// this->expansion_ has FuseKeySwitch=false (the default): each step
-// bootstraps and then key-switches. fused_expansion below has
+// Circuit has FuseKeySwitch=false (the default): each step
+// bootstraps and then key-switches. Fused below has
 // FuseKeySwitch=true instead, same Backend (GateBootstrap) -- same EvalKey,
 // same inputs, confirming both branches agree bit-for-bit.
 TYPED_TEST(BinaryExpansionCorrectnessTest, FusedKeySwitchMatchesDefault) {
@@ -165,9 +166,9 @@ TYPED_TEST(BinaryExpansionCorrectnessTest, FusedKeySwitchMatchesDefault) {
   using Kst = typename TypeParam::context::kst_params;
   using Torus = typename Lwe::torus_type;
 
-  tfhe::circuit::BinaryExpansion<4, Lwe, Rlwe, Decomp, Kst,
-                                 tfhe::bootstrap::GateBootstrap, true>
-      fused_expansion(this->eval_key_);
+  using Fused =
+      tfhe::circuit::BinaryExpansion<4, Lwe, Rlwe, Decomp, Kst,
+                                     tfhe::bootstrap::GateBootstrap, true>;
 
   for (const auto& tc : TestFixture::cases()) {
     const Dial<4> a(tc.a);
@@ -175,8 +176,9 @@ TYPED_TEST(BinaryExpansionCorrectnessTest, FusedKeySwitchMatchesDefault) {
     std::vector<Ciphertext> operand_ct{this->encryptor_.encrypt(a),
                                        this->encryptor_.encrypt(b)};
 
-    std::array<Ciphertext, 4> expected = this->expansion_.exec(operand_ct);
-    std::array<Ciphertext, 4> actual = fused_expansion.exec(operand_ct);
+    std::array<Ciphertext, 4> expected =
+        TestFixture::Circuit::exec(operand_ct, this->eval_key_);
+    std::array<Ciphertext, 4> actual = Fused::exec(operand_ct, this->eval_key_);
 
     for (uint32_t h = 0; h < 4; ++h) {
       EXPECT_EQ(actual[h].b(), expected[h].b());

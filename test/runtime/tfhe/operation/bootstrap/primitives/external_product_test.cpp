@@ -13,7 +13,7 @@
 #include "tfhe/encryptor.hpp"
 #include "tfhe/feature.hpp"
 #include "tfhe/key_generation.hpp"
-#include "tfhe/operation/evaluator.hpp"
+#include "tfhe/operation/tracked.hpp"
 #include "tfhe/params.hpp"
 #include "tfhe/secret_key.hpp"
 #include "tfhe/structure/ciphertext/trgsw.hpp"
@@ -123,9 +123,9 @@ TYPED_TEST(ExternalProductCorrectnessTest, VerifyCorrectness) {
     // ==================================
     // Act
     // ==================================
-    TRLWE<rTorus, N> res_ct = tfhe::operation::Evaluator<
-        tfhe::bootstrap::ExternalProduct<Rlwe, Decomp>, Tracking>::exec(mp_ct,
-                                                                        rhs_ct);
+    TRLWE<rTorus, N> res_ct =
+        tfhe::operation::Tracked<tfhe::bootstrap::ExternalProduct<Rlwe, Decomp>,
+                                 Tracking>::exec(mp_ct, rhs_ct);
 
     // ==================================
     // Assert

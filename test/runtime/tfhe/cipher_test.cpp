@@ -1,13 +1,9 @@
 #include <gtest/gtest.h>
 
 #include "tfhe/cipher.hpp"
-#include "tfhe/circuit/reslot.hpp"
 #include "tfhe/decryptor.hpp"
 #include "tfhe/encryptor.hpp"
-#include "tfhe/gate/hom_and.hpp"
-#include "tfhe/gate/hom_and_not.hpp"
-#include "tfhe/gate/hom_or.hpp"
-#include "tfhe/gate/hom_xor.hpp"
+#include "tfhe/evaluator.hpp"
 #include "tfhe/key_generation.hpp"
 #include "tfhe/params.hpp"
 #include "tfhe/secret_key.hpp"
@@ -35,35 +31,23 @@ class CipherTest : public ::testing::Test {
   using Torus = typename Lwe::torus_type;
   using Engine = RandomGenerator<std::mt19937>;
 
-  using And = tfhe::gate::HomAnd<Lwe, Rlwe, Decomp>;
-  using Or = tfhe::gate::HomOr<Lwe, Rlwe, Decomp>;
-  using AndNot = tfhe::gate::HomAndNot<Lwe, Rlwe, Decomp>;
-  using Xor = tfhe::gate::HomXor<Lwe, Rlwe, Decomp>;
-
   // NOLINTNEXTLINE(bugprone-random-generator-seed)
   Engine eng_{0};
 
   Keys<Lwe, Rlwe, Decomp, Kst> keys_ =
       generate_keys<Lwe, Rlwe, Decomp, Kst>(eng_);
   const SecretKey<Lwe>& secret_key_ = keys_.secret_key;
-  const EvalKey<Lwe, Rlwe, Decomp, Kst>& eval_key_ = keys_.eval_key;
   Encryptor<SecretKey<Lwe>, Engine> encryptor_{secret_key_, eng_};
   Decryptor<Lwe> decryptor_{secret_key_};
+  Evaluator<Lwe, Rlwe, Decomp, Kst> evaluator_{std::move(keys_.eval_key)};
 
   uint32_t tick(const Ciphertext& ct) {
     return Dial<4>(decryptor_.decrypt(ct)).index();
   }
-
-  template <uint32_t InResolution, uint32_t OutResolution>
-  Ciphertext reslot(const Ciphertext& ct) const {
-    return tfhe::circuit::Reslot<InResolution, OutResolution, Lwe, Rlwe, Decomp,
-                                 Kst>(eval_key_)
-        .exec(ct);
-  }
 };
 
-// A gate takes Lwe-shaped ciphertexts and returns one, so its result
-// decrypts and feeds the next gate as it is.
+// The Evaluator holds the EvalKey, so a gate takes only ciphertexts; its
+// result decrypts and feeds the next gate as it is.
 TEST_F(CipherTest, GateResultsChainAndDecrypt) {
   const Dial<4> one(true);
   const Dial<4> zero(false);
@@ -71,11 +55,11 @@ TEST_F(CipherTest, GateResultsChainAndDecrypt) {
   Ciphertext b_ct = encryptor_.encrypt(one);
   Ciphertext c_ct = encryptor_.encrypt(zero);
 
-  Ciphertext ab_ct = And::exec(a_ct, b_ct, eval_key_);
+  Ciphertext ab_ct = evaluator_.hom_and(a_ct, b_ct);
   EXPECT_EQ(tick(ab_ct), 1u);
 
   // (a AND b) AND c == false
-  EXPECT_EQ(tick(And::exec(ab_ct, c_ct, eval_key_)), 0u);
+  EXPECT_EQ(tick(evaluator_.hom_and(ab_ct, c_ct)), 0u);
 }
 
 TEST_F(CipherTest, HomOrHomAndNotHomXorAllWork) {
@@ -84,10 +68,10 @@ TEST_F(CipherTest, HomOrHomAndNotHomXorAllWork) {
   Ciphertext t_ct = encryptor_.encrypt(one);
   Ciphertext f_ct = encryptor_.encrypt(zero);
 
-  EXPECT_EQ(tick(Or::exec(t_ct, f_ct, eval_key_)), 1u);
-  EXPECT_EQ(tick(AndNot::exec(t_ct, f_ct, eval_key_)), 1u);
-  EXPECT_EQ(tick(Xor::exec(t_ct, f_ct, eval_key_)), 1u);
-  EXPECT_EQ(tick(Xor::exec(t_ct, t_ct, eval_key_)), 0u);
+  EXPECT_EQ(tick(evaluator_.hom_or(t_ct, f_ct)), 1u);
+  EXPECT_EQ(tick(evaluator_.hom_and_not(t_ct, f_ct)), 1u);
+  EXPECT_EQ(tick(evaluator_.hom_xor(t_ct, f_ct)), 1u);
+  EXPECT_EQ(tick(evaluator_.hom_xor(t_ct, t_ct)), 0u);
 }
 
 // Reslot<N, N> bootstraps a ciphertext back to fresh noise without changing
@@ -97,8 +81,8 @@ TEST_F(CipherTest, ReslotWithSameResolutionPreservesValue) {
   const Dial<4> one(true);
   const Dial<4> zero(false);
 
-  EXPECT_EQ(tick(reslot<4, 4>(encryptor_.encrypt(one))), 1u);
-  EXPECT_EQ(tick(reslot<4, 4>(encryptor_.encrypt(zero))), 0u);
+  EXPECT_EQ(tick(evaluator_.reslot<4, 4>(encryptor_.encrypt(one))), 1u);
+  EXPECT_EQ(tick(evaluator_.reslot<4, 4>(encryptor_.encrypt(zero))), 0u);
 }
 
 // A ciphertext encrypted on a Dial<2> (ticks at 0 and 1/2) moved onto a
@@ -108,8 +92,8 @@ TEST_F(CipherTest, ReslotMovesValueToNewResolution) {
   const Dial<2> one(true);
   const Dial<2> zero(false);
 
-  EXPECT_EQ(tick(reslot<2, 4>(encryptor_.encrypt(one))), 1u);
-  EXPECT_EQ(tick(reslot<2, 4>(encryptor_.encrypt(zero))), 0u);
+  EXPECT_EQ(tick(evaluator_.reslot<2, 4>(encryptor_.encrypt(one))), 1u);
+  EXPECT_EQ(tick(evaluator_.reslot<2, 4>(encryptor_.encrypt(zero))), 0u);
 }
 
 // OutResolution has no power-of-two constraint (only InResolution does, so
@@ -120,8 +104,8 @@ TEST_F(CipherTest, ReslotOutResolutionNeedNotBeAPowerOfTwo) {
   const Dial<4> one(true);
   const Dial<4> zero(false);
 
-  Ciphertext t_resloted = reslot<4, 100>(encryptor_.encrypt(one));
-  Ciphertext f_resloted = reslot<4, 100>(encryptor_.encrypt(zero));
+  Ciphertext t_resloted = evaluator_.reslot<4, 100>(encryptor_.encrypt(one));
+  Ciphertext f_resloted = evaluator_.reslot<4, 100>(encryptor_.encrypt(zero));
 
   EXPECT_EQ(Dial<100>(decryptor_.decrypt(t_resloted)).index(), 1u);
   EXPECT_EQ(Dial<100>(decryptor_.decrypt(f_resloted)).index(), 0u);
@@ -142,4 +126,46 @@ TEST_F(CipherTest, PublicKeyEncryptsADialWithoutTheSecret) {
 
   EXPECT_EQ(tick(t_ct), 1u);
   EXPECT_EQ(tick(f_ct), 0u);
+}
+
+// A one-hot expansion of two bits: only slot (b << 1 | a) is true.
+TEST_F(CipherTest, BinaryExpansionThroughTheEvaluator) {
+  const Dial<4> one(true);
+  const Dial<4> zero(false);
+  std::vector<Ciphertext> bits{encryptor_.encrypt(one),
+                               encryptor_.encrypt(zero)};
+
+  std::array<Ciphertext, 4> onehot = evaluator_.binary_expansion<4>(bits);
+
+  for (uint32_t h = 0; h < 4; ++h) {
+    EXPECT_EQ(tick(onehot[h]), h == 1 ? 1u : 0u);
+  }
+}
+
+// set_eval_key swaps the key: gates then run under the new one, so they
+// work on ciphertexts encrypted under the matching secret key.
+TEST_F(CipherTest, SetEvalKeySwapsTheKey) {
+  auto keys = generate_keys<Lwe, Rlwe, Decomp, Kst>(eng_);
+  Encryptor encryptor(keys.secret_key, eng_);
+  Decryptor decryptor(keys.secret_key);
+  evaluator_.set_eval_key(std::move(keys.eval_key));
+
+  const Dial<4> one(true);
+  Ciphertext ct =
+      evaluator_.hom_and(encryptor.encrypt(one), encryptor.encrypt(one));
+
+  EXPECT_EQ(Dial<4>(decryptor.decrypt(ct)).index(), 1u);
+}
+
+// Evaluators built from one shared_ptr share the EvalKey instead of copying
+// it; a null one is rejected.
+TEST_F(CipherTest, EvaluatorsShareOneEvalKey) {
+  using EvalKeyType = EvalKey<Lwe, Rlwe, Decomp, Kst>;
+  auto shared = std::make_shared<const EvalKeyType>(evaluator_.eval_key());
+  Evaluator first(shared);
+  Evaluator second(shared);
+
+  EXPECT_EQ(&first.eval_key(), &second.eval_key());
+  EXPECT_THROW(Evaluator(std::shared_ptr<const EvalKeyType>()),
+               std::invalid_argument);
 }
