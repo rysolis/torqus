@@ -7,16 +7,20 @@
 
 #include "primitive/torus.hpp"
 
+#include "tfhe/decryptor.hpp"
+#include "tfhe/encryptor.hpp"
 #include "tfhe/feature.hpp"
+#include "tfhe/key_generation.hpp"
 #include "tfhe/params.hpp"
-#include "tfhe/runtime.hpp"
+#include "tfhe/secret_key.hpp"
 #include "tfhe/utility/random_generator.hpp"
 
 namespace {
 
 using Lwe = lwe_params<tlwe_core_params<ModTorus<16>, 4>>;
 using Torus = Lwe::torus_type;
-using LweRuntime = Runtime<Lwe, RandomGenerator<std::mt19937>, Tracking>;
+using Engine = RandomGenerator<std::mt19937>;
+using LweEncryptor = Encryptor<SecretKey<Lwe>, Engine, Tracking>;
 
 }  // namespace
 
@@ -33,19 +37,22 @@ TYPED_TEST_SUITE(TransportTest, Transports);
 
 // A value handed across any Transport decrypts to what was encrypted.
 TYPED_TEST(TransportTest, CiphertextRoundtrip) {
-  LweRuntime runtime(this->eng_);
-  auto ct = runtime.encrypt(Torus(1u, 2u));
+  SecretKey<Lwe> secret_key(this->eng_);
+  LweEncryptor encryptor(secret_key, this->eng_);
+  Decryptor decryptor(secret_key);
+  auto ct = encryptor.encrypt(Torus(1u, 2u));
   using Ct = decltype(ct);
 
   typename TypeParam::template wire_type<Ct> wire = TypeParam::send(ct);
   Ct back = TypeParam::template receive<Ct>(wire);
 
-  EXPECT_EQ(runtime.decrypt(back), Torus(1u, 2u));
+  EXPECT_EQ(decryptor.decrypt(back), Torus(1u, 2u));
 }
 
 TYPED_TEST(TransportTest, PublicKeyRoundtrip) {
-  LweRuntime runtime(this->eng_);
-  auto pk = runtime.template generate_public_key<Torus, 2 * Lwe::n>();
+  SecretKey<Lwe> secret_key(this->eng_);
+  auto pk =
+      generate_public_key<Torus, 2 * Lwe::n, Tracking>(secret_key, this->eng_);
   using Pk = decltype(pk);
 
   Pk back = TypeParam::template receive<Pk>(TypeParam::send(pk));
@@ -57,16 +64,18 @@ TYPED_TEST(TransportTest, PublicKeyRoundtrip) {
 TEST(SerializedTransportTest, StdVectorOfCiphertextsRoundtrip) {
   // NOLINTNEXTLINE(bugprone-random-generator-seed)
   RandomGenerator<std::mt19937> eng{0};
-  LweRuntime runtime(eng);
-  std::vector<TLWE<Torus, Lwe::n>> cts{runtime.encrypt(Torus(1u, 2u)),
-                                       runtime.encrypt(Torus(0u))};
+  SecretKey<Lwe> secret_key(eng);
+  LweEncryptor encryptor(secret_key, eng);
+  Decryptor decryptor(secret_key);
+  std::vector<TLWE<Torus, Lwe::n>> cts{encryptor.encrypt(Torus(1u, 2u)),
+                                       encryptor.encrypt(Torus(0u))};
   using Cts = decltype(cts);
 
   Cts back = SerializedTransport::receive<Cts>(SerializedTransport::send(cts));
 
   ASSERT_EQ(back.size(), 2u);
-  EXPECT_EQ(runtime.decrypt(back[0]), Torus(1u, 2u));
-  EXPECT_EQ(runtime.decrypt(back[1]), Torus(0u));
+  EXPECT_EQ(decryptor.decrypt(back[0]), Torus(1u, 2u));
+  EXPECT_EQ(decryptor.decrypt(back[1]), Torus(0u));
 }
 
 static_assert(std::is_same_v<SerializedTransport::wire_type<int>,

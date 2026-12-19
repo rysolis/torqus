@@ -8,9 +8,12 @@
 #include "primitive/torus.hpp"
 
 #include "tfhe/cipher.hpp"
+#include "tfhe/decryptor.hpp"
+#include "tfhe/encryptor.hpp"
 #include "tfhe/feature.hpp"
+#include "tfhe/key_generation.hpp"
 #include "tfhe/params.hpp"
-#include "tfhe/runtime.hpp"
+#include "tfhe/secret_key.hpp"
 #include "tfhe/utility/random_generator.hpp"
 
 #include "support/params.hpp"
@@ -52,38 +55,18 @@ class BinaryExpansionFixture : public ::testing::Test {
   using Rlwe = Context::rlwe_params;
   using Decomp = Context::dcp_params;
   using Kst = Context::kst_params;
-
-  using rTorus = typename Rlwe::torus_type;
-  static constexpr uint32_t N = Rlwe::N;
-  using Torus = typename Lwe::torus_type;
-  static constexpr uint32_t n = Lwe::n;
-  static constexpr uint32_t l = Decomp::l;
-  static constexpr uint32_t t = Kst::t;
+  using Engine = RandomGenerator<std::mt19937>;
 
   // NOLINTNEXTLINE(bugprone-random-generator-seed)
-  RandomGenerator<std::mt19937> eng_{0};
+  Engine eng_{0};
 
-  Runtime<Lwe, RandomGenerator<std::mt19937>, Tracking> lwe_runtime_;
-  Runtime<ParamsPack<Rlwe, Decomp>, RandomGenerator<std::mt19937>, Tracking>
-      rlwe_runtime_;
-
-  BootstrapKey<rTorus, N, l, n> bk_;
-  KeySwitchKey<Torus, n, t, N> ksk_;
-  tfhe::circuit::BinaryExpansion<4, Lwe, Rlwe, Decomp, Kst> expansion_;
-
-  void SetUp() override {
-    rlwe_runtime_ = Runtime<ParamsPack<Rlwe, Decomp>,
-                            RandomGenerator<std::mt19937>, Tracking>(eng_);
-    lwe_runtime_ = Runtime<Lwe, RandomGenerator<std::mt19937>, Tracking>(eng_);
-
-    bk_ = rlwe_runtime_.template generate_bootstrap_key<Lwe, Rlwe, Decomp>(
-        lwe_runtime_.secret());
-    ksk_ = lwe_runtime_
-               .template generate_key_switch_key<ExtractedLwe<Rlwe>, Lwe, Kst>(
-                   rlwe_runtime_.secret());
-    expansion_ =
-        tfhe::circuit::BinaryExpansion<4, Lwe, Rlwe, Decomp, Kst>(bk_, ksk_);
-  }
+  Keys<Lwe, Rlwe, Decomp, Kst> keys_ =
+      generate_keys<Lwe, Rlwe, Decomp, Kst, Tracking>(eng_);
+  const SecretKey<Lwe>& secret_key_ = keys_.secret_key;
+  const EvalKey<Lwe, Rlwe, Decomp, Kst>& eval_key_ = keys_.eval_key;
+  Encryptor<SecretKey<Lwe>, Engine, Tracking> encryptor_{secret_key_, eng_};
+  Decryptor<Lwe> decryptor_{secret_key_};
+  using Circuit = tfhe::circuit::BinaryExpansion<4, Lwe, Rlwe, Decomp, Kst>;
 };
 
 template <typename Config>
@@ -112,23 +95,22 @@ TYPED_TEST_SUITE(BinaryExpansionCorrectnessTest,
 
 TYPED_TEST(BinaryExpansionCorrectnessTest, VerifyCorrectness) {
   using Lwe = typename TypeParam::context::lwe_params;
-  using Rlwe = typename TypeParam::context::rlwe_params;
-  using Ciphertext = Cipher<Lwe, Rlwe>;
+  using Ciphertext = Cipher<Lwe>;
 
   for (const auto& tc : TestFixture::cases()) {
     // ==================================
     // Arrange
     // ==================================
-    std::vector<TLWE<typename Lwe::torus_type, Lwe::n>> operand_ct;
     const Dial<4> a(tc.a);
     const Dial<4> b(tc.b);
-    operand_ct.push_back(this->lwe_runtime_.encrypt(a));
-    operand_ct.push_back(this->lwe_runtime_.encrypt(b));
+    std::vector<Ciphertext> operand_ct{this->encryptor_.encrypt(a),
+                                       this->encryptor_.encrypt(b)};
 
     // ==================================
     // Act
     // ==================================
-    std::array<Ciphertext, 4> res_ct = this->expansion_.exec(operand_ct);
+    std::array<Ciphertext, 4> res_ct =
+        TestFixture::Circuit::exec(operand_ct, this->eval_key_);
 
     // ==================================
     // Assert
@@ -143,121 +125,65 @@ TYPED_TEST(BinaryExpansionCorrectnessTest, VerifyCorrectness) {
     std::cout << std::setw(14) << "hot index" << ": " << tc.hot << "\n";
 
     for (uint32_t i = 0; i < 4; ++i) {
-      bool res =
-          Dial<4>(this->rlwe_runtime_.decrypt(res_ct[i].pending())).index() ==
-          1;
+      bool res = Dial<4>(this->decryptor_.decrypt(res_ct[i])).index() == 1;
       bool expected = (i == tc.hot);
       EXPECT_EQ(res, expected);
     }
   }
 }
 
-// materialize() does the KeySwitch itself -- each exec() output converts
-// to Lwe-shaped in place.
-TYPED_TEST(BinaryExpansionCorrectnessTest, MaterializeMakesAllSlotsReady) {
+// One slot at a time via exec_slot_impl -- a caller farming slots across its
+// own thread pool instead of computing all H at once.
+TYPED_TEST(BinaryExpansionCorrectnessTest, OneSlotAtATime) {
   using Lwe = typename TypeParam::context::lwe_params;
-  using Rlwe = typename TypeParam::context::rlwe_params;
-  using Ciphertext = Cipher<Lwe, Rlwe>;
+  using Ciphertext = Cipher<Lwe>;
 
   for (const auto& tc : TestFixture::cases()) {
-    std::vector<TLWE<typename Lwe::torus_type, Lwe::n>> operand_ct;
     const Dial<4> a(tc.a);
     const Dial<4> b(tc.b);
-    operand_ct.push_back(this->lwe_runtime_.encrypt(a));
-    operand_ct.push_back(this->lwe_runtime_.encrypt(b));
-
-    std::array<Ciphertext, 4> res_ct = this->expansion_.exec(operand_ct);
-
-    std::cout << "\n========================================\n";
-    std::cout << "     BinaryExpansion materialize Test\n";
-    std::cout << "========================================\n";
-
-    std::cout << std::left;
-    std::cout << std::setw(14) << "operand" << ": (" << tc.a << ", " << tc.b
-              << ")\n";
-    std::cout << std::setw(14) << "hot index" << ": " << tc.hot << "\n";
-
-    for (uint32_t i = 0; i < 4; ++i) {
-      bool res = Dial<4>(this->lwe_runtime_.decrypt(
-                             this->expansion_.materialize(res_ct[i])))
-                     .index() == 1;
-      bool expected = (i == tc.hot);
-      EXPECT_EQ(res, expected);
-    }
-  }
-}
-
-// Same as above, but materializing one slot at a time via exec_slot_impl --
-// a caller farming slots across its own thread pool instead of computing
-// all H at once.
-TYPED_TEST(BinaryExpansionCorrectnessTest, MaterializeMakesOneSlotReady) {
-  using Lwe = typename TypeParam::context::lwe_params;
-  using Rlwe = typename TypeParam::context::rlwe_params;
-  using Ciphertext = Cipher<Lwe, Rlwe>;
-
-  for (const auto& tc : TestFixture::cases()) {
-    std::vector<TLWE<typename Lwe::torus_type, Lwe::n>> operand_ct;
-    const Dial<4> a(tc.a);
-    const Dial<4> b(tc.b);
-    operand_ct.push_back(this->lwe_runtime_.encrypt(a));
-    operand_ct.push_back(this->lwe_runtime_.encrypt(b));
-
-    std::cout << "\n========================================\n";
-    std::cout << "  BinaryExpansion materialize (1 slot) Test\n";
-    std::cout << "========================================\n";
-
-    std::cout << std::left;
-    std::cout << std::setw(14) << "operand" << ": (" << tc.a << ", " << tc.b
-              << ")\n";
-    std::cout << std::setw(14) << "hot index" << ": " << tc.hot << "\n";
+    std::vector<Ciphertext> operand_ct{this->encryptor_.encrypt(a),
+                                       this->encryptor_.encrypt(b)};
 
     for (uint32_t h = 0; h < 4; ++h) {
-      Ciphertext res_ct = this->expansion_.exec_slot_impl(h, operand_ct);
-      bool res = Dial<4>(this->lwe_runtime_.decrypt(
-                             this->expansion_.materialize(res_ct)))
-                     .index() == 1;
+      Ciphertext res_ct =
+          TestFixture::Circuit::exec_slot_impl(h, operand_ct, this->eval_key_);
+      bool res = Dial<4>(this->decryptor_.decrypt(res_ct)).index() == 1;
       bool expected = (h == tc.hot);
       EXPECT_EQ(res, expected);
     }
   }
 }
 
-// this->expansion_ has FuseKeySwitch=false (the default): each
-// exec_slot_impl step calls Backend's plain exec_impl and relay_ does the
-// KeySwitch. fused_expansion below has FuseKeySwitch=true instead, same
-// Backend (GateBootstrap) -- same bk_/ksk_, same inputs, confirming both
-// branches agree bit-for-bit.
+// Circuit has FuseKeySwitch=false (the default): each step
+// bootstraps and then key-switches. Fused below has
+// FuseKeySwitch=true instead, same Backend (GateBootstrap) -- same EvalKey,
+// same inputs, confirming both branches agree bit-for-bit.
 TYPED_TEST(BinaryExpansionCorrectnessTest, FusedKeySwitchMatchesDefault) {
   using Lwe = typename TypeParam::context::lwe_params;
   using Rlwe = typename TypeParam::context::rlwe_params;
-  using Ciphertext = Cipher<Lwe, Rlwe>;
+  using Ciphertext = Cipher<Lwe>;
   using Decomp = typename TypeParam::context::dcp_params;
   using Kst = typename TypeParam::context::kst_params;
   using Torus = typename Lwe::torus_type;
 
-  tfhe::circuit::BinaryExpansion<4, Lwe, Rlwe, Decomp, Kst,
-                                 tfhe::bootstrap::GateBootstrap, true>
-      fused_expansion(this->bk_, this->ksk_);
+  using Fused =
+      tfhe::circuit::BinaryExpansion<4, Lwe, Rlwe, Decomp, Kst,
+                                     tfhe::bootstrap::GateBootstrap, true>;
 
   for (const auto& tc : TestFixture::cases()) {
-    std::vector<TLWE<Torus, Lwe::n>> operand_ct;
     const Dial<4> a(tc.a);
     const Dial<4> b(tc.b);
-    operand_ct.push_back(this->lwe_runtime_.encrypt(a));
-    operand_ct.push_back(this->lwe_runtime_.encrypt(b));
+    std::vector<Ciphertext> operand_ct{this->encryptor_.encrypt(a),
+                                       this->encryptor_.encrypt(b)};
 
-    std::array<Ciphertext, 4> expected = this->expansion_.exec(operand_ct);
-    std::array<Ciphertext, 4> actual = fused_expansion.exec(operand_ct);
+    std::array<Ciphertext, 4> expected =
+        TestFixture::Circuit::exec(operand_ct, this->eval_key_);
+    std::array<Ciphertext, 4> actual = Fused::exec(operand_ct, this->eval_key_);
 
     for (uint32_t h = 0; h < 4; ++h) {
-      const TLWE<Torus, Lwe::n>& expected_ready =
-          this->expansion_.materialize(expected[h]);
-      const TLWE<Torus, Lwe::n>& actual_ready =
-          fused_expansion.materialize(actual[h]);
-
-      EXPECT_EQ(actual_ready.b(), expected_ready.b());
+      EXPECT_EQ(actual[h].b(), expected[h].b());
       for (uint32_t j = 0; j < Lwe::n; ++j) {
-        EXPECT_EQ(Torus(actual_ready.a()[j]), Torus(expected_ready.a()[j]));
+        EXPECT_EQ(Torus(actual[h].a()[j]), Torus(expected[h].a()[j]));
       }
     }
   }

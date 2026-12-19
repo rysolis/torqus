@@ -14,10 +14,14 @@
 #include "tfhe/cipher.hpp"
 #include "tfhe/circuit/binary_expansion.hpp"
 #include "tfhe/circuit/reslot.hpp"
+#include "tfhe/decryptor.hpp"
+#include "tfhe/encryptor.hpp"
+#include "tfhe/evaluator.hpp"
 #include "tfhe/gate/hom_and.hpp"
+#include "tfhe/key_generation.hpp"
 #include "tfhe/operation/bootstrap/gate_bootstrap.hpp"
 #include "tfhe/operation/bootstrap/primitives/external_product.hpp"
-#include "tfhe/runtime.hpp"
+#include "tfhe/secret_key.hpp"
 #include "tfhe/serialize.hpp"
 #include "tfhe/structure/ciphertext/tlwe.hpp"
 #include "tfhe/structure/key/bootstrap_key.hpp"
@@ -36,7 +40,7 @@ namespace external_product_swap_test {
 
 using Lwe = ToyParams::Lwe;
 using Rlwe = ToyParams::Rlwe;
-using Ciphertext = Cipher<Lwe, Rlwe>;
+using Ciphertext = Cipher<Lwe>;
 using Decomp = ToyParams::Decomp;
 using Kst = ToyParams::Kst;
 
@@ -149,15 +153,12 @@ static_assert(std::same_as<
                                     WrappedGateBootstrap>::bootstrap_key_type,
               WrappedBootstrapKey<n>>);
 
-// The circuits' factories take the key's type from the key.
-static_assert(std::same_as<
-              decltype(tfhe::circuit::make_reslot<2, 4, Lwe, Rlwe, Decomp, Kst>(
-                  std::declval<const TransformedKey&>(),
-                  std::declval<
-                      const KeySwitchKey<Lwe::torus_type, n, Kst::t, N>&>())),
-              tfhe::circuit::Reslot<2, 4, Lwe, Rlwe, Decomp, Kst,
-                                    tfhe::bootstrap::GateBootstrap, false,
-                                    TransformedKey>>);
+// An Evaluator takes the key's type from the EvalKey it is given.
+static_assert(
+    std::same_as<decltype(Evaluator(std::declval<EvalKey<Lwe, Rlwe, Decomp, Kst,
+                                                         TransformedKey>>())),
+                 Evaluator<Lwe, Rlwe, Decomp, Kst,
+                           tfhe::bootstrap::GateBootstrap, TransformedKey>>);
 
 }  // namespace external_product_swap_test
 
@@ -191,13 +192,14 @@ class ExternalProductSwapTest : public ::testing::Test {
   // NOLINTNEXTLINE(bugprone-random-generator-seed)
   RandomGenerator<std::mt19937> eng_{0};
 
-  Runtime<Lwe, RandomGenerator<std::mt19937>> lwe_runtime_{eng_};
-  Runtime<ParamsPack<Rlwe, Decomp>, RandomGenerator<std::mt19937>>
-      rlwe_runtime_{eng_};
+  SecretKey<Lwe> lwe_key_{eng_};
+  Encryptor<SecretKey<Lwe>, RandomGenerator<std::mt19937>> lwe_encryptor_{
+      lwe_key_, eng_};
+  SecretKey<ParamsPack<Rlwe, Decomp>> rlwe_key_{eng_};
+  Decryptor<ParamsPack<Rlwe, Decomp>> rlwe_decryptor_{rlwe_key_};
 
   BootstrapKey<rTorus, N, l, n> bk_ =
-      rlwe_runtime_.template generate_bootstrap_key<Lwe, Rlwe, Decomp>(
-          lwe_runtime_.secret());
+      generate_bootstrap_key<Lwe, Rlwe, Decomp>(lwe_key_, rlwe_key_, eng_);
 };
 
 TEST_F(ExternalProductSwapTest, HomAndUsesSwappedExternalProductAndKey) {
@@ -207,26 +209,25 @@ TEST_F(ExternalProductSwapTest, HomAndUsesSwappedExternalProductAndKey) {
     for (bool rhs : {false, true}) {
       const Dial<4> lhs_dial(lhs);
       const Dial<4> rhs_dial(rhs);
-      Ciphertext lhs_ct = lwe_runtime_.encrypt(lhs_dial);
-      Ciphertext rhs_ct = lwe_runtime_.encrypt(rhs_dial);
+      Ciphertext lhs_ct = lwe_encryptor_.encrypt(lhs_dial);
+      Ciphertext rhs_ct = lwe_encryptor_.encrypt(rhs_dial);
 
       wrapped_calls = 0;
       const auto swapped =
           tfhe::gate::HomAnd<Lwe, Rlwe, Decomp,
-                             WrappedGateBootstrap>::exec_impl(lhs_ct.ready(),
-                                                              rhs_ct.ready(),
+                             WrappedGateBootstrap>::exec_impl(lhs_ct, rhs_ct,
                                                               wrapped_bk);
       // One external product per CMux, one CMux per BlindRotate round.
       EXPECT_EQ(static_cast<int>(n), wrapped_calls);
 
-      const auto reference = tfhe::gate::HomAnd<Lwe, Rlwe, Decomp>::exec_impl(
-          lhs_ct.ready(), rhs_ct.ready(), bk_);
+      const auto reference =
+          tfhe::gate::HomAnd<Lwe, Rlwe, Decomp>::exec_impl(lhs_ct, rhs_ct, bk_);
       for (uint32_t i = 0; i < N; ++i) {
-        EXPECT_EQ(reference.a()[i], swapped.a()[i]);
+        EXPECT_EQ(reference.tlwe().a()[i], swapped.tlwe().a()[i]);
       }
-      EXPECT_EQ(reference.b(), swapped.b());
+      EXPECT_EQ(reference.tlwe().b(), swapped.tlwe().b());
 
-      EXPECT_EQ(Dial<4>(rlwe_runtime_.decrypt(swapped)).index(),
+      EXPECT_EQ(Dial<4>(rlwe_decryptor_.decrypt(swapped.tlwe())).index(),
                 Dial<4>(lhs && rhs).index());
     }
   }
@@ -240,14 +241,14 @@ TEST_F(ExternalProductSwapTest, HomAndAccumulatesInTransformedDomain) {
   EXPECT_EQ(static_cast<int>(4 * l * n), forward_calls);
 
   const Dial<4> one(true);
-  Ciphertext lhs_ct = lwe_runtime_.encrypt(one);
-  Ciphertext rhs_ct = lwe_runtime_.encrypt(one);
+  Ciphertext lhs_ct = lwe_encryptor_.encrypt(one);
+  Ciphertext rhs_ct = lwe_encryptor_.encrypt(one);
 
   forward_calls = 0;
   transformed_mul_calls = 0;
   inverse_calls = 0;
   const auto swapped = tfhe::gate::HomAnd<Lwe, Rlwe, Decomp>::exec_impl(
-      lhs_ct.ready(), rhs_ct.ready(), prepared_bk);
+      lhs_ct, rhs_ct, prepared_bk);
   // Per external product (one per BlindRotate round): each of the 2l digits
   // is transformed once, 4l products are accumulated, and only the two sums
   // are transformed back.
@@ -256,12 +257,12 @@ TEST_F(ExternalProductSwapTest, HomAndAccumulatesInTransformedDomain) {
   EXPECT_EQ(static_cast<int>(2 * n), inverse_calls);
 
   // Bit-identical to the gate run with the key as generated.
-  const auto reference = tfhe::gate::HomAnd<Lwe, Rlwe, Decomp>::exec_impl(
-      lhs_ct.ready(), rhs_ct.ready(), bk_);
+  const auto reference =
+      tfhe::gate::HomAnd<Lwe, Rlwe, Decomp>::exec_impl(lhs_ct, rhs_ct, bk_);
   for (uint32_t i = 0; i < N; ++i) {
-    EXPECT_EQ(reference.a()[i], swapped.a()[i]);
+    EXPECT_EQ(reference.tlwe().a()[i], swapped.tlwe().a()[i]);
   }
-  EXPECT_EQ(reference.b(), swapped.b());
+  EXPECT_EQ(reference.tlwe().b(), swapped.tlwe().b());
 }
 
 // The transformed key serializes through the transformed polynomial's own

@@ -27,7 +27,7 @@ bootstrap は入力の雑音を捨てるので、回路の 2 段目以降では�
 
 ## 各段の分散
 
-`VarianceNoisePolicy<Op>`（[`variance_noise.hpp`](https://github.com/rysolis/torqus/blob/main/include/tfhe/utility/analysis/variance_noise.hpp)）が演算ごとに 1 つずつ式を実装しています。`Tracking` 機能を有効にすると、`Runtime` と `Evaluator` が暗号文ごとに結果を記録します。
+`VarianceNoisePolicy<Op>`（[`variance_noise.hpp`](https://github.com/rysolis/torqus/blob/main/include/tfhe/utility/analysis/variance_noise.hpp)）が演算ごとに 1 つずつ式を実装しています。`Tracking` 機能を有効にすると、`Encryptor`、鍵生成の関数、`operation::Tracked` が暗号文ごとに結果を記録します。
 
 | 段 | 加わる分散 | 出典 |
 | --- | --- | --- |

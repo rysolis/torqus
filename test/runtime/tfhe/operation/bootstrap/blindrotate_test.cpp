@@ -17,10 +17,13 @@
 #include "algebra/utility/utility.hpp"
 #include "algebra/vector.hpp"
 
+#include "tfhe/decryptor.hpp"
+#include "tfhe/encryptor.hpp"
 #include "tfhe/feature.hpp"
-#include "tfhe/operation/evaluator.hpp"
+#include "tfhe/key_generation.hpp"
+#include "tfhe/operation/tracked.hpp"
 #include "tfhe/params.hpp"
-#include "tfhe/runtime.hpp"
+#include "tfhe/secret_key.hpp"
 #include "tfhe/structure/ciphertext/trgsw.hpp"
 #include "tfhe/structure/ciphertext/trlwe.hpp"
 #include "tfhe/utility/random_generator.hpp"
@@ -77,27 +80,25 @@ class BlindRotateFixture : public ::testing::Test {
   // NOLINTNEXTLINE(bugprone-random-generator-seed)
   RandomGenerator<std::mt19937> eng_{10};
 
-  Runtime<Rlwe, RandomGenerator<std::mt19937>, Tracking> rlwe_runtime_;
+  SecretKey<Rlwe> rlwe_key_{eng_};
+  Decryptor<Rlwe> rlwe_decryptor_{rlwe_key_};
 
   BootstrapKey<rTorus, N, l, n> BK_;
   Vector<ModInt<M>, n + 1> phase_ct_;
 
   void SetUp() override {
-    Runtime<Lwe, RandomGenerator<std::mt19937>> lwe_runtime =
-        Runtime<Lwe, RandomGenerator<std::mt19937>>(eng_);
-    rlwe_runtime_ =
-        Runtime<Rlwe, RandomGenerator<std::mt19937>, Tracking>(eng_);
+    SecretKey<Lwe> lwe_key(eng_);
 
     // Prepare Bootstrapkey
-    BK_ = rlwe_runtime_.template generate_bootstrap_key<Lwe, Rlwe, Decomp>(
-        lwe_runtime.secret());
+    BK_ = generate_bootstrap_key<Lwe, Rlwe, Decomp, Tracking>(lwe_key,
+                                                              rlwe_key_, eng_);
 
     // Prepare Vector<ModInt<M>, n + 1> phase_ct;
     randomize(phase_ct_, this->eng_);
 
     ModInt<M> b{};
     for (size_t i = 0; i < n; ++i) {
-      b += static_cast<UInt>(lwe_runtime.secret()[i]) *
+      b += static_cast<UInt>(lwe_key.secret()[i]) *
            static_cast<ModInt<M>>(phase_ct_[i]);
     }
 
@@ -158,7 +159,7 @@ TYPED_TEST(BlindRotateCorrectnessTest, VerifyCorrectness) {
     // ==================================
     // Act
     // ==================================
-    TRLWE<rTorus, N> res_ct = tfhe::operation::Evaluator<
+    TRLWE<rTorus, N> res_ct = tfhe::operation::Tracked<
         tfhe::bootstrap::BlindRotate<Lwe, Rlwe, Decomp>,
         Tracking>::exec(tv, phase_ct, this->BK_);
     // ==================================
@@ -169,7 +170,7 @@ TYPED_TEST(BlindRotateCorrectnessTest, VerifyCorrectness) {
         rotate(tv.b(), static_cast<uint32_t>((-phase).value()));
 
     // compute actual result
-    Poly<rTorus, N> res = this->rlwe_runtime_.decrypt(res_ct);
+    Poly<rTorus, N> res = this->rlwe_decryptor_.decrypt(res_ct);
 
     Poly<rTorus, N> err = ref - res;
     double norm = infinity_norm(err);

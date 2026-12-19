@@ -18,16 +18,15 @@ A `Dial<Resolution>` has `Resolution` ticks evenly spaced around the circle (the
 The gates (`HomAnd`, `HomOr`, `HomAndNot`, `HomXor`) look at their inputs through a `Dial<4>` and use only ticks 0 and 1 (false and true). They add two inputs and compare the sum against one fixed point, so each input has to stay within half the circle; ticks 2 and 3 are left unused.
 
 ```cpp
-const Dial<4> yes(true);
-Cipher<Lwe, Rlwe> bit = runtime.encrypt(yes);
-// ... gates ...
-bit.materialize<Kst>(ksk);
-uint32_t tick = Dial<4>(runtime.decrypt(bit.ready())).index();
+const Dial<4> one(true);
+Ciphertext bit = encryptor.encrypt(one);
+bit = evaluator.hom_and(bit, other);
+uint32_t tick = Dial<4>(decryptor.decrypt(bit)).index();
 ```
 
 ## Keep the noise secret
 
-The value `Runtime::decrypt` returns still carries the ciphertext's noise. Knowing the noise and the message of a ciphertext gives an exact linear equation in the secret key, and about n of them give the key away. So:
+The value `Decryptor::decrypt` returns still carries the ciphertext's noise. Knowing the noise and the message of a ciphertext gives an exact linear equation in the secret key, and about n of them give the key away. So:
 
 - Keep the decrypted value with the secret key's holder; share only the tick a Dial reads. A Dial built around a decrypted value keeps only the nearest tick, so `Dial::value()` never returns the noise.
 - Read a decrypted value through the Dial it was encrypted on, or the one a Reslot moved it onto. A Dial with more ticks splits the noise between them, so its `index()` reveals the noise's upper bits: a `Dial<4>` value read through a `Dial<1048576>` gives away about 18 bits of the noise.
@@ -36,7 +35,8 @@ The value `Runtime::decrypt` returns still carries the ciphertext's noise. Knowi
 
 | Holds | Encrypt a `Dial` | Decrypt |
 | --- | --- | --- |
-| `PublicRuntime` (public key only) | yes | no |
-| `Runtime<Lwe, ...>` (the secret key) | yes | yes, Lwe-shaped ciphertexts |
+| `PublicKey` | yes, through an `Encryptor` | no |
+| `EvalKey` | no | no |
+| `SecretKey` | yes, through an `Encryptor` | yes, through a `Decryptor` |
 
-A gate's result is Rlwe-shaped; `Cipher::materialize<Kst>()` switches it back to Lwe-shaped before it is decrypted. Looking at a value through a Dial needs no key.
+An `Evaluator` runs a gate with the `EvalKey` and returns a ciphertext that decrypts as it is. Looking at a value through a Dial needs no key.

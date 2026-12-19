@@ -7,20 +7,23 @@
 
 #include "tfhe/cryptor.hpp"
 #include "tfhe/cryptor/traits.hpp"
+#include "tfhe/decryptor.hpp"
+#include "tfhe/encryptor.hpp"
 #include "tfhe/params.hpp"
-#include "tfhe/runtime.hpp"
+#include "tfhe/secret_key.hpp"
 
 using Engine = std::mt19937;
 
 // TLWE: Cryptor<Params, Engine> for a tlwe_concept Params encrypts a bare
-// Torus value into a TLWE ciphertext of that Params' own dimension.
+// Torus value into a TLWE ciphertext of that Params' own dimension, and
+// Decryptor<Params> decrypts it back.
 using TlweParams = lwe_params<tlwe_core_params<ModTorus<16>, 4>>;
 static_assert(
     std::same_as<ciphertext_t<Cryptor<TlweParams, Engine>, ModTorus<16>>,
                  TLWE<ModTorus<16>, 4>>);
-static_assert(std::same_as<
-              plaintext_t<Cryptor<TlweParams, Engine>, TLWE<ModTorus<16>, 4>>,
-              ModTorus<16>>);
+static_assert(
+    std::same_as<plaintext_t<Decryptor<TlweParams>, TLWE<ModTorus<16>, 4>>,
+                 ModTorus<16>>);
 
 // TRLWE: Cryptor<Params, Engine> for a trlwe_concept Params encrypts a Poly
 // of Torus values into a TRLWE ciphertext of that Params' own ring
@@ -29,9 +32,9 @@ using TrlweParams = rlwe_params<trlwe_core_params<ModTorus<16>, 4>>;
 static_assert(std::same_as<
               ciphertext_t<Cryptor<TrlweParams, Engine>, Poly<ModTorus<16>, 4>>,
               TRLWE<ModTorus<16>, 4>>);
-static_assert(std::same_as<
-              plaintext_t<Cryptor<TrlweParams, Engine>, TRLWE<ModTorus<16>, 4>>,
-              Poly<ModTorus<16>, 4>>);
+static_assert(
+    std::same_as<plaintext_t<Decryptor<TrlweParams>, TRLWE<ModTorus<16>, 4>>,
+                 Poly<ModTorus<16>, 4>>);
 
 // TRGSW: the same trlwe_concept Params, when also decompose_concept
 // (bundled via ParamsPack), instead encrypts a Poly<UInt> message into a
@@ -47,14 +50,24 @@ static_assert(
 static_assert(
     !encryptable_concept<Cryptor<TlweParams, Engine>, Poly<ModTorus<16>, 4>>);
 static_assert(
-    !decryptable_concept<Cryptor<TlweParams, Engine>, TRLWE<ModTorus<16>, 4>>);
+    !decryptable_concept<Decryptor<TlweParams>, TRLWE<ModTorus<16>, 4>>);
 
-// Runtime<Params, Engine> supports the same generic ciphertext_t/plaintext_t,
-// since Runtime::encrypt/decrypt add only optional noise tracking on top
-// of Cryptor::encrypt/decrypt.
+// Encryptor over a SecretKey supports the same generic ciphertext_t, since
+// its encrypt() adds only optional noise tracking on top of Cryptor's.
 static_assert(
-    std::same_as<ciphertext_t<Runtime<TlweParams, Engine>, ModTorus<16>>,
-                 TLWE<ModTorus<16>, 4>>);
-static_assert(std::same_as<
-              plaintext_t<Runtime<TlweParams, Engine>, TLWE<ModTorus<16>, 4>>,
-              ModTorus<16>>);
+    std::same_as<
+        ciphertext_t<Encryptor<SecretKey<TlweParams>, Engine>, ModTorus<16>>,
+        TLWE<ModTorus<16>, 4>>);
+
+// An Encryptor over a PublicKey encrypts into the PublicKey's own
+// ciphertext shape.
+static_assert(
+    std::same_as<
+        ciphertext_t<Encryptor<PublicKey<TLWE<ModTorus<16>, 4>, 8>, Engine>,
+                     ModTorus<16>>,
+        TLWE<ModTorus<16>, 4>>);
+
+// A key is data only: it neither encrypts nor decrypts by itself.
+static_assert(!encryptable_concept<SecretKey<TlweParams>, ModTorus<16>>);
+static_assert(
+    !decryptable_concept<SecretKey<TlweParams>, TLWE<ModTorus<16>, 4>>);

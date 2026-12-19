@@ -1,8 +1,8 @@
 // Copyright 2026 Ryuhei Morita
 // SPDX-License-Identifier: Apache-2.0
 
-#ifndef TFHE_EVALUATOR_HPP
-#define TFHE_EVALUATOR_HPP
+#ifndef TFHE_TRACKED_HPP
+#define TFHE_TRACKED_HPP
 
 #include "tfhe/feature.hpp"
 #include "tfhe/utility/analysis/noise.hpp"
@@ -11,7 +11,7 @@
 
 namespace tfhe::operation {
 
-namespace evaluator {
+namespace tracked {
 
 template <typename Op, typename Result, typename... Args>
 void update(Result& result, const Args&... args) {
@@ -24,10 +24,12 @@ void update(Result& result, const Args&... args) {
   variance_tracker->update(result, variance);
 }
 
-}  // namespace evaluator
+}  // namespace tracked
 
+// Tracked<Op, Feature...>::exec runs Op::exec_impl and, with the Tracking
+// feature, records the result's noise bound and variance.
 template <typename Op, typename... Feature>
-class Evaluator {
+class Tracked {
  public:
   template <typename... Args>
   static auto exec(Args&&... args) {
@@ -38,7 +40,7 @@ class Evaluator {
       // actually moves from args; re-forwarding it here for the
       // noise/variance trackers reads it, never consumes it.
       // NOLINTNEXTLINE(bugprone-use-after-move)
-      evaluator::update<Op>(res, std::forward<Args>(args)...);
+      tracked::update<Op>(res, std::forward<Args>(args)...);
     }
     return res;
   }

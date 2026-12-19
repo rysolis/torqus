@@ -1,14 +1,12 @@
 #include <gtest/gtest.h>
 
 #include "tfhe/cipher.hpp"
-#include "tfhe/circuit/reslot.hpp"
-#include "tfhe/gate/hom_and.hpp"
-#include "tfhe/gate/hom_and_not.hpp"
-#include "tfhe/gate/hom_or.hpp"
-#include "tfhe/gate/hom_xor.hpp"
+#include "tfhe/decryptor.hpp"
+#include "tfhe/encryptor.hpp"
+#include "tfhe/evaluator.hpp"
+#include "tfhe/key_generation.hpp"
 #include "tfhe/params.hpp"
-#include "tfhe/public_runtime.hpp"
-#include "tfhe/runtime.hpp"
+#include "tfhe/secret_key.hpp"
 #include "tfhe/utility/random_generator.hpp"
 
 #include "support/params.hpp"
@@ -27,152 +25,75 @@ class CipherTest : public ::testing::Test {
  protected:
   using Lwe = cipher_test::Lwe;
   using Rlwe = cipher_test::Rlwe;
-  using Ciphertext = Cipher<Lwe, Rlwe>;
   using Decomp = cipher_test::Decomp;
   using Kst = cipher_test::Kst;
-
-  using rTorus = typename Rlwe::torus_type;
-  static constexpr uint32_t N = Rlwe::N;
+  using Ciphertext = Cipher<Lwe>;
   using Torus = typename Lwe::torus_type;
-  static constexpr uint32_t n = Lwe::n;
-  static constexpr uint32_t l = Decomp::l;
-  static constexpr uint32_t t = Kst::t;
+  using Engine = RandomGenerator<std::mt19937>;
 
   // NOLINTNEXTLINE(bugprone-random-generator-seed)
-  RandomGenerator<std::mt19937> eng_{0};
+  Engine eng_{0};
 
-  Runtime<Lwe, RandomGenerator<std::mt19937>> lwe_runtime_;
-  Runtime<ParamsPack<Rlwe, Decomp>, RandomGenerator<std::mt19937>>
-      rlwe_runtime_;
+  Keys<Lwe, Rlwe, Decomp, Kst> keys_ =
+      generate_keys<Lwe, Rlwe, Decomp, Kst>(eng_);
+  const SecretKey<Lwe>& secret_key_ = keys_.secret_key;
+  Encryptor<SecretKey<Lwe>, Engine> encryptor_{secret_key_, eng_};
+  Decryptor<Lwe> decryptor_{secret_key_};
+  Evaluator<Lwe, Rlwe, Decomp, Kst> evaluator_{std::move(keys_.eval_key)};
 
-  BootstrapKey<rTorus, N, l, n> bk_;
-  KeySwitchKey<Torus, n, t, N> ksk_;
-
-  void SetUp() override {
-    lwe_runtime_ = Runtime<Lwe, RandomGenerator<std::mt19937>>(eng_);
-    rlwe_runtime_ =
-        Runtime<ParamsPack<Rlwe, Decomp>, RandomGenerator<std::mt19937>>(eng_);
-
-    bk_ = rlwe_runtime_.template generate_bootstrap_key<Lwe, Rlwe, Decomp>(
-        lwe_runtime_.secret());
-    ksk_ = lwe_runtime_
-               .template generate_key_switch_key<ExtractedLwe<Rlwe>, Lwe, Kst>(
-                   rlwe_runtime_.secret());
-  }
-
-  // Converts bit in place to Lwe-shaped via KeySwitch -- a no-op if
-  // already is_ready().
-  void materialize(Ciphertext& bit) const {
-    bit.template materialize<Kst>(ksk_);
-  }
-
-  // Materializes a copy of bit and decrypts it under lwe_runtime_'s secret.
-  Torus decrypt(Ciphertext bit) {
-    materialize(bit);
-    return lwe_runtime_.decrypt(bit.ready());
-  }
-
-  // Thin Cipher-in/Cipher-out adapters over tfhe::gate::Hom* -- gate::HomAnd
-  // et al. already do the actual work as static exec_impl calls, so these
-  // just extract .ready() and rewrap the (Rlwe-shaped) result as Cipher.
-  Ciphertext and_(const Ciphertext& lhs, const Ciphertext& rhs) const {
-    return Ciphertext(tfhe::gate::HomAnd<Lwe, Rlwe, Decomp>::exec_impl(
-        lhs.ready(), rhs.ready(), bk_));
-  }
-  Ciphertext or_(const Ciphertext& lhs, const Ciphertext& rhs) const {
-    return Ciphertext(tfhe::gate::HomOr<Lwe, Rlwe, Decomp>::exec_impl(
-        lhs.ready(), rhs.ready(), bk_));
-  }
-  Ciphertext and_not_(const Ciphertext& lhs, const Ciphertext& rhs) const {
-    return Ciphertext(tfhe::gate::HomAndNot<Lwe, Rlwe, Decomp>::exec_impl(
-        lhs.ready(), rhs.ready(), bk_));
-  }
-  Ciphertext xor_(const Ciphertext& lhs, const Ciphertext& rhs) const {
-    return Ciphertext(tfhe::gate::HomXor<Lwe, Rlwe, Decomp>::exec_impl(
-        lhs.ready(), rhs.ready(), bk_));
-  }
-
-  // A caller needing several (InResolution, OutResolution) pairs -- like
-  // these tests -- builds one tfhe::circuit::Reslot per pair, same as
-  // holding several parameter sets for the Hom* adapters above.
-  template <uint32_t InResolution, uint32_t OutResolution>
-  Ciphertext reslot(const Ciphertext& bit) const {
-    return tfhe::circuit::Reslot<InResolution, OutResolution, Lwe, Rlwe, Decomp,
-                                 Kst>(bk_, ksk_)
-        .exec(bit);
+  uint32_t tick(const Ciphertext& ct) {
+    return Dial<4>(decryptor_.decrypt(ct)).index();
   }
 };
 
-// A freshly-encrypted Cipher starts out Lwe-shaped.
-TEST_F(CipherTest, FreshlyEncryptedBitIsReady) {
+// The Evaluator holds the EvalKey, so a gate takes only ciphertexts; its
+// result decrypts and feeds the next gate as it is.
+TEST_F(CipherTest, GateResultsChainAndDecrypt) {
   const Dial<4> one(true);
-  Ciphertext a_ct = lwe_runtime_.encrypt(one);
+  const Dial<4> zero(false);
+  Ciphertext a_ct = encryptor_.encrypt(one);
+  Ciphertext b_ct = encryptor_.encrypt(one);
+  Ciphertext c_ct = encryptor_.encrypt(zero);
 
-  EXPECT_TRUE(a_ct.is_ready());
+  Ciphertext ab_ct = evaluator_.hom_and(a_ct, b_ct);
+  EXPECT_EQ(tick(ab_ct), 1u);
+
+  // (a AND b) AND c == false
+  EXPECT_EQ(tick(evaluator_.hom_and(ab_ct, c_ct)), 0u);
 }
 
-// hom_and's result is Rlwe-shaped -- exactly what every tfhe/gate/Hom*
-// returns -- until something materializes it back down.
-TEST_F(CipherTest, GateResultIsNotReady) {
+TEST_F(CipherTest, HomOrHomAndNotHomXorAllWork) {
   const Dial<4> one(true);
-  Ciphertext a_ct = lwe_runtime_.encrypt(one);
-  Ciphertext b_ct = lwe_runtime_.encrypt(one);
+  const Dial<4> zero(false);
+  Ciphertext t_ct = encryptor_.encrypt(one);
+  Ciphertext f_ct = encryptor_.encrypt(zero);
 
-  Ciphertext result_ct = and_(a_ct, b_ct);
-
-  EXPECT_FALSE(result_ct.is_ready());
-  EXPECT_EQ(Dial<4>(decrypt(result_ct)).index(), one.index());
+  EXPECT_EQ(tick(evaluator_.hom_or(t_ct, f_ct)), 1u);
+  EXPECT_EQ(tick(evaluator_.hom_and_not(t_ct, f_ct)), 1u);
+  EXPECT_EQ(tick(evaluator_.hom_xor(t_ct, f_ct)), 1u);
+  EXPECT_EQ(tick(evaluator_.hom_xor(t_ct, t_ct)), 0u);
 }
 
-// materialize() is how a caller normalizes a Cipher back to
-// Lwe-shaped -- HomAnd/HomOr/HomAndNot/HomXor never do this on their own.
-TEST_F(CipherTest, ExplicitMaterializeMakesItReady) {
-  const Dial<4> one(true);
-  Ciphertext a_ct = lwe_runtime_.encrypt(one);
-  Ciphertext b_ct = lwe_runtime_.encrypt(one);
-
-  Ciphertext result_ct = and_(a_ct, b_ct);
-  materialize(result_ct);
-
-  EXPECT_TRUE(result_ct.is_ready());
-  EXPECT_EQ(Dial<4>(lwe_runtime_.decrypt(result_ct.ready())).index(),
-            one.index());
-
-  // A second call is a harmless no-op.
-  materialize(result_ct);
-  EXPECT_TRUE(result_ct.is_ready());
-}
-
-// Reslot<N, N> bootstraps a Cipher back to fresh noise without changing
+// Reslot<N, N> bootstraps a ciphertext back to fresh noise without changing
 // its value -- the pure-refresh case of Reslot (see
 // tfhe/operation/bootstrap/reslot.hpp).
 TEST_F(CipherTest, ReslotWithSameResolutionPreservesValue) {
   const Dial<4> one(true);
   const Dial<4> zero(false);
-  Ciphertext t_ct = lwe_runtime_.encrypt(one);
-  Ciphertext f_ct = lwe_runtime_.encrypt(zero);
 
-  Ciphertext t_refreshed = reslot<4, 4>(t_ct);
-  Ciphertext f_refreshed = reslot<4, 4>(f_ct);
-
-  EXPECT_FALSE(t_refreshed.is_ready());
-  EXPECT_EQ(Dial<4>(decrypt(t_refreshed)).index(), one.index());
-  EXPECT_EQ(Dial<4>(decrypt(f_refreshed)).index(), zero.index());
+  EXPECT_EQ(tick(evaluator_.reslot<4, 4>(encryptor_.encrypt(one))), 1u);
+  EXPECT_EQ(tick(evaluator_.reslot<4, 4>(encryptor_.encrypt(zero))), 0u);
 }
 
-// A Cipher encrypted on a Dial<2> (ticks at 0 and 1/2) moved onto a Dial<4>
-// (ticks at 0 and 1/4) -- the dial HomAnd/HomOr/HomAndNot/HomXor expect.
+// A ciphertext encrypted on a Dial<2> (ticks at 0 and 1/2) moved onto a
+// Dial<4> (ticks at 0 and 1/4) -- the dial HomAnd/HomOr/HomAndNot/HomXor
+// expect.
 TEST_F(CipherTest, ReslotMovesValueToNewResolution) {
   const Dial<2> one(true);
   const Dial<2> zero(false);
-  Ciphertext t_ct = lwe_runtime_.encrypt(one);
-  Ciphertext f_ct = lwe_runtime_.encrypt(zero);
 
-  Ciphertext t_resloted = reslot<2, 4>(t_ct);
-  Ciphertext f_resloted = reslot<2, 4>(f_ct);
-
-  EXPECT_EQ(Dial<4>(decrypt(t_resloted)).index(), 1u);
-  EXPECT_EQ(Dial<4>(decrypt(f_resloted)).index(), 0u);
+  EXPECT_EQ(tick(evaluator_.reslot<2, 4>(encryptor_.encrypt(one))), 1u);
+  EXPECT_EQ(tick(evaluator_.reslot<2, 4>(encryptor_.encrypt(zero))), 0u);
 }
 
 // OutResolution has no power-of-two constraint (only InResolution does, so
@@ -182,66 +103,69 @@ TEST_F(CipherTest, ReslotMovesValueToNewResolution) {
 TEST_F(CipherTest, ReslotOutResolutionNeedNotBeAPowerOfTwo) {
   const Dial<4> one(true);
   const Dial<4> zero(false);
-  Ciphertext t_ct = lwe_runtime_.encrypt(one);
-  Ciphertext f_ct = lwe_runtime_.encrypt(zero);
 
-  Ciphertext t_resloted = reslot<4, 100>(t_ct);
-  Ciphertext f_resloted = reslot<4, 100>(f_ct);
+  Ciphertext t_resloted = evaluator_.reslot<4, 100>(encryptor_.encrypt(one));
+  Ciphertext f_resloted = evaluator_.reslot<4, 100>(encryptor_.encrypt(zero));
 
-  // Dial<100>'s ticks 0/1 are at 0 and 1/100 -- the same true/false as
-  // Dial<4>'s ticks 0/1, just on a finer dial.
-  EXPECT_EQ(Dial<100>(decrypt(t_resloted)).index(), 1u);
-  EXPECT_EQ(Dial<100>(decrypt(f_resloted)).index(), 0u);
+  EXPECT_EQ(Dial<100>(decryptor_.decrypt(t_resloted)).index(), 1u);
+  EXPECT_EQ(Dial<100>(decryptor_.decrypt(f_resloted)).index(), 0u);
 }
 
-TEST_F(CipherTest, HomOrHomAndNotHomXorAllWork) {
-  const Dial<4> one(true);
-  const Dial<4> zero(false);
-  Ciphertext t_ct = lwe_runtime_.encrypt(one);
-  Ciphertext f_ct = lwe_runtime_.encrypt(zero);
-
-  EXPECT_EQ(Dial<4>(decrypt(or_(t_ct, f_ct))).index(), one.index());
-  EXPECT_EQ(Dial<4>(decrypt(and_not_(t_ct, f_ct))).index(), one.index());
-  EXPECT_EQ(Dial<4>(decrypt(xor_(t_ct, f_ct))).index(), one.index());
-}
-
-// A PublicRuntime encrypts a Dial without ever touching the secret -- built
-// from a PublicKey generated under lwe_runtime_'s own secret, its output
-// still decrypts under that secret.
-TEST_F(CipherTest, PublicRuntimeEncryptsADialWithoutTheSecret) {
+// A PublicKey encrypts a Dial without ever touching the secret -- generated
+// under secret_key_, its output still decrypts under that secret.
+TEST_F(CipherTest, PublicKeyEncryptsADialWithoutTheSecret) {
   static constexpr uint32_t kPkSamples = 8;
-  PublicKey<TLWE<typename Lwe::torus_type, Lwe::n>, kPkSamples> pk =
-      lwe_runtime_
-          .template generate_public_key<typename Lwe::torus_type, kPkSamples>();
-  PublicRuntime<Lwe, RandomGenerator<std::mt19937>, kPkSamples> pub(pk, eng_);
+  const auto pk = generate_public_key<Torus, kPkSamples>(secret_key_, eng_);
+
+  Encryptor public_encryptor(pk, eng_);
 
   const Dial<4> one(true);
   const Dial<4> zero(false);
-  Ciphertext t_ct = pub.encrypt(one);
-  Ciphertext f_ct = pub.encrypt(zero);
+  Ciphertext t_ct = public_encryptor.encrypt(one);
+  Ciphertext f_ct = public_encryptor.encrypt(zero);
 
-  EXPECT_TRUE(t_ct.is_ready());
-  EXPECT_EQ(Dial<4>(decrypt(t_ct)).index(), one.index());
-  EXPECT_EQ(Dial<4>(decrypt(f_ct)).index(), zero.index());
+  EXPECT_EQ(tick(t_ct), 1u);
+  EXPECT_EQ(tick(f_ct), 0u);
 }
 
-// HomAnd/HomOr/HomAndNot/HomXor require both operands already Lwe-shaped --
-// chaining a gate's own (Rlwe-shaped) output into another gate call needs an
-// explicit materialize() first.
-TEST_F(CipherTest, ChainingTwoGatesNeedsExplicitMaterialize) {
+// A one-hot expansion of two bits: only slot (b << 1 | a) is true.
+TEST_F(CipherTest, BinaryExpansionThroughTheEvaluator) {
   const Dial<4> one(true);
   const Dial<4> zero(false);
-  Ciphertext a_ct = lwe_runtime_.encrypt(one);
-  Ciphertext b_ct = lwe_runtime_.encrypt(one);
-  Ciphertext c_ct = lwe_runtime_.encrypt(zero);
+  std::vector<Ciphertext> bits{encryptor_.encrypt(one),
+                               encryptor_.encrypt(zero)};
 
-  // (a AND b) AND c == false
-  Ciphertext ab_ct = and_(a_ct, b_ct);
-  ASSERT_FALSE(ab_ct.is_ready());
-  materialize(ab_ct);
-  ASSERT_TRUE(ab_ct.is_ready());
+  std::array<Ciphertext, 4> onehot = evaluator_.binary_expansion<4>(bits);
 
-  Ciphertext abc_ct = and_(ab_ct, c_ct);
+  for (uint32_t h = 0; h < 4; ++h) {
+    EXPECT_EQ(tick(onehot[h]), h == 1 ? 1u : 0u);
+  }
+}
 
-  EXPECT_EQ(Dial<4>(decrypt(abc_ct)).index(), zero.index());
+// set_eval_key swaps the key: gates then run under the new one, so they
+// work on ciphertexts encrypted under the matching secret key.
+TEST_F(CipherTest, SetEvalKeySwapsTheKey) {
+  auto keys = generate_keys<Lwe, Rlwe, Decomp, Kst>(eng_);
+  Encryptor encryptor(keys.secret_key, eng_);
+  Decryptor decryptor(keys.secret_key);
+  evaluator_.set_eval_key(std::move(keys.eval_key));
+
+  const Dial<4> one(true);
+  Ciphertext ct =
+      evaluator_.hom_and(encryptor.encrypt(one), encryptor.encrypt(one));
+
+  EXPECT_EQ(Dial<4>(decryptor.decrypt(ct)).index(), 1u);
+}
+
+// Evaluators built from one shared_ptr share the EvalKey instead of copying
+// it; a null one is rejected.
+TEST_F(CipherTest, EvaluatorsShareOneEvalKey) {
+  using EvalKeyType = EvalKey<Lwe, Rlwe, Decomp, Kst>;
+  auto shared = std::make_shared<const EvalKeyType>(evaluator_.eval_key());
+  Evaluator first(shared);
+  Evaluator second(shared);
+
+  EXPECT_EQ(&first.eval_key(), &second.eval_key());
+  EXPECT_THROW(Evaluator(std::shared_ptr<const EvalKeyType>()),
+               std::invalid_argument);
 }

@@ -13,10 +13,13 @@
 #include "algebra/utility/utility.hpp"
 
 #include "tfhe/cryptor/detail/trgsw_cryptor.hpp"
+#include "tfhe/decryptor.hpp"
+#include "tfhe/encryptor.hpp"
 #include "tfhe/feature.hpp"
-#include "tfhe/operation/evaluator.hpp"
+#include "tfhe/key_generation.hpp"
+#include "tfhe/operation/tracked.hpp"
 #include "tfhe/params.hpp"
-#include "tfhe/runtime.hpp"
+#include "tfhe/secret_key.hpp"
 #include "tfhe/structure/ciphertext/trgsw.hpp"
 #include "tfhe/structure/ciphertext/trlwe.hpp"
 #include "tfhe/structure/key/public_key.hpp"
@@ -62,13 +65,13 @@ class CMuxFixture : public ::testing::Test {
   // NOLINTNEXTLINE(bugprone-random-generator-seed)
   RandomGenerator<std::mt19937> eng_{0};
 
-  Runtime<ParamsPack<Rlwe, Decomp>, RandomGenerator<std::mt19937>, Tracking>
-      rlwe_runtime_;
+  SecretKey<ParamsPack<Rlwe, Decomp>> rlwe_key_{eng_};
+  Encryptor<SecretKey<ParamsPack<Rlwe, Decomp>>, RandomGenerator<std::mt19937>,
+            Tracking>
+      rlwe_encryptor_{rlwe_key_, eng_};
+  Decryptor<ParamsPack<Rlwe, Decomp>> rlwe_decryptor_{rlwe_key_};
 
-  void SetUp() override {
-    rlwe_runtime_ = Runtime<ParamsPack<Rlwe, Decomp>,
-                            RandomGenerator<std::mt19937>, Tracking>(eng_);
-  }
+  void SetUp() override {}
 };
 
 template <typename Config>
@@ -115,17 +118,17 @@ TYPED_TEST(CMuxCorrectnessTest, VerifyCorrectness) {
 
     Poly<UInt, N> sl;
     sl[0] = selector;
-    TRGSW<rTorus, N, l> selector_ct = this->rlwe_runtime_.encrypt(sl);
+    TRGSW<rTorus, N, l> selector_ct = this->rlwe_encryptor_.encrypt(sl);
 
-    TRLWE<rTorus, N> lhs_ct = this->rlwe_runtime_.encrypt(lhs);
-    TRLWE<rTorus, N> rhs_ct = this->rlwe_runtime_.encrypt(rhs);
+    TRLWE<rTorus, N> lhs_ct = this->rlwe_encryptor_.encrypt(lhs);
+    TRLWE<rTorus, N> rhs_ct = this->rlwe_encryptor_.encrypt(rhs);
 
     // ==================================
     // Act
     // ==================================
     TRLWE<rTorus, N> res_ct =
-        tfhe::operation::Evaluator<tfhe::bootstrap::CMux<Rlwe, Decomp>,
-                                   Tracking>::exec(selector_ct, lhs_ct, rhs_ct);
+        tfhe::operation::Tracked<tfhe::bootstrap::CMux<Rlwe, Decomp>,
+                                 Tracking>::exec(selector_ct, lhs_ct, rhs_ct);
 
     // ==================================
     // Assert
@@ -140,7 +143,7 @@ TYPED_TEST(CMuxCorrectnessTest, VerifyCorrectness) {
     }();
 
     // compute actual result
-    Poly<rTorus, N> res = this->rlwe_runtime_.decrypt(res_ct);
+    Poly<rTorus, N> res = this->rlwe_decryptor_.decrypt(res_ct);
 
     Poly<rTorus, N> err = ref - res;
     double norm = infinity_norm(err);
@@ -177,9 +180,9 @@ TYPED_TEST(CMuxCorrectnessTest, VerifyCorrectness) {
 
 // Same selection correctness as VerifyCorrectness above, but the selector
 // TRGSW is built by trgsw::public_encrypt from a publicly-generated
-// PublicKey instead of rlwe_runtime_'s secret -- a party holding only that
+// PublicKey instead of rlwe_key_'s secret -- a party holding only that
 // PublicKey can still produce a selector CMux accepts, without ever
-// touching rlwe_runtime_'s secret.
+// touching rlwe_key_'s secret.
 TYPED_TEST(CMuxCorrectnessTest,
            VerifyCorrectnessWithPubliclyEncryptedSelector) {
   using Rlwe = typename TypeParam::context::rlwe_params;
@@ -202,26 +205,26 @@ TYPED_TEST(CMuxCorrectnessTest,
     Poly<UInt, N> sl;
     sl[0] = selector;
     PublicKey<TRGSW<rTorus, N, l>, kPkSamples> pk =
-        this->rlwe_runtime_
-            .template generate_public_key<Poly<UInt, N>, kPkSamples>();
+        generate_public_key<Poly<UInt, N>, kPkSamples, Tracking>(
+            this->rlwe_key_, this->eng_);
     TRGSW<rTorus, N, l> selector_ct =
         trgsw::public_encrypt<Params, kPkSamples>(pk, this->eng_, sl);
 
-    TRLWE<rTorus, N> lhs_ct = this->rlwe_runtime_.encrypt(lhs);
-    TRLWE<rTorus, N> rhs_ct = this->rlwe_runtime_.encrypt(rhs);
+    TRLWE<rTorus, N> lhs_ct = this->rlwe_encryptor_.encrypt(lhs);
+    TRLWE<rTorus, N> rhs_ct = this->rlwe_encryptor_.encrypt(rhs);
 
     // ==================================
     // Act
     // ==================================
     // No Tracking feature here (unlike VerifyCorrectness above) -- selector_ct
-    // never went through Runtime::encrypt, so it was never registered with
+    // never went through SecretKey::encrypt, so it was never registered with
     // get_noise_tracker_if()/get_variance_tracker_if() in the first place,
     // and summing a random subset of PkSamples independent fresh-noise
     // public-key samples doesn't carry the same single-sample noise bound
     // those formulas assume. See the plain 0.25 decode-margin check below
     // instead (same hard ceiling cited in README's Bootstrap Noise Bounds).
     TRLWE<rTorus, N> res_ct =
-        tfhe::operation::Evaluator<tfhe::bootstrap::CMux<Rlwe, Decomp>>::exec(
+        tfhe::operation::Tracked<tfhe::bootstrap::CMux<Rlwe, Decomp>>::exec(
             selector_ct, lhs_ct, rhs_ct);
 
     // ==================================
@@ -235,7 +238,7 @@ TYPED_TEST(CMuxCorrectnessTest,
       }
     }();
 
-    Poly<rTorus, N> res = this->rlwe_runtime_.decrypt(res_ct);
+    Poly<rTorus, N> res = this->rlwe_decryptor_.decrypt(res_ct);
 
     Poly<rTorus, N> err = ref - res;
     double norm = infinity_norm(err);

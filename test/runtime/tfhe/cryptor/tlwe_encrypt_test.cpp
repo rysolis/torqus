@@ -3,8 +3,11 @@
 #include <optional>
 #include <random>
 
+#include "tfhe/decryptor.hpp"
+#include "tfhe/encryptor.hpp"
+#include "tfhe/key_generation.hpp"
 #include "tfhe/params.hpp"
-#include "tfhe/runtime.hpp"
+#include "tfhe/secret_key.hpp"
 #include "tfhe/structure/ciphertext/tlwe.hpp"
 
 namespace tlwe_encrypt_test {
@@ -40,11 +43,12 @@ class TlweEncryptionFixture : public ::testing::Test {
   // NOLINTNEXTLINE(bugprone-random-generator-seed)
   std::mt19937 eng_{0};
 
-  Runtime<Lwe, std::mt19937, Tracking> lwe_runtime_;
+  SecretKey<Lwe> lwe_key_{eng_};
+  Encryptor<SecretKey<Lwe>, std::mt19937, Tracking> lwe_encryptor_{lwe_key_,
+                                                                   eng_};
+  Decryptor<Lwe> lwe_decryptor_{lwe_key_};
 
-  void SetUp() override {
-    lwe_runtime_ = Runtime<Lwe, std::mt19937, Tracking>(eng_);
-  }
+  void SetUp() override {}
 };
 
 template <typename Config>
@@ -83,7 +87,7 @@ TYPED_TEST(TlweEncryptionTest, VerifyCorrectness) {
     // ==================================
     // Act
     // ==================================
-    TLWE<Torus, n> res_ct = this->lwe_runtime_.encrypt(pt);
+    TLWE<Torus, n> res_ct = this->lwe_encryptor_.encrypt(pt);
 
     // ==================================
     // Assert
@@ -92,7 +96,7 @@ TYPED_TEST(TlweEncryptionTest, VerifyCorrectness) {
     Torus ref = pt;
 
     // compute actual result
-    Torus res = this->lwe_runtime_.decrypt(res_ct);
+    Torus res = this->lwe_decryptor_.decrypt(res_ct);
 
     Torus err = ref - res;
     double norm = infinity_norm(err);

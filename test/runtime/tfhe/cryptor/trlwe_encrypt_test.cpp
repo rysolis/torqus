@@ -6,9 +6,12 @@
 #include "algebra/utility/randomize.hpp"
 #include "algebra/utility/utility.hpp"
 
+#include "tfhe/decryptor.hpp"
+#include "tfhe/encryptor.hpp"
 #include "tfhe/feature.hpp"
+#include "tfhe/key_generation.hpp"
 #include "tfhe/params.hpp"
-#include "tfhe/runtime.hpp"
+#include "tfhe/secret_key.hpp"
 #include "tfhe/structure/ciphertext/trlwe.hpp"
 
 namespace trlwe_encrypt_test {
@@ -44,11 +47,12 @@ class TrlweEncryptionFixture : public ::testing::Test {
   // NOLINTNEXTLINE(bugprone-random-generator-seed)
   std::mt19937 eng_{0};
 
-  Runtime<Rlwe, std::mt19937, Tracking> rlwe_runtime_;
+  SecretKey<Rlwe> rlwe_key_{eng_};
+  Encryptor<SecretKey<Rlwe>, std::mt19937, Tracking> rlwe_encryptor_{rlwe_key_,
+                                                                     eng_};
+  Decryptor<Rlwe> rlwe_decryptor_{rlwe_key_};
 
-  void SetUp() override {
-    rlwe_runtime_ = Runtime<Rlwe, std::mt19937, Tracking>(eng_);
-  }
+  void SetUp() override {}
 };
 
 template <typename Config>
@@ -86,7 +90,7 @@ TYPED_TEST(TrlweEncryptionTest, VerifyCorrectness) {
     // ==================================
     // Act
     // ==================================
-    TRLWE<Torus, N> res_ct = this->rlwe_runtime_.encrypt(pt);
+    TRLWE<Torus, N> res_ct = this->rlwe_encryptor_.encrypt(pt);
 
     // ==================================
     // Assert
@@ -95,7 +99,7 @@ TYPED_TEST(TrlweEncryptionTest, VerifyCorrectness) {
     Poly<Torus, N> ref = tc.pt;
 
     // compute actual result
-    Poly<Torus, N> res = this->rlwe_runtime_.decrypt(res_ct);
+    Poly<Torus, N> res = this->rlwe_decryptor_.decrypt(res_ct);
 
     Poly<Torus, N> err = ref - res;
     double norm = infinity_norm(err);

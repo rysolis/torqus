@@ -43,29 +43,6 @@ class Cryptor {
     return trgsw::encrypt<Params>(secret_, eng_, pt);
   }
 
-  template <typename Ciphertext>
-    requires(tlwe_concept<Params> &&
-             std::same_as<Ciphertext, TLWE<Torus, Params::n>>)
-  auto decrypt(const Ciphertext& ct) {
-    return tlwe::decrypt<Params>(secret_, ct);
-  }
-
-  template <typename Ciphertext>
-    requires(trlwe_concept<Params> &&
-             std::same_as<Ciphertext, TRLWE<Torus, Params::N>>)
-  auto decrypt(const Ciphertext& ct) {
-    return trlwe::decrypt<Params>(secret_, ct);
-  }
-
-  // Decrypts a TLWE ciphertext sample-extracted from an RLWE ciphertext,
-  // still under the RLWE secret's own coefficients.
-  template <typename Ciphertext>
-    requires(trlwe_concept<Params> &&
-             std::same_as<Ciphertext, TLWE<Torus, Params::N>>)
-  auto decrypt(const Ciphertext& ct) {
-    return trlwe::decrypt<Params>(secret_, ct);
-  }
-
  private:
   std::shared_ptr<UInt::raw_value_type[]> secret_;
   std::reference_wrapper<Engine> eng_;

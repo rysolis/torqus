@@ -30,10 +30,13 @@
 #include <thread>
 #include <vector>
 
+#include "tfhe/decryptor.hpp"
+#include "tfhe/encryptor.hpp"
 #include "tfhe/gate.hpp"
+#include "tfhe/key_generation.hpp"
 #include "tfhe/operation.hpp"
 #include "tfhe/params.hpp"
-#include "tfhe/runtime.hpp"
+#include "tfhe/secret_key.hpp"
 #include "tfhe/utility/analysis/variance_noise.hpp"
 #include "tfhe/utility/random_generator.hpp"
 
@@ -60,7 +63,7 @@ template <typename Gate>
 Ciphertext apply(const Ciphertext& x, const Ciphertext& y,
                  const BootstrapKey& bk, const KeySwitchKeyType& ksk) {
   return tfhe::leveled::KeySwitch<ExtractedLwe<Rlwe>, Lwe, Kst>::exec_impl(
-      Gate::exec_impl(x, y, bk), ksk);
+      Gate::exec_impl(x, y, bk).tlwe(), ksk);
 }
 
 struct GateKind {
@@ -145,14 +148,13 @@ class Progress {
 int run(uint32_t width, const std::string& path, uint32_t seed) {
   Clock::time_point keygen_start = Clock::now();
   Engine eng(seed);
-  Runtime<Lwe, Engine> lwe_runtime(eng);
-  Runtime<ParamsPack<Rlwe, Decomp>, Engine> rlwe_runtime(eng);
-  auto bk = rlwe_runtime.template generate_bootstrap_key<Lwe, Rlwe, Decomp>(
-      lwe_runtime.secret());
-  auto ksk =
-      lwe_runtime
-          .template generate_key_switch_key<ExtractedLwe<Rlwe>, Lwe, Kst>(
-              rlwe_runtime.secret());
+  SecretKey<Lwe> lwe_key(eng);
+  Encryptor<SecretKey<Lwe>, Engine> lwe_encryptor(lwe_key, eng);
+  Decryptor<Lwe> lwe_decryptor(lwe_key);
+  SecretKey<ParamsPack<Rlwe, Decomp>> rlwe_key(eng);
+  auto bk = generate_bootstrap_key<Lwe, Rlwe, Decomp>(lwe_key, rlwe_key, eng);
+  auto ksk = generate_key_switch_key<ExtractedLwe<Rlwe>, Lwe, Kst>(
+      rlwe_key, lwe_key, eng);
   std::cerr << "keys generated in "
             << static_cast<int>(seconds_since(keygen_start)) << " s"
             << std::endl;
@@ -164,7 +166,7 @@ int run(uint32_t width, const std::string& path, uint32_t seed) {
   std::vector<bool> bit(width);
   for (uint32_t i = 0; i < width; ++i) {
     bit[i] = (bits() & 1u) != 0;
-    wire[i] = lwe_runtime.encrypt(bit[i] ? Torus(1u, 4u) : Torus(0u));
+    wire[i] = lwe_encryptor.encrypt(bit[i] ? Torus(1u, 4u) : Torus(0u));
   }
 
   double predicted_stddev =
@@ -216,7 +218,7 @@ int run(uint32_t width, const std::string& path, uint32_t seed) {
     std::vector<bool> next_bit(width);
     for (uint32_t i = 0; i < width; ++i) {
       next_bit[i] = gate.truth(bit[i], bit[(i + 1) % width]);
-      double phase = static_cast<double>(lwe_runtime.decrypt(next[i]));
+      double phase = static_cast<double>(lwe_decryptor.decrypt(next[i]));
       double error = signed_error(phase, encode(next_bit[i]));
       out << gate.name << ',' << error << '\n';
       if (std::abs(error) >= 0.125) {

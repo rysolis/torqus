@@ -12,7 +12,7 @@
 // types, so callers can name "the ciphertext type this Enc produces for a
 // given Plaintext" (and vice versa) without tracing the dispatch above.
 // Generic over any encryptor-shaped type, not just Cryptor itself --
-// Runtime forwards to these too (see runtime.hpp).
+// SecretKey forwards to these too (see secret_key.hpp).
 template <typename Enc, typename Plaintext>
   requires encryptable_concept<Enc, Plaintext>
 using ciphertext_t =

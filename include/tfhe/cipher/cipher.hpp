@@ -4,75 +4,53 @@
 #ifndef TFHE_CIPHER_CIPHER_HPP
 #define TFHE_CIPHER_CIPHER_HPP
 
-#include <cstdint>
 #include <utility>
-#include <variant>
 
 #include "tfhe/operation/leveled/key_switch.hpp"
 #include "tfhe/params.hpp"
 #include "tfhe/structure/ciphertext/tlwe.hpp"
-#include "tfhe/structure/key/key_switch_key.hpp"
+#include "tfhe/structure/key/eval_key.hpp"
 
-// Cipher<Lwe, Rlwe> is a ciphertext that hides whether it is currently
-// Lwe-shaped (TLWE<Torus, n>, ready to feed straight into a gate) or
-// Rlwe-shaped (TLWE<rTorus, N>, what every gate call returns). It carries
-// no notion of resolution or value on its own -- what it means is up to
-// which Dial its decrypted value is looked at through; through a Dial<4> it
-// is a boolean (ticks 0 and 1).
-// See tfhe/gate/hom_and.hpp: HomAnd/HomOr/HomAndNot/HomXor need both
-// operands already Lwe-shaped; materialize() below converts one that isn't.
+// Cipher<Lwe> is the ciphertext a user handles: Lwe-shaped, what an
+// Encryptor encrypts, what the gates take and return (see
+// tfhe/gate/hom_and.hpp's exec), and what a Decryptor decrypts. What it
+// means is up to which Dial its decrypted value is looked at through;
+// through a Dial<4> it is a boolean (ticks 0 and 1).
+//
+//   using Ciphertext = Cipher<Lwe>;
+template <typename Lwe>
+using Cipher = TLWE<typename Lwe::torus_type, Lwe::n>;
+
+// Extracted<Lwe, Rlwe> is a bootstrap's result before the KeySwitch: a TLWE
+// of dimension N under the Rlwe secret's coefficients, which a gate's
+// lower-level exec_impl returns. It is its own type, so it can't be passed
+// where a Cipher<Lwe> is expected even when n == N and both sides share a
+// Torus; key_switch below turns it into one.
 template <typename Lwe, typename Rlwe>
-class Cipher {
+class Extracted {
  public:
-  using Torus = typename Lwe::torus_type;
-  static constexpr uint32_t n = Lwe::n;
+  using tlwe_type = TLWE<typename Rlwe::torus_type, Rlwe::N>;
 
-  using rTorus = typename Rlwe::torus_type;
-  static constexpr uint32_t N = Rlwe::N;
+  Extracted() = default;
+  explicit Extracted(tlwe_type ct) : ct_(std::move(ct)) {}
 
-  Cipher(TLWE<Torus, n> ciphertext) : state_(std::move(ciphertext)) {}
-  Cipher(TLWE<rTorus, N> ciphertext) : state_(std::move(ciphertext)) {}
-
-  // True once this is Lwe-shaped -- safe to read via ready()
-  // without a materialize() first.
-  bool is_ready() const {
-    return std::holds_alternative<TLWE<Torus, n>>(state_);
-  }
-
-  // Valid only when is_ready(). The && overload moves out of a temporary
-  // Cipher instead of copying (e.g. `Cipher<Lwe, Rlwe>(ct).ready()`).
-  const TLWE<Torus, n>& ready() const& {
-    return std::get<TLWE<Torus, n>>(state_);
-  }
-  TLWE<Torus, n>&& ready() && {
-    return std::get<TLWE<Torus, n>>(std::move(state_));
-  }
-
-  // Valid only when !is_ready(). Still decryptable directly under the
-  // Rlwe secret's own coefficients (see Cryptor's sample-extracted
-  // decrypt overload) -- a circuit's final output can read this straight
-  // off without paying for a materialize() it doesn't need. The &&
-  // overload moves out of a temporary Cipher instead of copying.
-  const TLWE<rTorus, N>& pending() const& {
-    return std::get<TLWE<rTorus, N>>(state_);
-  }
-  TLWE<rTorus, N>&& pending() && {
-    return std::get<TLWE<rTorus, N>>(std::move(state_));
-  }
-
-  // Converts in place to Lwe-shaped -- a no-op if already is_ready(). A
-  // caller calling this often against one fixed ksk (e.g.
-  // BinaryExpansion/Reslot) typically wraps it in its own materialize()
-  // method instead of respelling <Kst> at every call site.
-  template <typename Kst>
-  void materialize(const KeySwitchKey<Torus, n, Kst::t, N>& ksk) {
-    if (is_ready()) return;
-    state_ = tfhe::leveled::KeySwitch<ExtractedLwe<Rlwe>, Lwe, Kst>::exec_impl(
-        pending(), ksk);
-  }
+  // The raw TLWE, for the TLWE-level operations (e.g. decrypting it under
+  // the Rlwe secret with a Decryptor over that secret).
+  const tlwe_type& tlwe() const& noexcept { return ct_; }
+  tlwe_type&& tlwe() && noexcept { return std::move(ct_); }
 
  private:
-  std::variant<TLWE<Torus, n>, TLWE<rTorus, N>> state_;
+  tlwe_type ct_;
 };
+
+// Switches an Extracted back to the Lwe-shaped Cipher<Lwe> with evk's
+// key-switching key.
+template <typename Lwe, typename Rlwe, typename Decomp, typename Kst,
+          typename Key>
+Cipher<Lwe> key_switch(const Extracted<Lwe, Rlwe>& extracted,
+                       const EvalKey<Lwe, Rlwe, Decomp, Kst, Key>& evk) {
+  return tfhe::leveled::KeySwitch<ExtractedLwe<Rlwe>, Lwe, Kst>::exec_impl(
+      extracted.tlwe(), evk.key_switch_key());
+}
 
 #endif  // TFHE_CIPHER_CIPHER_HPP

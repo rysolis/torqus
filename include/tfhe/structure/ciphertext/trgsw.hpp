@@ -36,7 +36,7 @@ class TRGSW {
 
   // Row-wise TRLWE +=: TRGSW(0) is closed under this (each row stays a
   // TRLWE(0)), which is what lets trgsw::public_encrypt sum a random
-  // subset of PublicKey's TRGSW(0) samples the same way public_key::encrypt
+  // subset of PublicKey's TRGSW(0) samples the same way PublicKey::encrypt
   // already does for TLWE/TRLWE.
   TRGSW& operator+=(const TRGSW& other) {
     for (size_t i = 0; i < trlwe_rows_.size(); ++i) {

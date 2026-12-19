@@ -2,7 +2,7 @@
 
 This document is for building and testing this repository itself --
 it's not needed just to *use* torqus as a library; see the
-[README](README.md#usage) for that.
+[README](README.md#getting-started) for that.
 
 - [Building and Testing](#building-and-testing)
   - [On your machine](#on-your-machine)
@@ -111,7 +111,7 @@ These apply to both ways above; pass them at configure time, e.g.
 - **`TORQUS_USE_MIMALLOC`** (default `ON`): when mimalloc is found, link it
   into this repository's own test and tool executables, which run
   noticeably faster with it. It never reaches programs that use
-  `torqus::torqus` (see [Allocator](README.md#allocator)). Set `OFF` to run
+  `torqus::torqus` (see [Performance](README.md#using-torqus-in-your-application)). Set `OFF` to run
   the tests on the system allocator.
 - **`TFHE_TEST_FAST_DEBUG`** (default `ON`): builds `test-torqus` with
   `-O2` even under the debug presets, because the bootstrap and
@@ -123,7 +123,7 @@ These apply to both ways above; pass them at configure time, e.g.
   noise for parameter sets that opt in via `noise_params<AlphaBits>`
   (`tfhe/params.hpp`). Set `OFF` to make every ciphertext exact.
 - **`TORQUS_TORUS_BITS`** (`32` or `64`, default `32`): the default word
-  width of `UInt` and `ModTorus` (see [Quick Start](README.md#quick-start)).
+  width of `UInt` and `ModTorus` (see [Build options](README.md#build-options)).
   CI builds and tests both widths with the `*-debug-torus32` and
   `*-debug-torus64` presets; any other preset accepts
   `-DTORQUS_TORUS_BITS=64` too.
@@ -151,12 +151,11 @@ raw throughput.
 Several types hold a count of elements that's fixed at compile time via a
 template parameter, but the element type isn't a numeric primitive
 `Vector<T,Size>` (`algebra/vector.hpp`) can store inline (e.g. `TRLWE`,
-`TRGSW`, `Cipher`) -- so `Vector<T,Size>` itself isn't an option, and the
+`TRGSW`) -- so `Vector<T,Size>` itself isn't an option, and the
 choice is between `std::array<T,Size>` and `std::vector<T>`.
 
 Since the element types here already hold their own data out-of-line (a
-`TRLWE`'s `Poly`/`Vector` members, ultimately down to `Cipher`'s own
-variant), the element itself is cheap to move regardless of which outer
+`TRLWE`'s `Poly`/`Vector` members), the element itself is cheap to move regardless of which outer
 container holds it -- so the deciding factor is the outer container's own
 footprint, not move cost:
 
@@ -193,18 +192,21 @@ torqus/
 │   └── tfhe/
 │       ├── params.hpp          # parameter types (tlwe_core_params, dcp_params, noise_params, ...)
 │       ├── feature.hpp         # Tracking feature tag
-│       ├── runtime.hpp         # Runtime<Params, Engine, Feature...> facade (encrypt/decrypt, key generation)
-│       ├── public_runtime.hpp  # PublicRuntime: encrypt via a PublicKey, no secret needed
+│       ├── secret_key.hpp      # SecretKey<Params>: one secret key, data only
+│       ├── encryptor.hpp       # Encryptor<Key, Engine, Feature...>: encrypts under a SecretKey or a PublicKey
+│       ├── decryptor.hpp       # Decryptor<Params>: decrypts under a SecretKey
+│       ├── key_generation.hpp  # generate_keys, generate_bootstrap_key, generate_key_switch_key, generate_public_key
 │       ├── ciphertext.hpp      # -> structure/ciphertext/: TLWE / TRLWE / TRGSW
-│       ├── key.hpp             # -> structure/key/: bootstrap / key-switch / public keys
+│       ├── key.hpp             # -> structure/key/: bootstrap / key-switch / public / eval keys
 │       ├── operation.hpp       # -> operation/: leveled ops, bootstrap primitives
 │       ├── gate.hpp            # -> gate/: homomorphic gates (AND, AND-NOT, OR, XOR)
-│       ├── cipher.hpp          # -> cipher/: plaintext/ciphertext ergonomics (Dial, Cipher)
+│       ├── cipher.hpp          # -> cipher/: Dial, and the Cipher<Lwe> alias
+│       ├── evaluator.hpp       # Evaluator: holds an EvalKey, runs the gates and circuits with it
 │       ├── circuit.hpp         # -> circuit/: gate-level circuits (BinaryExpansion, Reslot)
 │       ├── math.hpp            # -> math/: modulus switching
 │       ├── serialize.hpp       # -> serialize/: wire (de)serialization
 │       ├── transport.hpp       # direct vs. serialized hand-off between protocol roles
-│       ├── cryptor.hpp         # Cryptor<Params, Engine>, used internally by Runtime
+│       ├── cryptor.hpp         # Cryptor<Params, Engine>, used internally by Encryptor and key generation
 │       ├── concept/            # tlwe_concept/trlwe_concept/... constraints on Params types
 │       └── utility/            # noise tracking, secret holder, random generator, ...
 ├── test/

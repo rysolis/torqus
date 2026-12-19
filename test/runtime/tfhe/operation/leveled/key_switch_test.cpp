@@ -8,10 +8,13 @@
 
 #include "algebra/poly.hpp"
 
+#include "tfhe/decryptor.hpp"
+#include "tfhe/encryptor.hpp"
 #include "tfhe/feature.hpp"
-#include "tfhe/operation/evaluator.hpp"
+#include "tfhe/key_generation.hpp"
+#include "tfhe/operation/tracked.hpp"
 #include "tfhe/params.hpp"
-#include "tfhe/runtime.hpp"
+#include "tfhe/secret_key.hpp"
 #include "tfhe/structure/ciphertext/tlwe.hpp"
 #include "tfhe/structure/gadget/gadget_repr.hpp"
 #include "tfhe/structure/key/key_switch_key.hpp"
@@ -27,14 +30,14 @@ struct TestConfig {
 
 template <typename SrcLwe, typename DstLwe, typename Kst>
 struct ParameterSet {
-  using src_lwe_runtime_params = SrcLwe;
-  using dst_lwe_runtime_params = DstLwe;
+  using src_lwe_params = SrcLwe;
+  using dst_lwe_params = DstLwe;
   using kst_params = Kst;
 };
 
 // noise_params on the destination-side Lwe add real key-switch-key noise
-// (NoisePolicy<KeySwitch> reads it off the Runtime that generates the KSK,
-// i.e. dst_lwe_runtime_ below) -- Context2 uses the paper's own 128-bit
+// (NoisePolicy<KeySwitch> reads it off the SecretKey that generates the KSK,
+// i.e. dst_lwe_key_ below) -- Context2 uses the paper's own 128-bit
 // n=630 value 2^-15 (see gate_bootstrap_test.cpp), even though this Dst
 // dimension isn't exactly 630.
 using Context1 = ParameterSet<
@@ -63,8 +66,8 @@ using TestContexts =
 template <typename Context>
 class KeySwitchFixture : public ::testing::Test {
  public:
-  using SrcLwe = Context::src_lwe_runtime_params;
-  using DstLwe = Context::dst_lwe_runtime_params;
+  using SrcLwe = Context::src_lwe_params;
+  using DstLwe = Context::dst_lwe_params;
   using Kst = Context::kst_params;
 
   using rTorus = typename SrcLwe::torus_type;
@@ -78,21 +81,18 @@ class KeySwitchFixture : public ::testing::Test {
   // NOLINTNEXTLINE(bugprone-random-generator-seed)
   RandomGenerator<std::mt19937> eng_{1};
 
-  Runtime<SrcLwe, RandomGenerator<std::mt19937>, Tracking> src_lwe_runtime_;
+  SecretKey<SrcLwe> src_lwe_key_{eng_};
+  Encryptor<SecretKey<SrcLwe>, RandomGenerator<std::mt19937>, Tracking>
+      src_lwe_encryptor_{src_lwe_key_, eng_};
 
-  Runtime<DstLwe, RandomGenerator<std::mt19937>, Tracking> dst_lwe_runtime_;
+  SecretKey<DstLwe> dst_lwe_key_{eng_};
+  Decryptor<DstLwe> dst_lwe_decryptor_{dst_lwe_key_};
   KeySwitchKey<Torus, n, t, N> KSK_;
 
   void SetUp() override {
-    src_lwe_runtime_ =
-        Runtime<SrcLwe, RandomGenerator<std::mt19937>, Tracking>(eng_);
-    dst_lwe_runtime_ =
-        Runtime<DstLwe, RandomGenerator<std::mt19937>, Tracking>(eng_);
-
     // Prepare Key Switch Key
-    KSK_ =
-        dst_lwe_runtime_.template generate_key_switch_key<SrcLwe, DstLwe, Kst>(
-            src_lwe_runtime_.secret());
+    KSK_ = generate_key_switch_key<SrcLwe, DstLwe, Kst, Tracking>(
+        src_lwe_key_, dst_lwe_key_, eng_);
   }
 };
 
@@ -116,8 +116,8 @@ TYPED_TEST_SUITE(KeySwitchCorrectnessTest, key_switch_test::TestContexts);
 
 TYPED_TEST(KeySwitchCorrectnessTest, VerifyCorrectness) {
   using Params = TypeParam::context;
-  using SrcLwe = typename Params::src_lwe_runtime_params;
-  using DstLwe = typename Params::dst_lwe_runtime_params;
+  using SrcLwe = typename Params::src_lwe_params;
+  using DstLwe = typename Params::dst_lwe_params;
   using Kst = typename Params::kst_params;
 
   using rTorus = typename SrcLwe::torus_type;
@@ -133,15 +133,15 @@ TYPED_TEST(KeySwitchCorrectnessTest, VerifyCorrectness) {
     rTorus pt = tc.pt;
 
     // Prepare source TLWE (contains pt)
-    TLWE<rTorus, N> tlwe = this->src_lwe_runtime_.encrypt(rTorus(0u));
+    TLWE<rTorus, N> tlwe = this->src_lwe_encryptor_.encrypt(rTorus(0u));
     tlwe.b() = static_cast<rTorus>(tlwe.b()) + pt;
 
     // // ==================================
     // // Act
     // // ==================================
-    TLWE<Torus, n> res_ct = tfhe::operation::Evaluator<
-        tfhe::leveled::KeySwitch<SrcLwe, DstLwe, Kst>,
-        Tracking>::exec(tlwe, this->KSK_);
+    TLWE<Torus, n> res_ct =
+        tfhe::operation::Tracked<tfhe::leveled::KeySwitch<SrcLwe, DstLwe, Kst>,
+                                 Tracking>::exec(tlwe, this->KSK_);
     // ==================================
     // Assert
     // ==================================
@@ -149,7 +149,7 @@ TYPED_TEST(KeySwitchCorrectnessTest, VerifyCorrectness) {
     Torus ref = mod_switch<Torus>(pt);
 
     // compute actual result
-    Torus res = this->dst_lwe_runtime_.decrypt(res_ct);
+    Torus res = this->dst_lwe_decryptor_.decrypt(res_ct);
 
     Torus error = ref - res;
     double norm = infinity_norm(error);

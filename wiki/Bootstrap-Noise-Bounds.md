@@ -44,7 +44,7 @@ encryptions (variance 2⁻³⁰) are far below it.
 `VarianceNoisePolicy<Op>`
 ([`variance_noise.hpp`](https://github.com/rysolis/torqus/blob/main/include/tfhe/utility/analysis/variance_noise.hpp))
 implements one formula per operation; with the `Tracking` feature,
-`Runtime` and `Evaluator` record the result for every ciphertext.
+`Encryptor`, the key generation functions and `operation::Tracked` record the result for every ciphertext.
 
 | Step | Variance added | Source |
 | --- | --- | --- |
