@@ -2,7 +2,7 @@
 
 This document is for building and testing this repository itself --
 it's not needed just to *use* torqus as a library; see the
-[README](README.md#usage) for that.
+[README](README.md#getting-started) for that.
 
 - [Building and Testing](#building-and-testing)
   - [On your machine](#on-your-machine)
@@ -111,7 +111,7 @@ These apply to both ways above; pass them at configure time, e.g.
 - **`TORQUS_USE_MIMALLOC`** (default `ON`): when mimalloc is found, link it
   into this repository's own test and tool executables, which run
   noticeably faster with it. It never reaches programs that use
-  `torqus::torqus` (see [Allocator](README.md#allocator)). Set `OFF` to run
+  `torqus::torqus` (see [Performance](README.md#using-torqus-in-your-application)). Set `OFF` to run
   the tests on the system allocator.
 - **`TFHE_TEST_FAST_DEBUG`** (default `ON`): builds `test-torqus` with
   `-O2` even under the debug presets, because the bootstrap and
@@ -123,7 +123,7 @@ These apply to both ways above; pass them at configure time, e.g.
   noise for parameter sets that opt in via `noise_params<AlphaBits>`
   (`tfhe/params.hpp`). Set `OFF` to make every ciphertext exact.
 - **`TORQUS_TORUS_BITS`** (`32` or `64`, default `32`): the default word
-  width of `UInt` and `ModTorus` (see [Quick Start](README.md#quick-start)).
+  width of `UInt` and `ModTorus` (see [Build options](README.md#build-options)).
   CI builds and tests both widths with the `*-debug-torus32` and
   `*-debug-torus64` presets; any other preset accepts
   `-DTORQUS_TORUS_BITS=64` too.
