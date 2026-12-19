@@ -8,9 +8,12 @@
 #include "algebra/utility/utility.hpp"
 #include "algebra/vector.hpp"
 
+#include "tfhe/decryptor.hpp"
+#include "tfhe/encryptor.hpp"
 #include "tfhe/feature.hpp"
+#include "tfhe/key_generation.hpp"
 #include "tfhe/operation/evaluator.hpp"
-#include "tfhe/runtime.hpp"
+#include "tfhe/secret_key.hpp"
 #include "tfhe/structure/ciphertext/tlwe.hpp"
 #include "tfhe/structure/ciphertext/trlwe.hpp"
 #include "tfhe/utility/random_generator.hpp"
@@ -78,20 +81,18 @@ class GateBootstrapFixture : public ::testing::Test {
   // NOLINTNEXTLINE(bugprone-random-generator-seed)
   RandomGenerator<std::mt19937> eng_{0};
 
-  Runtime<Lwe, RandomGenerator<std::mt19937>, Tracking> lwe_runtime_;
-  Runtime<ParamsPack<Rlwe, Decomp>, RandomGenerator<std::mt19937>, Tracking>
-      rlwe_runtime_;
+  SecretKey<Lwe> lwe_key_{eng_};
+  Encryptor<SecretKey<Lwe>, RandomGenerator<std::mt19937>, Tracking>
+      lwe_encryptor_{lwe_key_, eng_};
+  SecretKey<ParamsPack<Rlwe, Decomp>> rlwe_key_{eng_};
+  Decryptor<ParamsPack<Rlwe, Decomp>> rlwe_decryptor_{rlwe_key_};
 
   BootstrapKey<rTorus, N, l, n> BK_;
 
   void SetUp() override {
-    lwe_runtime_ = Runtime<Lwe, RandomGenerator<std::mt19937>, Tracking>(eng_);
-    rlwe_runtime_ = Runtime<ParamsPack<Rlwe, Decomp>,
-                            RandomGenerator<std::mt19937>, Tracking>(eng_);
-
     // Prepare Bootstrapkey
-    BK_ = rlwe_runtime_.template generate_bootstrap_key<Lwe, Rlwe, Decomp>(
-        lwe_runtime_.secret());
+    BK_ = generate_bootstrap_key<Lwe, Rlwe, Decomp, Tracking>(lwe_key_,
+                                                              rlwe_key_, eng_);
   }
 };
 
@@ -131,7 +132,7 @@ TYPED_TEST(GateBootstrapCorrectnessTest, VerifyCorrectness) {
 
   // Alongside the worst-case NoisePolicy check below, also check norm
   // against VarianceNoisePolicy's predicted stddev (get_variance_tracker_if(),
-  // populated automatically by Runtime/Evaluator under Tracking) at a
+  // populated automatically by SecretKey/Evaluator under Tracking) at a
   // single-shot 99% two-sided confidence threshold -- cheaper than a
   // many-trial statistical suite, at the cost of less power. res_ct's error
   // is a single scalar (sample-extracted LWE, not a polynomial), so
@@ -145,7 +146,7 @@ TYPED_TEST(GateBootstrapCorrectnessTest, VerifyCorrectness) {
     Torus phase = tc.phase;
 
     // Prepare TLWE (constains phase)
-    TLWE<Torus, n> tlwe_rot = this->lwe_runtime_.encrypt(Torus(0u));
+    TLWE<Torus, n> tlwe_rot = this->lwe_encryptor_.encrypt(Torus(0u));
     tlwe_rot.b() = static_cast<Torus>(tlwe_rot.b()) + phase;
 
     // Prepare TestVector
@@ -168,7 +169,7 @@ TYPED_TEST(GateBootstrapCorrectnessTest, VerifyCorrectness) {
     rTorus ref = static_cast<rTorus>(rot[0]) + rTorus(mu.value() / 2);
 
     // compute actual result
-    rTorus res = this->rlwe_runtime_.decrypt(res_ct);
+    rTorus res = this->rlwe_decryptor_.decrypt(res_ct);
 
     rTorus err = ref - res;
     double norm = infinity_norm(err);

@@ -28,9 +28,9 @@ concept modtorus_concept = torus_concept<Torus> && requires(uint32_t i) {
 // Build one at a tick to encrypt it, or around a decrypted value to read off
 // its tick:
 //
-//   const Dial<4> yes(true);
-//   auto bit = runtime.encrypt(yes);
-//   uint32_t tick = Dial<4>(runtime.decrypt(bit)).index();
+//   const Dial<4> one(true);
+//   auto bit = encryptor.encrypt(one);
+//   uint32_t tick = Dial<4>(decryptor.decrypt(bit)).index();
 //
 // A decrypted value carries noise, so it sits a little off its tick; it still
 // reads as that tick while the noise stays within margin(), half the distance

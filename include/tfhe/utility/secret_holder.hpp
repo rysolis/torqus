@@ -34,7 +34,7 @@ namespace detail {
 
 // shared_ptr's own refcounting already tells us exactly when the last
 // SecretHolder sharing this buffer (see the copy constructor relied on by
-// Runtime's cross-Params constructor) goes away -- this deleter only needs
+// SecretKey's cross-Params constructor) goes away -- this deleter only needs
 // to run then: zero the bits (through a volatile pointer, so the write
 // can't be optimized away as dead) before releasing the memory, and drop
 // the best-effort swap lock taken when the buffer was allocated.

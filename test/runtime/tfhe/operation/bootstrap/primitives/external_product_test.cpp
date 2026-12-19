@@ -9,10 +9,13 @@
 #include "algebra/poly.hpp"
 #include "algebra/utility/utility.hpp"
 
+#include "tfhe/decryptor.hpp"
+#include "tfhe/encryptor.hpp"
 #include "tfhe/feature.hpp"
+#include "tfhe/key_generation.hpp"
 #include "tfhe/operation/evaluator.hpp"
 #include "tfhe/params.hpp"
-#include "tfhe/runtime.hpp"
+#include "tfhe/secret_key.hpp"
 #include "tfhe/structure/ciphertext/trgsw.hpp"
 #include "tfhe/structure/ciphertext/trlwe.hpp"
 #include "tfhe/utility/random_generator.hpp"
@@ -62,13 +65,13 @@ class ExternalProductFixture : public ::testing::Test {
   // NOLINTNEXTLINE(bugprone-random-generator-seed)
   RandomGenerator<std::mt19937> eng_{0};
 
-  Runtime<ParamsPack<Rlwe, Decomp>, RandomGenerator<std::mt19937>, Tracking>
-      rlwe_runtime_;
+  SecretKey<ParamsPack<Rlwe, Decomp>> rlwe_key_{eng_};
+  Encryptor<SecretKey<ParamsPack<Rlwe, Decomp>>, RandomGenerator<std::mt19937>,
+            Tracking>
+      rlwe_encryptor_{rlwe_key_, eng_};
+  Decryptor<ParamsPack<Rlwe, Decomp>> rlwe_decryptor_{rlwe_key_};
 
-  void SetUp() override {
-    rlwe_runtime_ = Runtime<ParamsPack<Rlwe, Decomp>,
-                            RandomGenerator<std::mt19937>, Tracking>(eng_);
-  }
+  void SetUp() override {}
 };
 
 template <typename Config>
@@ -114,8 +117,8 @@ TYPED_TEST(ExternalProductCorrectnessTest, VerifyCorrectness) {
     Poly<UInt, N> mp;
     mp[0] = lhs;
 
-    TRGSW<rTorus, N, l> mp_ct = this->rlwe_runtime_.encrypt(mp);
-    TRLWE<rTorus, N> rhs_ct = this->rlwe_runtime_.encrypt(rhs);
+    TRGSW<rTorus, N, l> mp_ct = this->rlwe_encryptor_.encrypt(mp);
+    TRLWE<rTorus, N> rhs_ct = this->rlwe_encryptor_.encrypt(rhs);
 
     // ==================================
     // Act
@@ -131,7 +134,7 @@ TYPED_TEST(ExternalProductCorrectnessTest, VerifyCorrectness) {
     Poly<rTorus, N> ref = SchoolbookPolyMul::multiply(mp, rhs);
 
     // compute actual result
-    Poly<rTorus, N> res = this->rlwe_runtime_.decrypt(res_ct);
+    Poly<rTorus, N> res = this->rlwe_decryptor_.decrypt(res_ct);
 
     Poly<rTorus, N> err = ref - res;
     double norm = infinity_norm(err);

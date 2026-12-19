@@ -1,13 +1,16 @@
 #include <gtest/gtest.h>
 
 #include "tfhe/cipher.hpp"
+#include "tfhe/decryptor.hpp"
+#include "tfhe/encryptor.hpp"
 #include "tfhe/feature.hpp"
 #include "tfhe/gate/hom_and_not.hpp"
+#include "tfhe/key_generation.hpp"
 #include "tfhe/operation/evaluator.hpp"
 #include "tfhe/operation/leveled/add.hpp"
 #include "tfhe/operation/leveled/sub.hpp"
 #include "tfhe/params.hpp"
-#include "tfhe/runtime.hpp"
+#include "tfhe/secret_key.hpp"
 #include "tfhe/structure/ciphertext/tlwe.hpp"
 #include "tfhe/utility/random_generator.hpp"
 
@@ -52,20 +55,18 @@ class HomAndNotFixture : public ::testing::Test {
   // NOLINTNEXTLINE(bugprone-random-generator-seed)
   RandomGenerator<std::mt19937> eng_{0};
 
-  Runtime<Lwe, RandomGenerator<std::mt19937>, Tracking> lwe_runtime_;
-  Runtime<ParamsPack<Rlwe, Decomp>, RandomGenerator<std::mt19937>, Tracking>
-      rlwe_runtime_;
+  SecretKey<Lwe> lwe_key_{eng_};
+  Encryptor<SecretKey<Lwe>, RandomGenerator<std::mt19937>, Tracking>
+      lwe_encryptor_{lwe_key_, eng_};
+  SecretKey<ParamsPack<Rlwe, Decomp>> rlwe_key_{eng_};
+  Decryptor<ParamsPack<Rlwe, Decomp>> rlwe_decryptor_{rlwe_key_};
 
   BootstrapKey<rTorus, N, l, n> BK_;
 
   void SetUp() override {
-    lwe_runtime_ = Runtime<Lwe, RandomGenerator<std::mt19937>, Tracking>(eng_);
-    rlwe_runtime_ = Runtime<ParamsPack<Rlwe, Decomp>,
-                            RandomGenerator<std::mt19937>, Tracking>(eng_);
-
     // Prepare Bootstrapkey
-    BK_ = rlwe_runtime_.template generate_bootstrap_key<Lwe, Rlwe, Decomp>(
-        lwe_runtime_.secret());
+    BK_ = generate_bootstrap_key<Lwe, Rlwe, Decomp, Tracking>(lwe_key_,
+                                                              rlwe_key_, eng_);
   }
 };
 
@@ -92,7 +93,7 @@ TYPED_TEST_SUITE(HomAndNotCorrectnessTest, hom_and_not_test::TestContexts);
 TYPED_TEST(HomAndNotCorrectnessTest, VerifyCorrectness) {
   using Lwe = typename TypeParam::context::lwe_params;
   using Rlwe = typename TypeParam::context::rlwe_params;
-  using Ciphertext = Cipher<Lwe, Rlwe>;
+  using Ciphertext = Cipher<Lwe>;
   using Decomp = typename TypeParam::context::dcp_params;
 
   for (const auto& tc : TestFixture::cases()) {
@@ -101,20 +102,20 @@ TYPED_TEST(HomAndNotCorrectnessTest, VerifyCorrectness) {
     // ==================================
     const Dial<4> lhs(tc.lhs);
     const Dial<4> rhs(tc.rhs);
-    Ciphertext lhs_ct = this->lwe_runtime_.encrypt(lhs);
-    Ciphertext rhs_ct = this->lwe_runtime_.encrypt(rhs);
+    Ciphertext lhs_ct = this->lwe_encryptor_.encrypt(lhs);
+    Ciphertext rhs_ct = this->lwe_encryptor_.encrypt(rhs);
 
     // ==================================
     // Act
     // ==================================
-    Ciphertext res_ct(tfhe::gate::HomAndNot<Lwe, Rlwe, Decomp>::exec_impl(
-        lhs_ct.ready(), rhs_ct.ready(), this->BK_));
+    const auto res_ct = tfhe::gate::HomAndNot<Lwe, Rlwe, Decomp>::exec_impl(
+        lhs_ct, rhs_ct, this->BK_);
 
     // ==================================
     // Assert
     // ==================================
     bool res =
-        Dial<4>(this->rlwe_runtime_.decrypt(res_ct.pending())).index() == 1;
+        Dial<4>(this->rlwe_decryptor_.decrypt(res_ct.tlwe())).index() == 1;
 
     std::cout << "\n========================================\n";
     std::cout << "           HomAndNot Test\n";

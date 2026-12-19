@@ -70,7 +70,7 @@ class BasicGateBootstrap {
       typename BlindRotate<Lwe, Rlwe, Decomp, ExtProd>::bootstrap_key_type;
 
   // Bootstrap only -- returns the Rlwe-dimension result. KeySwitch is the
-  // caller's job (see HomAnd/HomAndNot/BinaryExpansion's own materialize()).
+  // caller's job (see the gates' exec(), which key-switches after it).
   // Key is bootstrap_key_type, or any key BlindRotate takes with ExtProd
   // (e.g. one bootstrap_key::prepare made for another polynomial
   // multiplication).

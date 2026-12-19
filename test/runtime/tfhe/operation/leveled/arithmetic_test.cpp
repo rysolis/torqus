@@ -10,12 +10,15 @@
 #include "algebra/poly.hpp"
 #include "algebra/utility/utility.hpp"
 
+#include "tfhe/decryptor.hpp"
+#include "tfhe/encryptor.hpp"
 #include "tfhe/feature.hpp"
+#include "tfhe/key_generation.hpp"
 #include "tfhe/operation/evaluator.hpp"
 #include "tfhe/operation/leveled/add.hpp"
 #include "tfhe/operation/leveled/sub.hpp"
 #include "tfhe/params.hpp"
-#include "tfhe/runtime.hpp"
+#include "tfhe/secret_key.hpp"
 #include "tfhe/structure/ciphertext/trlwe.hpp"
 #include "tfhe/utility/random_generator.hpp"
 
@@ -59,12 +62,12 @@ class ArithmeticFixture : public ::testing::Test {
   // NOLINTNEXTLINE(bugprone-random-generator-seed)
   RandomGenerator<std::mt19937> eng_{0};
 
-  Runtime<Rlwe, RandomGenerator<std::mt19937>, Tracking> rlwe_runtime_;
+  SecretKey<Rlwe> rlwe_key_{eng_};
+  Encryptor<SecretKey<Rlwe>, RandomGenerator<std::mt19937>, Tracking>
+      rlwe_encryptor_{rlwe_key_, eng_};
+  Decryptor<Rlwe> rlwe_decryptor_{rlwe_key_};
 
-  void SetUp() override {
-    rlwe_runtime_ =
-        Runtime<Rlwe, RandomGenerator<std::mt19937>, Tracking>(eng_);
-  }
+  void SetUp() override {}
 
   struct TestCase {
     Poly<rTorus, N> lhs;
@@ -96,8 +99,8 @@ TYPED_TEST(ArithmeticFixture, AdditionCorrectness) {
     lhs = tc.lhs;
     rhs = tc.rhs;
 
-    TRLWE<rTorus, N> lhs_ct = this->rlwe_runtime_.encrypt(lhs);
-    TRLWE<rTorus, N> rhs_ct = this->rlwe_runtime_.encrypt(rhs);
+    TRLWE<rTorus, N> lhs_ct = this->rlwe_encryptor_.encrypt(lhs);
+    TRLWE<rTorus, N> rhs_ct = this->rlwe_encryptor_.encrypt(rhs);
 
     // ==================================
     // Act
@@ -105,7 +108,7 @@ TYPED_TEST(ArithmeticFixture, AdditionCorrectness) {
     TRLWE<rTorus, N> res_ct =
         tfhe::operation::Evaluator<tfhe::leveled::Add<Rlwe>, Tracking>::exec(
             lhs_ct, rhs_ct);
-    Poly<rTorus, N> res = this->rlwe_runtime_.decrypt(res_ct);
+    Poly<rTorus, N> res = this->rlwe_decryptor_.decrypt(res_ct);
 
     // ==================================
     // Assert
@@ -159,8 +162,8 @@ TYPED_TEST(ArithmeticFixture, SubtractionCorrectness) {
     lhs = tc.lhs;
     rhs = tc.rhs;
 
-    TRLWE<rTorus, N> lhs_ct = this->rlwe_runtime_.encrypt(lhs);
-    TRLWE<rTorus, N> rhs_ct = this->rlwe_runtime_.encrypt(rhs);
+    TRLWE<rTorus, N> lhs_ct = this->rlwe_encryptor_.encrypt(lhs);
+    TRLWE<rTorus, N> rhs_ct = this->rlwe_encryptor_.encrypt(rhs);
 
     // ==================================
     // Act
@@ -176,7 +179,7 @@ TYPED_TEST(ArithmeticFixture, SubtractionCorrectness) {
     Poly<rTorus, N> ref = lhs - rhs;
 
     // compute actual result
-    Poly<rTorus, N> res = this->rlwe_runtime_.decrypt(res_ct);
+    Poly<rTorus, N> res = this->rlwe_decryptor_.decrypt(res_ct);
 
     Poly<rTorus, N> err = ref - res;
     double norm = infinity_norm(err);

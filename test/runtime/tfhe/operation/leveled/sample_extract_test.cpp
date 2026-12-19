@@ -6,9 +6,12 @@
 
 #include "algebra/utility/utility.hpp"
 
+#include "tfhe/decryptor.hpp"
+#include "tfhe/encryptor.hpp"
+#include "tfhe/key_generation.hpp"
 #include "tfhe/operation/evaluator.hpp"
 #include "tfhe/params.hpp"
-#include "tfhe/runtime.hpp"
+#include "tfhe/secret_key.hpp"
 #include "tfhe/utility/random_generator.hpp"
 
 namespace sample_extract_test {
@@ -52,14 +55,13 @@ class SampleExtractFixture : public ::testing::Test {
   // NOLINTNEXTLINE(bugprone-random-generator-seed)
   RandomGenerator<std::mt19937> eng_{0};
 
-  Runtime<Rlwe, RandomGenerator<std::mt19937>> rlwe_runtime_;
-  Runtime<Lwe, RandomGenerator<std::mt19937>> lwe_runtime_;
+  SecretKey<Rlwe> rlwe_key_{eng_};
+  Encryptor<SecretKey<Rlwe>, RandomGenerator<std::mt19937>> rlwe_encryptor_{
+      rlwe_key_, eng_};
+  SecretKey<Lwe> lwe_key_{rlwe_key_};
+  Decryptor<Lwe> lwe_decryptor_{lwe_key_};
 
-  void SetUp() override {
-    rlwe_runtime_ = Runtime<Rlwe, RandomGenerator<std::mt19937>>(eng_);
-    lwe_runtime_ =
-        Runtime<Lwe, RandomGenerator<std::mt19937>>(rlwe_runtime_, eng_);
-  }
+  void SetUp() override {}
 };
 
 template <typename Config>
@@ -105,7 +107,7 @@ TYPED_TEST(SampleExtractCorrectnessTest, VerifyCorrectness) {
     size_t idx = tc.idx;
     Poly<rTorus, N> pt = tc.pt;
 
-    TRLWE<rTorus, N> pt_ct = this->rlwe_runtime_.encrypt(pt);
+    TRLWE<rTorus, N> pt_ct = this->rlwe_encryptor_.encrypt(pt);
 
     // ==================================
     // Act
@@ -120,7 +122,7 @@ TYPED_TEST(SampleExtractCorrectnessTest, VerifyCorrectness) {
     Torus ref = pt[idx];
 
     // compute actual result
-    Torus res = this->lwe_runtime_.decrypt(res_ct);
+    Torus res = this->lwe_decryptor_.decrypt(res_ct);
 
     Torus err = res - ref;
     double norm = infinity_norm(err);

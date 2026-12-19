@@ -12,9 +12,11 @@
 
 #include "algebra/utility/randomize.hpp"
 
+#include "tfhe/decryptor.hpp"
+#include "tfhe/encryptor.hpp"
 #include "tfhe/feature.hpp"
 #include "tfhe/params.hpp"
-#include "tfhe/runtime.hpp"
+#include "tfhe/secret_key.hpp"
 #include "tfhe/serialize.hpp"
 
 namespace {
@@ -24,8 +26,8 @@ using Rlwe = rlwe_params<trlwe_core_params<ModTorus<32>, 128>>;
 using Decomp = dcp_params<256, 2>;
 using Torus = Lwe::torus_type;
 using Engine = std::mt19937;
-using LweRuntime = Runtime<Lwe, Engine, Tracking>;
-using RlweRuntime = Runtime<ParamsPack<Rlwe, Decomp>, Engine, Tracking>;
+using LweKey = SecretKey<Lwe>;
+using RlweKey = SecretKey<ParamsPack<Rlwe, Decomp>>;
 
 template <uint32_t SecretLength>
 bool same_secret(const SecretHolder<SecretLength>& a,
@@ -111,27 +113,27 @@ TEST(SerializeSecretTest, RejectsWrongLength) {
                std::invalid_argument);
 }
 
-// A Runtime made from a loaded secret decrypts what the original
+// A SecretKey made from a loaded secret decrypts what the original
 // encrypted, for both an Lwe- and an Rlwe-side secret.
-TEST(SerializeSecretTest, RuntimeFromLoadedSecretDecrypts) {
+TEST(SerializeSecretTest, KeyFromLoadedSecretDecrypts) {
   Engine eng(0);  // NOLINT(bugprone-random-generator-seed)
-  LweRuntime lwe(eng);
-  RlweRuntime rlwe(eng);
+  LweKey lwe(eng);
+  RlweKey rlwe(eng);
 
-  auto tlwe_ct = lwe.encrypt(Torus(1u, 4u));
+  auto tlwe_ct = Encryptor(lwe, eng).encrypt(Torus(1u, 4u));
   auto pt = randomize<Poly<Torus, Rlwe::N>>(eng);
-  auto trlwe_ct = rlwe.encrypt(pt);
+  auto trlwe_ct = Encryptor(rlwe, eng).encrypt(pt);
 
-  LweRuntime lwe2(loaded<Lwe::n>(saved(lwe.holder())), eng);
-  RlweRuntime rlwe2(loaded<Rlwe::N>(saved(rlwe.holder())), eng);
+  LweKey lwe2(loaded<Lwe::n>(saved(lwe.holder())));
+  RlweKey rlwe2(loaded<Rlwe::N>(saved(rlwe.holder())));
 
-  EXPECT_EQ(lwe2.decrypt(tlwe_ct), lwe.decrypt(tlwe_ct));
-  EXPECT_EQ(serialize::to_bytes(rlwe2.decrypt(trlwe_ct)),
-            serialize::to_bytes(rlwe.decrypt(trlwe_ct)));
+  EXPECT_EQ(Decryptor(lwe2).decrypt(tlwe_ct), Decryptor(lwe).decrypt(tlwe_ct));
+  EXPECT_EQ(serialize::to_bytes(Decryptor(rlwe2).decrypt(trlwe_ct)),
+            serialize::to_bytes(Decryptor(rlwe).decrypt(trlwe_ct)));
 
   // ...and what it encrypts, the original decrypts.
-  auto ct2 = lwe2.encrypt(Torus(3u, 4u));
-  EXPECT_EQ(lwe.decrypt(ct2), lwe2.decrypt(ct2));
+  auto ct2 = Encryptor(lwe2, eng).encrypt(Torus(3u, 4u));
+  EXPECT_EQ(Decryptor(lwe).decrypt(ct2), Decryptor(lwe2).decrypt(ct2));
 }
 
 // The secret stays out of the Serde machinery, so to_bytes and every

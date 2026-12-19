@@ -196,9 +196,8 @@ example libsodium's `sodium_malloc`), or the stream overloads with a
 `std::ostringstream`: the plaintext ends up in a `std::string` whose
 freed buffers aren't zeroed.
 
-A `Runtime` is made from a loaded secret with
-`Runtime(SecretHolder<secret_length>, Engine&)`. The engine supplies
-only the encryption randomness.
+A `SecretKey` is made from a loaded secret with
+`SecretKey(SecretHolder<secret_length>)`.
 
 ## Transport
 

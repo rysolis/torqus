@@ -28,7 +28,7 @@
 // 3.11), not exact predictions.
 //
 // Tracker arguments carry variances (Var(Err(ct))); key variances are read
-// from get_key_variance_tracker_if(). Runtime/Evaluator register both
+// from get_key_variance_tracker_if(). SecretKey/Evaluator register both
 // automatically under the Tracking feature.
 template <typename Op>
 struct VarianceNoisePolicy;
@@ -328,7 +328,7 @@ double tracked_gate_log2_failure_probability(const Ciphertext& lhs,
 // Variance of a gate's output after GateBootstrap and the KeySwitch back to
 // Lwe, from the parameter sets alone: the bootstrap key is generated under
 // Rlwe's alpha and the key-switch key under Lwe's (the destination
-// Runtime's), as Runtime::generate_bootstrap_key/generate_key_switch_key
+// SecretKey's), as SecretKey::generate_bootstrap_key/generate_key_switch_key
 // do. Bootstrapping discards the input noise, so every gate output in a
 // circuit has this variance regardless of depth.
 template <typename Lwe, typename Rlwe, typename Decomp, typename Kst>

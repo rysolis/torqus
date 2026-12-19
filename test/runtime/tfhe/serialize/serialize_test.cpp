@@ -10,9 +10,12 @@
 #include "primitive/modint.hpp"
 #include "primitive/torus.hpp"
 
+#include "tfhe/decryptor.hpp"
+#include "tfhe/encryptor.hpp"
 #include "tfhe/feature.hpp"
+#include "tfhe/key_generation.hpp"
 #include "tfhe/params.hpp"
-#include "tfhe/runtime.hpp"
+#include "tfhe/secret_key.hpp"
 #include "tfhe/utility/random_generator.hpp"
 
 // encode<N>/decode<N> (buffer.hpp) are plain byte-array<->integer
@@ -80,8 +83,10 @@ TYPED_TEST(SerializeRoundtripTest, Tlwe) {
   using Lwe = typename TestFixture::Lwe;
   using Torus = typename Lwe::torus_type;
 
-  Runtime<Lwe, RandomGenerator<std::mt19937>, Tracking> runtime(this->eng_);
-  TLWE<Torus, Lwe::n> ct = runtime.encrypt(Torus(1u, 2u));
+  SecretKey<Lwe> secret_key(this->eng_);
+  Encryptor<SecretKey<Lwe>, RandomGenerator<std::mt19937>, Tracking> encryptor(
+      secret_key, this->eng_);
+  TLWE<Torus, Lwe::n> ct = encryptor.encrypt(Torus(1u, 2u));
 
   auto bytes = serialize::to_bytes(ct);
   auto back = serialize::from_bytes<decltype(ct)>(bytes);
@@ -92,8 +97,9 @@ TYPED_TEST(SerializeRoundtripTest, PublicKey) {
   using Lwe = typename TestFixture::Lwe;
   using Torus = typename Lwe::torus_type;
 
-  Runtime<Lwe, RandomGenerator<std::mt19937>, Tracking> runtime(this->eng_);
-  auto pk = runtime.template generate_public_key<Torus, 2 * Lwe::n>();
+  SecretKey<Lwe> secret_key(this->eng_);
+  auto pk =
+      generate_public_key<Torus, 2 * Lwe::n, Tracking>(secret_key, this->eng_);
 
   auto bytes = serialize::to_bytes(pk);
   auto back = serialize::from_bytes<decltype(pk)>(bytes);
@@ -105,22 +111,19 @@ TYPED_TEST(SerializeRoundtripTest, BootstrapKeyAndKeySwitchKey) {
   using Rlwe = typename TestFixture::Rlwe;
   using Decomp = typename TestFixture::Decomp;
   using Kst = typename TestFixture::Kst;
-  using RlweRuntime = Runtime<ParamsPack<Rlwe, Decomp>,
-                              RandomGenerator<std::mt19937>, Tracking>;
+  using RlweKey = SecretKey<ParamsPack<Rlwe, Decomp>>;
 
-  Runtime<Lwe, RandomGenerator<std::mt19937>, Tracking> lwe_runtime(this->eng_);
-  RlweRuntime rlwe_runtime(this->eng_);
+  SecretKey<Lwe> lwe_key(this->eng_);
+  RlweKey rlwe_key(this->eng_);
 
-  auto bk = rlwe_runtime.template generate_bootstrap_key<Lwe, Rlwe, Decomp>(
-      lwe_runtime.secret());
+  auto bk = generate_bootstrap_key<Lwe, Rlwe, Decomp, Tracking>(
+      lwe_key, rlwe_key, this->eng_);
   auto bk_bytes = serialize::to_bytes(bk);
   auto bk_back = serialize::from_bytes<decltype(bk)>(bk_bytes);
   EXPECT_EQ(bk_bytes, serialize::to_bytes(bk_back));
 
-  auto ksk =
-      lwe_runtime
-          .template generate_key_switch_key<ExtractedLwe<Rlwe>, Lwe, Kst>(
-              rlwe_runtime.secret());
+  auto ksk = generate_key_switch_key<ExtractedLwe<Rlwe>, Lwe, Kst, Tracking>(
+      rlwe_key, lwe_key, this->eng_);
   auto ksk_bytes = serialize::to_bytes(ksk);
   auto ksk_back = serialize::from_bytes<decltype(ksk)>(ksk_bytes);
   EXPECT_EQ(ksk_bytes, serialize::to_bytes(ksk_back));
@@ -133,8 +136,10 @@ TYPED_TEST(SerializeRoundtripTest, StreamRoundtrip) {
   using Lwe = typename TestFixture::Lwe;
   using Torus = typename Lwe::torus_type;
 
-  Runtime<Lwe, RandomGenerator<std::mt19937>, Tracking> runtime(this->eng_);
-  TLWE<Torus, Lwe::n> ct = runtime.encrypt(Torus(1u, 2u));
+  SecretKey<Lwe> secret_key(this->eng_);
+  Encryptor<SecretKey<Lwe>, RandomGenerator<std::mt19937>, Tracking> encryptor(
+      secret_key, this->eng_);
+  TLWE<Torus, Lwe::n> ct = encryptor.encrypt(Torus(1u, 2u));
 
   std::ostringstream oss(std::ios::binary);
   serialize::write(oss, ct);
@@ -151,8 +156,10 @@ TYPED_TEST(SerializeRoundtripTest, StreamRoundtripViaFile) {
   using Lwe = typename TestFixture::Lwe;
   using Torus = typename Lwe::torus_type;
 
-  Runtime<Lwe, RandomGenerator<std::mt19937>, Tracking> runtime(this->eng_);
-  TLWE<Torus, Lwe::n> ct = runtime.encrypt(Torus(1u, 2u));
+  SecretKey<Lwe> secret_key(this->eng_);
+  Encryptor<SecretKey<Lwe>, RandomGenerator<std::mt19937>, Tracking> encryptor(
+      secret_key, this->eng_);
+  TLWE<Torus, Lwe::n> ct = encryptor.encrypt(Torus(1u, 2u));
 
   std::filesystem::path path =
       std::filesystem::temp_directory_path() / "torqus_serialize_test_tlwe.bin";
@@ -238,29 +245,29 @@ TYPED_TEST(SerializeRoundtripTest, SerializedSizeMatchesEncoding) {
   using Decomp = typename TestFixture::Decomp;
   using Kst = typename TestFixture::Kst;
   using Torus = typename Lwe::torus_type;
-  using RlweRuntime = Runtime<ParamsPack<Rlwe, Decomp>,
-                              RandomGenerator<std::mt19937>, Tracking>;
+  using RlweKey = SecretKey<ParamsPack<Rlwe, Decomp>>;
 
-  Runtime<Lwe, RandomGenerator<std::mt19937>, Tracking> lwe_runtime(this->eng_);
-  RlweRuntime rlwe_runtime(this->eng_);
+  SecretKey<Lwe> lwe_key(this->eng_);
+  Encryptor<SecretKey<Lwe>, RandomGenerator<std::mt19937>, Tracking>
+      lwe_encryptor(lwe_key, this->eng_);
+  RlweKey rlwe_key(this->eng_);
 
-  auto ct = lwe_runtime.encrypt(Torus(1u, 2u));
+  auto ct = lwe_encryptor.encrypt(Torus(1u, 2u));
   EXPECT_EQ(serialize::to_bytes(ct).size(),
             serialize::serialized_size<decltype(ct)>());
 
-  auto pk = lwe_runtime.template generate_public_key<Torus, 2 * Lwe::n>();
+  auto pk =
+      generate_public_key<Torus, 2 * Lwe::n, Tracking>(lwe_key, this->eng_);
   EXPECT_EQ(serialize::to_bytes(pk).size(),
             serialize::serialized_size<decltype(pk)>());
 
-  auto bk = rlwe_runtime.template generate_bootstrap_key<Lwe, Rlwe, Decomp>(
-      lwe_runtime.secret());
+  auto bk = generate_bootstrap_key<Lwe, Rlwe, Decomp, Tracking>(
+      lwe_key, rlwe_key, this->eng_);
   EXPECT_EQ(serialize::to_bytes(bk).size(),
             serialize::serialized_size<decltype(bk)>());
 
-  auto ksk =
-      lwe_runtime
-          .template generate_key_switch_key<ExtractedLwe<Rlwe>, Lwe, Kst>(
-              rlwe_runtime.secret());
+  auto ksk = generate_key_switch_key<ExtractedLwe<Rlwe>, Lwe, Kst, Tracking>(
+      rlwe_key, lwe_key, this->eng_);
   EXPECT_EQ(serialize::to_bytes(ksk).size(),
             serialize::serialized_size<decltype(ksk)>());
 }
@@ -305,11 +312,13 @@ TYPED_TEST(SerializeRoundtripTest, StdVectorOfCiphertexts) {
   using Lwe = typename TestFixture::Lwe;
   using Torus = typename Lwe::torus_type;
 
-  Runtime<Lwe, RandomGenerator<std::mt19937>, Tracking> runtime(this->eng_);
+  SecretKey<Lwe> secret_key(this->eng_);
+  Encryptor<SecretKey<Lwe>, RandomGenerator<std::mt19937>, Tracking> encryptor(
+      secret_key, this->eng_);
   std::vector<TLWE<Torus, Lwe::n>> cts;
   cts.reserve(3);
   for (uint32_t i = 0; i < 3; ++i) {
-    cts.push_back(runtime.encrypt(Torus(i, 4u)));
+    cts.push_back(encryptor.encrypt(Torus(i, 4u)));
   }
 
   auto bytes = serialize::to_bytes(cts);
@@ -416,12 +425,15 @@ TYPED_TEST(SerializeRoundtripTest, EnvelopeRoundtrip) {
   using Lwe = typename TestFixture::Lwe;
   using Torus = typename Lwe::torus_type;
 
-  Runtime<Lwe, RandomGenerator<std::mt19937>, Tracking> runtime(this->eng_);
-  auto ct = runtime.encrypt(Torus(1u, 2u));
+  SecretKey<Lwe> secret_key(this->eng_);
+  Encryptor<SecretKey<Lwe>, RandomGenerator<std::mt19937>, Tracking> encryptor(
+      secret_key, this->eng_);
+  Decryptor<Lwe> decryptor(secret_key);
+  auto ct = encryptor.encrypt(Torus(1u, 2u));
 
   auto back = read_enveloped_from<decltype(ct)>(enveloped(ct));
   EXPECT_EQ(serialize::to_bytes(back), serialize::to_bytes(ct));
-  EXPECT_EQ(runtime.decrypt(back), Torus(1u, 2u));
+  EXPECT_EQ(decryptor.decrypt(back), Torus(1u, 2u));
 }
 
 // Stripping the envelope header leaves exactly the raw encoding.

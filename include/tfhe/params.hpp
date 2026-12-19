@@ -73,7 +73,7 @@ struct alpha_of<Params> {
 // 2^-33), so cutting the tail off here doesn't introduce a new dominant
 // source of (negligible) failure probability. Lives here rather than in
 // noise.hpp since it depends only on alpha_of<Params> above, not on
-// NoisePolicy/ExactBound -- keeps runtime.hpp's dependency on this file
+// NoisePolicy/ExactBound -- keeps secret_key.hpp's dependency on this file
 // (already needed for Params itself) from having to pull in the whole
 // Op-noise-analysis machinery just to report a fresh ciphertext's bound.
 inline constexpr double kNoiseTailSigma = 6.0;

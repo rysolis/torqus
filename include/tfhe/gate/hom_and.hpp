@@ -6,22 +6,25 @@
 
 #include <cstdint>
 
+#include "tfhe/cipher/cipher.hpp"
 #include "tfhe/concept/backend.hpp"
 #include "tfhe/concept/tfhe.hpp"
 #include "tfhe/operation/bootstrap/gate_bootstrap.hpp"
 #include "tfhe/operation/leveled/add.hpp"
+#include "tfhe/operation/leveled/key_switch.hpp"
 #include "tfhe/structure/ciphertext/tlwe.hpp"
 #include "tfhe/structure/ciphertext/trlwe.hpp"
 #include "tfhe/structure/key/bootstrap_key.hpp"
+#include "tfhe/structure/key/eval_key.hpp"
 #include "tfhe/structure/key/key_switch_key.hpp"
 #include "tfhe/utility/testvector.hpp"
 
-// Combines c1/c2 (both Lwe-shaped) into their homomorphic AND, returning
-// the result as a fresh Rlwe-domain ciphertext via Backend -- the same
-// Lwe-in/Rlwe-out shape GateBootstrap itself has. Chaining several of
-// these together (as BinaryExpansion does) therefore needs a KeySwitch
-// back down to Lwe between calls; that's the caller's job (see
-// BinaryExpansion), not this one's.
+// Combines c1/c2 (both Lwe-shaped) into their homomorphic AND. exec takes
+// an EvalKey and returns the result key-switched back to Lwe-shaped, so it
+// feeds the next gate or decryption directly. The exec_impl overloads are
+// the lower-level steps: the plain one returns the bootstrap's result
+// before the KeySwitch, as an Extracted (see tfhe/cipher/cipher.hpp), and the
+// Kst-templated one has Backend fuse the KeySwitch in.
 //
 // Backend defaults to bootstrap::GateBootstrap (today's software
 // implementation) -- a compile-time policy, not a runtime parameter, since
@@ -63,8 +66,9 @@ class HomAnd {
   // another polynomial multiplication, which the gate then runs with.
   template <typename Key>
     requires bootstrap_key_for<Backend<Lwe, Rlwe, Decomp>, Lwe, Rlwe, Key>
-  static TLWE<rTorus, N> exec_impl(const TLWE<Torus, n>& c1,
-                                   const TLWE<Torus, n>& c2, const Key& bk) {
+  static Extracted<Lwe, Rlwe> exec_impl(const TLWE<Torus, n>& c1,
+                                        const TLWE<Torus, n>& c2,
+                                        const Key& bk) {
     static constexpr Torus mu(1u, 4u);
     TRLWE<rTorus, N> tv;
     tv.b() = testvector::generate<rTorus, N>(rTorus(mu.value() >> 1u));
@@ -75,7 +79,8 @@ class HomAnd {
     TLWE<Torus, n> combined = leveled::Add<Lwe>::exec_impl(
         offset, leveled::Add<Lwe>::exec_impl(c1, c2));
 
-    return Backend<Lwe, Rlwe, Decomp>::exec_impl(mu, tv, combined, bk);
+    return Extracted<Lwe, Rlwe>(
+        Backend<Lwe, Rlwe, Decomp>::exec_impl(mu, tv, combined, bk));
   }
 
   template <typename Kst, typename Key>
@@ -96,6 +101,15 @@ class HomAnd {
 
     return Backend<Lwe, Rlwe, Decomp>::template exec_impl<Kst>(mu, tv, combined,
                                                                bk, ksk);
+  }
+
+  // c1 AND c2, bootstrapped and key-switched back to Lwe-shaped: ready for
+  // the next gate or for decryption.
+  template <typename Kst, typename Key>
+    requires bootstrap_key_for<Backend<Lwe, Rlwe, Decomp>, Lwe, Rlwe, Key>
+  static TLWE<Torus, n> exec(const TLWE<Torus, n>& c1, const TLWE<Torus, n>& c2,
+                             const EvalKey<Lwe, Rlwe, Decomp, Kst, Key>& evk) {
+    return key_switch(exec_impl(c1, c2, evk.bootstrap_key()), evk);
   }
 };
 

@@ -184,7 +184,8 @@ static_assert(std::uniform_random_bit_generator<ChaCha20Engine>);
 // and noise become predictable.
 //
 //   SecureRandomEngine rng;
-//   Runtime<Params, SecureRandomEngine, Tracking> runtime(rng);
+//   auto [secret_key, eval_key] = generate_keys<Lwe, Rlwe, Decomp, Kst>(rng);
+//   Encryptor encryptor(secret_key, rng);
 using SecureRandomEngine = ChaCha20Engine;
 
 #endif
