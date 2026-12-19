@@ -4,7 +4,7 @@ from conan.tools.cmake import CMake, CMakeToolchain, CMakeDeps, cmake_layout
 
 class TorqusConan(ConanFile):
     name = "torqus"
-    version = "0.5.2"
+    version = "0.6.0"
     license = "Apache-2.0"
     url = "https://github.com/rysolis/torqus"
     description = "A C++20 TFHE library (leveled arithmetic, gate bootstrapping)"
