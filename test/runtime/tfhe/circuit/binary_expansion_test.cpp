@@ -113,23 +113,22 @@ TYPED_TEST_SUITE(BinaryExpansionCorrectnessTest,
 TYPED_TEST(BinaryExpansionCorrectnessTest, VerifyCorrectness) {
   using Lwe = typename TypeParam::context::lwe_params;
   using Rlwe = typename TypeParam::context::rlwe_params;
-  using Decomp = typename TypeParam::context::dcp_params;
-
-  Boundary<Lwe, Rlwe, Decomp, RandomGenerator<std::mt19937>, Tracking> boundary(
-      this->lwe_runtime_, this->rlwe_runtime_);
+  using Ciphertext = Cipher<Lwe, Rlwe>;
 
   for (const auto& tc : TestFixture::cases()) {
     // ==================================
     // Arrange
     // ==================================
     std::vector<TLWE<typename Lwe::torus_type, Lwe::n>> operand_ct;
-    operand_ct.push_back(boundary.template lift<4>(tc.a));
-    operand_ct.push_back(boundary.template lift<4>(tc.b));
+    const Dial<4> a(tc.a);
+    const Dial<4> b(tc.b);
+    operand_ct.push_back(this->lwe_runtime_.encrypt(a));
+    operand_ct.push_back(this->lwe_runtime_.encrypt(b));
 
     // ==================================
     // Act
     // ==================================
-    std::array<Cipher<Lwe, Rlwe>, 4> res_ct = this->expansion_.exec(operand_ct);
+    std::array<Ciphertext, 4> res_ct = this->expansion_.exec(operand_ct);
 
     // ==================================
     // Assert
@@ -144,7 +143,9 @@ TYPED_TEST(BinaryExpansionCorrectnessTest, VerifyCorrectness) {
     std::cout << std::setw(14) << "hot index" << ": " << tc.hot << "\n";
 
     for (uint32_t i = 0; i < 4; ++i) {
-      bool res = boundary.template drop<4>(res_ct[i]);
+      bool res =
+          Dial<4>(this->rlwe_runtime_.decrypt(res_ct[i].pending())).index() ==
+          1;
       bool expected = (i == tc.hot);
       EXPECT_EQ(res, expected);
     }
@@ -156,17 +157,16 @@ TYPED_TEST(BinaryExpansionCorrectnessTest, VerifyCorrectness) {
 TYPED_TEST(BinaryExpansionCorrectnessTest, MaterializeMakesAllSlotsReady) {
   using Lwe = typename TypeParam::context::lwe_params;
   using Rlwe = typename TypeParam::context::rlwe_params;
-  using Decomp = typename TypeParam::context::dcp_params;
-
-  Boundary<Lwe, Rlwe, Decomp, RandomGenerator<std::mt19937>, Tracking> boundary(
-      this->lwe_runtime_, this->rlwe_runtime_);
+  using Ciphertext = Cipher<Lwe, Rlwe>;
 
   for (const auto& tc : TestFixture::cases()) {
     std::vector<TLWE<typename Lwe::torus_type, Lwe::n>> operand_ct;
-    operand_ct.push_back(boundary.template lift<4>(tc.a));
-    operand_ct.push_back(boundary.template lift<4>(tc.b));
+    const Dial<4> a(tc.a);
+    const Dial<4> b(tc.b);
+    operand_ct.push_back(this->lwe_runtime_.encrypt(a));
+    operand_ct.push_back(this->lwe_runtime_.encrypt(b));
 
-    std::array<Cipher<Lwe, Rlwe>, 4> res_ct = this->expansion_.exec(operand_ct);
+    std::array<Ciphertext, 4> res_ct = this->expansion_.exec(operand_ct);
 
     std::cout << "\n========================================\n";
     std::cout << "     BinaryExpansion materialize Test\n";
@@ -178,8 +178,9 @@ TYPED_TEST(BinaryExpansionCorrectnessTest, MaterializeMakesAllSlotsReady) {
     std::cout << std::setw(14) << "hot index" << ": " << tc.hot << "\n";
 
     for (uint32_t i = 0; i < 4; ++i) {
-      bool res =
-          boundary.template drop<4>(this->expansion_.materialize(res_ct[i]));
+      bool res = Dial<4>(this->lwe_runtime_.decrypt(
+                             this->expansion_.materialize(res_ct[i])))
+                     .index() == 1;
       bool expected = (i == tc.hot);
       EXPECT_EQ(res, expected);
     }
@@ -192,15 +193,14 @@ TYPED_TEST(BinaryExpansionCorrectnessTest, MaterializeMakesAllSlotsReady) {
 TYPED_TEST(BinaryExpansionCorrectnessTest, MaterializeMakesOneSlotReady) {
   using Lwe = typename TypeParam::context::lwe_params;
   using Rlwe = typename TypeParam::context::rlwe_params;
-  using Decomp = typename TypeParam::context::dcp_params;
-
-  Boundary<Lwe, Rlwe, Decomp, RandomGenerator<std::mt19937>, Tracking> boundary(
-      this->lwe_runtime_, this->rlwe_runtime_);
+  using Ciphertext = Cipher<Lwe, Rlwe>;
 
   for (const auto& tc : TestFixture::cases()) {
     std::vector<TLWE<typename Lwe::torus_type, Lwe::n>> operand_ct;
-    operand_ct.push_back(boundary.template lift<4>(tc.a));
-    operand_ct.push_back(boundary.template lift<4>(tc.b));
+    const Dial<4> a(tc.a);
+    const Dial<4> b(tc.b);
+    operand_ct.push_back(this->lwe_runtime_.encrypt(a));
+    operand_ct.push_back(this->lwe_runtime_.encrypt(b));
 
     std::cout << "\n========================================\n";
     std::cout << "  BinaryExpansion materialize (1 slot) Test\n";
@@ -212,9 +212,10 @@ TYPED_TEST(BinaryExpansionCorrectnessTest, MaterializeMakesOneSlotReady) {
     std::cout << std::setw(14) << "hot index" << ": " << tc.hot << "\n";
 
     for (uint32_t h = 0; h < 4; ++h) {
-      Cipher<Lwe, Rlwe> res_ct = this->expansion_.exec_slot_impl(h, operand_ct);
-      bool res =
-          boundary.template drop<4>(this->expansion_.materialize(res_ct));
+      Ciphertext res_ct = this->expansion_.exec_slot_impl(h, operand_ct);
+      bool res = Dial<4>(this->lwe_runtime_.decrypt(
+                             this->expansion_.materialize(res_ct)))
+                     .index() == 1;
       bool expected = (h == tc.hot);
       EXPECT_EQ(res, expected);
     }
@@ -229,24 +230,24 @@ TYPED_TEST(BinaryExpansionCorrectnessTest, MaterializeMakesOneSlotReady) {
 TYPED_TEST(BinaryExpansionCorrectnessTest, FusedKeySwitchMatchesDefault) {
   using Lwe = typename TypeParam::context::lwe_params;
   using Rlwe = typename TypeParam::context::rlwe_params;
+  using Ciphertext = Cipher<Lwe, Rlwe>;
   using Decomp = typename TypeParam::context::dcp_params;
   using Kst = typename TypeParam::context::kst_params;
   using Torus = typename Lwe::torus_type;
 
-  Boundary<Lwe, Rlwe, Decomp, RandomGenerator<std::mt19937>, Tracking> boundary(
-      this->lwe_runtime_, this->rlwe_runtime_);
   tfhe::circuit::BinaryExpansion<4, Lwe, Rlwe, Decomp, Kst,
                                  tfhe::bootstrap::GateBootstrap, true>
       fused_expansion(this->bk_, this->ksk_);
 
   for (const auto& tc : TestFixture::cases()) {
     std::vector<TLWE<Torus, Lwe::n>> operand_ct;
-    operand_ct.push_back(boundary.template lift<4>(tc.a));
-    operand_ct.push_back(boundary.template lift<4>(tc.b));
+    const Dial<4> a(tc.a);
+    const Dial<4> b(tc.b);
+    operand_ct.push_back(this->lwe_runtime_.encrypt(a));
+    operand_ct.push_back(this->lwe_runtime_.encrypt(b));
 
-    std::array<Cipher<Lwe, Rlwe>, 4> expected =
-        this->expansion_.exec(operand_ct);
-    std::array<Cipher<Lwe, Rlwe>, 4> actual = fused_expansion.exec(operand_ct);
+    std::array<Ciphertext, 4> expected = this->expansion_.exec(operand_ct);
+    std::array<Ciphertext, 4> actual = fused_expansion.exec(operand_ct);
 
     for (uint32_t h = 0; h < 4; ++h) {
       const TLWE<Torus, Lwe::n>& expected_ready =

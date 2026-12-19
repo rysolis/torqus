@@ -18,10 +18,11 @@
 
 // Bootstraps `c` (Lwe-shaped) to fresh noise while moving its value from a
 // 1/InResolution step to a 1/OutResolution step -- e.g. a ciphertext lifted
-// at Dial<2, Torus> (0 or 1/2) that needs to become Dial<4, Torus> (0 or
-// 1/4) before feeding into tfhe::gate::HomAnd/HomOr/HomAndNot/HomXor.
-// InResolution == OutResolution is a pure noise refresh with no value
-// change. Same Lwe-in/Rlwe-out shape those gates have -- see HomAnd.
+// on a Dial<2> (ticks at 0 and 1/2) that needs to move onto a Dial<4>
+// (ticks at 0 and 1/4) before feeding into
+// tfhe::gate::HomAnd/HomOr/HomAndNot/HomXor. InResolution == OutResolution is a
+// pure noise refresh with no value change. Same Lwe-in/Rlwe-out shape those
+// gates have -- see HomAnd.
 //
 // GateBootstrap's test vector (testvector::generate) always splits at
 // exactly 1/4 and 3/4 of the circle, classifying a message as the negative

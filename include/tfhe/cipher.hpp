@@ -4,7 +4,6 @@
 #ifndef TFHE_CIPHER_HPP
 #define TFHE_CIPHER_HPP
 
-#include "tfhe/cipher/boundary.hpp"
 #include "tfhe/cipher/cipher.hpp"
 #include "tfhe/cipher/dial.hpp"
 

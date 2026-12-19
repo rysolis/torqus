@@ -16,11 +16,9 @@
 // Cipher<Lwe, Rlwe> is a ciphertext that hides whether it is currently
 // Lwe-shaped (TLWE<Torus, n>, ready to feed straight into a gate) or
 // Rlwe-shaped (TLWE<rTorus, N>, what every gate call returns). It carries
-// no notion of resolution or value on its own -- whether it reads as a
-// boolean or as one of many values is entirely up to which
-// Dial<Resolution, Torus> decodes it; a Cipher decoded through Dial<4,
-// Torus> is a boolean, the same Cipher decoded through some other
-// resolution isn't.
+// no notion of resolution or value on its own -- what it means is up to
+// which Dial its decrypted value is looked at through; through a Dial<4> it
+// is a boolean (ticks 0 and 1).
 // See tfhe/gate/hom_and.hpp: HomAnd/HomOr/HomAndNot/HomXor need both
 // operands already Lwe-shaped; materialize() below converts one that isn't.
 template <typename Lwe, typename Rlwe>
@@ -42,7 +40,7 @@ class Cipher {
   }
 
   // Valid only when is_ready(). The && overload moves out of a temporary
-  // Cipher instead of copying (e.g. `lift.encrypt(v).ready()`).
+  // Cipher instead of copying (e.g. `Cipher<Lwe, Rlwe>(ct).ready()`).
   const TLWE<Torus, n>& ready() const& {
     return std::get<TLWE<Torus, n>>(state_);
   }
