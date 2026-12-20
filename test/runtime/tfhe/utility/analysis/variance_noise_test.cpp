@@ -64,6 +64,6 @@ TEST(GateFailureProbabilityTest, ReportsProductionParams) {
 
   EXPECT_TRUE(std::isfinite(and_p));
   EXPECT_TRUE(std::isfinite(xor_p));
-  EXPECT_LT(and_p, -40.0);
-  EXPECT_LT(xor_p, -40.0);
+  EXPECT_LT(and_p, -64.0);
+  EXPECT_LT(xor_p, -64.0);
 }

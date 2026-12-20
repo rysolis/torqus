@@ -39,8 +39,8 @@ struct ParameterSet {
   using dcp_params = Decomp;
 };
 
-// noise_params add real alpha -- Context2 uses the same 2^-25 as the
-// paper's own 128-bit N=1024 parameter (see gate_bootstrap_test.cpp).
+// noise_params add real alpha -- Context2 uses the TFHE library's alpha
+// for N=1024, 2^-25.
 using Context1 = ParameterSet<
     rlwe_params<trlwe_core_params<ModTorus<16>, 4>, noise_params<11>>,
     dcp_params<4, 3>>;

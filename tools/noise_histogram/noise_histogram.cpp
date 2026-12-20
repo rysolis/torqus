@@ -42,13 +42,13 @@
 
 namespace {
 
-// The README's 128-bit parameter set (test/support/params.hpp's
+// The README's parameter set (test/support/params.hpp's
 // ProductionParams). Edit here to inspect another set.
-using Lwe = lwe_params<tlwe_core_params<ModTorus<32>, 630>, noise_params<15>>;
+using Lwe = lwe_params<tlwe_core_params<ModTorus<32>, 750>, noise_params<16>>;
 using Rlwe =
-    rlwe_params<trlwe_core_params<ModTorus<32>, 1024>, noise_params<25>>;
-using Decomp = dcp_params<16, 7>;
-using Kst = kst_params<2, 11>;
+    rlwe_params<trlwe_core_params<ModTorus<32>, 1024>, noise_params<23>>;
+using Decomp = dcp_params<32, 4>;
+using Kst = kst_params<8, 4>;
 
 using Torus = Lwe::torus_type;
 constexpr uint32_t n = Lwe::n;

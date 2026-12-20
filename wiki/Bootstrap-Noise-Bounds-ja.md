@@ -4,11 +4,11 @@
 
 bootstrap 付きのゲートでできた回路について、torqus が雑音をどう予測し、そこから復号の失敗確率をどう求め、予測を実測でどう確かめているかを説明します。main の最新の実測は [Noise Histograms](Noise-Histograms-ja) にあります。
 
-式は Chillotti et al., "TFHE: Fast Fully Homomorphic Encryption over the Torus"（[eprint 2018/421](https://eprint.iacr.org/2018/421)）の平均ケースの結果を k=1 にしたものです。数値は 128-bit のパラメータでの値です。
+式は Chillotti et al., "TFHE: Fast Fully Homomorphic Encryption over the Torus"（[eprint 2018/421](https://eprint.iacr.org/2018/421)）の平均ケースの結果を k=1 にしたものです。数値は README のパラメータ（安全性は約 132 bit。README の「Parameters and noise」を参照）での値です。
 
 | Lwe n | Lwe alpha | Rlwe N | Rlwe alpha | Bg | l | KeySwitch K | t |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| 630 | 2⁻¹⁵ | 1024 | 2⁻²⁵ | 16 | 7 | 2 | 11 |
+| 750 | 2⁻¹⁶ | 1024 | 2⁻²³ | 32 | 4 | 8 | 4 |
 
 ## ゲートはどこで失敗するか
 
@@ -23,7 +23,7 @@ Var_in = c1² · Var(入力1) + c2² · Var(入力2) + Var_modswitch
 | AND / OR / AND-NOT | c1 ± c2 ± 1/8 | 1, 1 | 1/8 |
 | XOR | 2 · (c1 + c2) | 4, 4 | 1/4 |
 
-bootstrap は入力の雑音を捨てるので、回路の 2 段目以降では、どの入力も前のゲートの出力（`GateBootstrap` と `KeySwitch` の後）で、深さによらず同じ分散を持ちます。この定常状態が回路全体の失敗率を決めます。1 段目の新しい暗号文の分散（2⁻³⁰）はこれよりずっと小さいです。
+bootstrap は入力の雑音を捨てるので、回路の 2 段目以降では、どの入力も前のゲートの出力（`GateBootstrap` と `KeySwitch` の後）で、深さによらず同じ分散を持ちます。この定常状態が回路全体の失敗率を決めます。1 段目の新しい暗号文の分散（2⁻³²）はこれよりずっと小さいです。
 
 ## 各段の分散
 
@@ -40,18 +40,18 @@ Var(BK) = (Rlwe alpha)²、Var(KSK) = (Lwe alpha)²、β = Bg/2、ε = 1/(2·Bg^
 - **KeySwitch の基数**：論文は 2 進で分解します。torqus は任意の基数 K で、[-K/2, K/2) の balanced な桁を使います。2 進は K=2 の場合です。
 - **桁の分散**：論文と同じく、桁の分散をその大きさの上界の 2 乗（β², (K/2)²）で、丸め誤差の分散を ε² で押さえています。一様な桁の分散は実際には約 B²/12、一様な丸め誤差は ε²/3 なので、予測は上界になります。
 
-128-bit のパラメータでの内訳：
+このパラメータでの内訳：
 
 | 項 | 分散 | σ |
 | --- | --- | --- |
-| GateBootstrap、鍵の雑音 | 2^-20.9 | 7.2×10⁻⁴ |
-| GateBootstrap、丸め | 2^-38.7 | 1.5×10⁻⁶ |
-| KeySwitch、鍵の雑音 | 2^-16.5 | 3.2×10⁻³ |
-| KeySwitch、丸め（t=11） | 2^-14.0 | 7.8×10⁻³ |
-| **ゲート出力** | **2^-13.8** | **8.5×10⁻³** |
-| modulus switch | 2^-14.7 | 6.1×10⁻³ |
+| GateBootstrap、鍵の雑音 | 2^-15.4 | 4.7×10⁻³ |
+| GateBootstrap、丸め | 2^-22.4 | 4.2×10⁻⁴ |
+| KeySwitch、鍵の雑音 | 2^-16.0 | 3.9×10⁻³ |
+| KeySwitch、丸め（t=4） | 2^-16.0 | 3.9×10⁻³ |
+| **ゲート出力** | **2^-14.2** | **7.3×10⁻³** |
+| modulus switch | 2^-14.4 | 6.7×10⁻³ |
 
-支配的なのは鍵切り替えの丸めで、ゲート出力の分散の約 85% を占めます。桁を 1 つ増やす（t + 1）ごとに K² 分の 1 になります。
+最も大きいのは bootstrap 鍵の雑音で、ゲート出力の分散の約 42% を占めます。鍵切り替えの鍵の雑音と丸めはそれぞれ約 29% です。桁を 1 つ増やす（l + 1 または t + 1）と、その段の丸めは Bg² または K² 分の 1 になり、鍵の雑音は桁数に比例して増えます。
 
 ## 分散から失敗確率へ
 
@@ -63,8 +63,8 @@ log2 p_fail = log2 erfc(margin / (σ_in · √2))
 
 | ゲート | 次の bootstrap 入力での σ | log2 p_fail |
 | --- | --- | --- |
-| AND / OR / AND-NOT | 1.348×10⁻²（2^-12.4） | -65.6 |
-| XOR | 2.478×10⁻²（2^-10.7） | -77.1 |
+| AND / OR / AND-NOT | 1.228×10⁻²（2^-12.7） | -78.4 |
+| XOR | 2.166×10⁻²（2^-11.1） | -100.0 |
 
 これを、用途が許せる失敗率（たとえば 2⁻⁶⁴ や 2⁻¹²⁸）と比べてください。
 
@@ -86,7 +86,7 @@ log2 p_fail = log2 erfc(margin / (σ_in · √2))
 python3 tools/noise_histogram/plot_noise_histogram.py out.csv [out.png]
 ```
 
-1 サンプルが bootstrap 1 回です（開発機で CPU 時間約 12 秒。ツールは全コアを使います）。パラメータは [`noise_histogram.cpp`](https://github.com/rysolis/torqus/blob/main/tools/noise_histogram/noise_histogram.cpp) の冒頭に固定してあります。[Noise Histogram ワークフロー](https://github.com/rysolis/torqus/actions/workflows/noise-histogram.yml)は、雑音に影響しうる変更が main に入ると 400 サンプルで実行し、誤った bit に復号された出力があるか、平均二乗誤差が予測した分散を超えると失敗します。
+1 サンプルが bootstrap 1 回です（開発機で CPU 時間約 9 秒。ツールは全コアを使います）。パラメータは [`noise_histogram.cpp`](https://github.com/rysolis/torqus/blob/main/tools/noise_histogram/noise_histogram.cpp) の冒頭に固定してあります。[Noise Histogram ワークフロー](https://github.com/rysolis/torqus/actions/workflows/noise-histogram.yml)は、雑音に影響しうる変更が main に入ると 400 サンプルで実行し、誤った bit に復号された出力があるか、平均二乗誤差が予測した分散を超えると失敗します。
 
 ### ヒストグラムの読み方
 
@@ -96,15 +96,15 @@ python3 tools/noise_histogram/plot_noise_histogram.py out.csv [out.png]
 
 ### 鍵ごとのずれ
 
-誤差の平均は鍵によって変わります。
+誤差の平均は鍵によって変わります（seed ごとにゲート出力 400 個、± は標準誤差 1 つ分）。
 
 | seed（鍵） | ゲート出力の平均 |
 | --- | --- |
-| 0 | -1.32×10⁻³ ± 0.08×10⁻³ |
-| 1 | +0.73×10⁻³ ± 0.32×10⁻³ |
-| 2 | +0.79×10⁻³ ± 0.31×10⁻³ |
+| 0 | +0.79×10⁻³ ± 0.19×10⁻³ |
+| 1 | +0.06×10⁻³ ± 0.19×10⁻³ |
+| 2 | -0.01×10⁻³ ± 0.18×10⁻³ |
 
-[-K/2, K/2) の balanced な桁の平均は -1/2 です（K=2 なら {-1, 0}）。鍵切り替え鍵の誤差 e_ij は鍵の生成時に決まるので、Σ d_ij · e_ij の平均 -½ · Σ e_ij はその鍵に固有の定数になり、典型的な大きさは ½ · √(N·t) · Lwe alpha ≈ 1.6×10⁻³ です。鍵をランダムとみなせばこのずれは予測した分散に含まれる（E[d²] = Var(d) + E[d]²）ので、失敗確率が過小になることはありません。ただし 1 つの鍵に固定すると、余裕を片側だけ削ります。平均が 0 の桁を使えば消えます。
+[-K/2, K/2) の balanced な桁の平均は -1/2 です（K=8 なら -4, …, 3）。鍵切り替え鍵の誤差 e_ij は鍵の生成時に決まるので、Σ d_ij · e_ij の平均 -½ · Σ e_ij はその鍵に固有の定数になり、典型的な大きさは ½ · √(N·t) · Lwe alpha ≈ 4.9×10⁻⁴ です。鍵をランダムとみなせばこのずれは予測した分散に含まれる（E[d²] = Var(d) + E[d]²）ので、失敗確率が過小になることはありません。ただし 1 つの鍵に固定すると、余裕を片側だけ削ります。平均が 0 の桁を使えば消えます。
 
 ## テストが確認していること
 

@@ -6,15 +6,15 @@
 
 #include "tfhe/params.hpp"
 
-// The README's own documented 128-bit security row (see "Bootstrap Noise
-// Bounds") -- the one real parameter set several runtime tests already
-// re-spell identically rather than share.
+// The README's parameter set: estimated at about 132 bits (Lwe) and 131.5
+// bits (Rlwe) by lattice-estimator, with an AND gate failure probability of
+// about 2^-78.
 struct ProductionParams {
-  using Lwe = lwe_params<tlwe_core_params<ModTorus<32>, 630>, noise_params<15>>;
+  using Lwe = lwe_params<tlwe_core_params<ModTorus<32>, 750>, noise_params<16>>;
   using Rlwe =
-      rlwe_params<trlwe_core_params<ModTorus<32>, 1024>, noise_params<25>>;
-  using Decomp = dcp_params<16, 7>;
-  using Kst = kst_params<2, 11>;
+      rlwe_params<trlwe_core_params<ModTorus<32>, 1024>, noise_params<23>>;
+  using Decomp = dcp_params<32, 4>;
+  using Kst = kst_params<8, 4>;
 };
 
 // A small, fast parameter set for tests that just need real (not trivial)

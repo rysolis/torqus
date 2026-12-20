@@ -12,8 +12,8 @@
 #include "support/params.hpp"
 
 namespace cipher_test {
-// Real noise enabled -- ProductionParams is the README's documented
-// 128-bit row, shared with tfhe/gate/hom_and_test.cpp's own Context and
+// Real noise enabled -- ProductionParams is the README's parameter set,
+// shared with tfhe/gate/hom_and_test.cpp's own Context and
 // binary_expansion_test.cpp's Context2.
 using Lwe = ProductionParams::Lwe;
 using Rlwe = ProductionParams::Rlwe;

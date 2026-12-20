@@ -46,14 +46,10 @@ struct ParameterSet {
 using ToyContext =
     ParameterSet<ToyParams::Lwe, ToyParams::Rlwe, ToyParams::Decomp>;
 
-// n=630/N=1024 match the reference TFHE implementation's published
-// 128-bit-security parameter set (see the README's References), with
-// its own lattice-estimator-verified alpha for these
-// exact dimensions (2^-15 for n=630, 2^-25 for N=1024). NoisePolicy's own
-// bound blows past 0.25 at this alpha (no
-// longer asserted on, see tracked.hpp), which is exactly why the real
-// check here is VerifyCorrectness's variance-model threshold below, not
-// the worst-case one.
+// The README's parameter set (ProductionParams). NoisePolicy's own bound
+// blows past 0.25 at this alpha (not asserted on, see tracked.hpp), which
+// is why the real check here is VerifyCorrectness's variance-model
+// threshold below, not the worst-case one.
 using Context = ParameterSet<ProductionParams::Lwe, ProductionParams::Rlwe,
                              ProductionParams::Decomp>;
 
