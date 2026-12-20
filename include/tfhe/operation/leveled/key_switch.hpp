@@ -19,15 +19,13 @@ namespace tfhe::leveled {
 
 namespace {
 
-// Shifts happen in TorusWord (Torus's own raw_value_type), since a shift
-// amount can exceed UInt's bit width once Torus is wider than UInt (see
-// primitive/word.hpp).
+// Shifts happen in TorusWord (Torus's own raw_value_type).
 
 namespace classical {
 
 // Unsigned digits in [0, K).
 template <kst_concept Params, torus_concept Torus>
-UInt gadget_digit(const Torus& v, size_t i) {
+uint_for_t<Torus> gadget_digit(const Torus& v, size_t i) {
   using TorusWord = typename Torus::raw_value_type;
   static constexpr uint32_t Bbit = std::bit_width(Params::K - 1);
   size_t shift = Torus::qbit - (Bbit * (i + 1));
@@ -38,9 +36,7 @@ UInt gadget_digit(const Torus& v, size_t i) {
     round = TorusWord{1} << (Torus::qbit - Bbit * Params::t - 1);
   }
   TorusWord w = static_cast<TorusWord>(v) + round;
-  UInt::raw_value_type tmp =
-      static_cast<UInt::raw_value_type>((w >> shift) & (Params::K - 1));
-  return UInt(tmp);
+  return uint_for_t<Torus>((w >> shift) & (Params::K - 1));
 }
 
 }  // namespace classical
@@ -48,9 +44,8 @@ UInt gadget_digit(const Torus& v, size_t i) {
 namespace balanced {
 
 // Signed digits in [-K/2, K/2), matching gadget_repr.hpp's
-// balanced::gadget_digit. Returned as a signed int so KeySwitch applies a
-// negative digit by subtraction rather than a wrapped-UInt multiply, which
-// is only correct when Torus and UInt share the same word width.
+// balanced::gadget_digit. KeySwitch applies a negative digit by
+// subtraction.
 template <kst_concept Params, torus_concept Torus>
 int32_t gadget_digit(const Torus& v, size_t i) {
   using TorusWord = typename Torus::raw_value_type;
@@ -99,9 +94,9 @@ class KeySwitch {
       for (size_t j = 0; j < t; ++j) {
         int32_t d = balanced::gadget_digit<Kst>(ai, j);
         if (d > 0) {
-          dst -= UInt(static_cast<UInt::raw_value_type>(d)) * ksk[i][j];
+          dst -= uint_for_t<DstTorus>(d) * ksk[i][j];
         } else if (d < 0) {
-          dst += UInt(static_cast<UInt::raw_value_type>(-d)) * ksk[i][j];
+          dst += uint_for_t<DstTorus>(-d) * ksk[i][j];
         }
       }
     }

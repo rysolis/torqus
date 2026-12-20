@@ -77,7 +77,8 @@ class TLWE {
 };
 
 template <torus_concept Torus, uint32_t n>
-inline constexpr TLWE<Torus, n> operator*(UInt lhs, const TLWE<Torus, n>& rhs) {
+inline constexpr TLWE<Torus, n> operator*(uint_for_t<Torus> lhs,
+                                          const TLWE<Torus, n>& rhs) {
   TLWE<Torus, n> res;
   res.b() = lhs * Torus(rhs.b());
   for (size_t i = 0; i < rhs.dimension(); ++i) {

@@ -25,3 +25,21 @@ static_assert(explicitly_convertible_to_concept<ModTorus<16>::raw_value_type,
 
 static_assert(explicitly_convertible_to_concept<ModTorus<16>, dbl::Torus>);
 // ==================================
+
+// BasicUInt * ModTorus ==============
+// A BasicUInt multiplies only a ModTorus of its own word: a 32-bit residue
+// is not silently widened to a 64-bit Torus.
+template <typename L, typename R>
+concept multipliable = requires(L l, R r) { l * r; };
+
+static_assert(multipliable<BasicUInt<uint32_t>, ModTorus<32, uint32_t>>);
+static_assert(multipliable<BasicUInt<uint64_t>, ModTorus<64, uint64_t>>);
+static_assert(!multipliable<BasicUInt<uint32_t>, ModTorus<64, uint64_t>>);
+static_assert(!multipliable<BasicUInt<uint64_t>, ModTorus<32, uint32_t>>);
+
+static_assert(
+    std::same_as<uint_for_t<ModTorus<64, uint64_t>>, BasicUInt<uint64_t>>);
+static_assert(
+    std::same_as<uint_for_t<ModTorus<32, uint32_t>>, BasicUInt<uint32_t>>);
+static_assert(std::same_as<uint_for_t<dbl::Torus>, UInt>);
+// ==================================

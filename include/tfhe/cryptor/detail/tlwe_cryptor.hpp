@@ -25,9 +25,8 @@ TLWE<Torus, Params::n> encrypt(
     const Torus& message) {
   TLWE<Torus, Params::n> ct;
   randomize(ct.a(), eng.get());
-  // Vector<UInt, Params::n> secret ...
   for (uint32_t i = 0; i < ct.dimension(); ++i) {
-    ct.b() += static_cast<UInt>(secret[i]) * static_cast<Torus>(ct.a()[i]);
+    ct.b() += uint_for_t<Torus>(secret[i]) * static_cast<Torus>(ct.a()[i]);
   }
   ct.b() += message;
   ct.b() += gaussian_noise<Torus>(eng.get(), alpha_of<Params>::value);
@@ -39,7 +38,7 @@ Torus decrypt(const std::shared_ptr<UInt::raw_value_type[]>& secret,
               const TLWE<Torus, Params::n>& ct) {
   Torus pt = ct.b();
   for (uint32_t i = 0; i < ct.dimension(); ++i) {
-    pt -= static_cast<UInt>(secret[i]) * static_cast<Torus>(ct.a()[i]);
+    pt -= uint_for_t<Torus>(secret[i]) * static_cast<Torus>(ct.a()[i]);
   }
   return pt;
 }

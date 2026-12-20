@@ -15,16 +15,14 @@
 template <typename T>
 struct default_distribution;
 
-template <uint32_t QBit>
-struct default_distribution<ModTorus<QBit>> {
-  using type =
-      std::uniform_int_distribution<typename ModTorus<QBit>::raw_value_type>;
+template <uint32_t QBit, typename Word>
+struct default_distribution<ModTorus<QBit, Word>> {
+  using type = std::uniform_int_distribution<Word>;
 };
 
-template <uint64_t P>
-struct default_distribution<ModInt<P>> {
-  using type =
-      std::uniform_int_distribution<typename ModInt<P>::raw_value_type>;
+template <uint64_t P, typename Word>
+struct default_distribution<ModInt<P, Word>> {
+  using type = std::uniform_int_distribution<Word>;
 };
 
 template <typename T>

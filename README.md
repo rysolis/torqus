@@ -215,7 +215,7 @@ project. Define these before including any header (or pass the CMake option):
 
 | Macro / CMake option | Effect |
 | --- | --- |
-| `TORQUS_TORUS_BITS=64` | 64-bit default word for `UInt`/`ModTorus` (needed for `ModTorus<64>`) |
+| `TORQUS_TORUS_BITS=64` | 64-bit default word for `UInt`/`ModTorus` (needed for `ModTorus<64>`; `ModTorus<64, uint64_t>` names its word and works in either build) |
 | `TFHE_DISABLE_NOISE` / `-DTFHE_ENABLE_NOISE=OFF` | encrypt without noise, for debugging |
 | `TORQUS_DISABLE_SIMD` / `-DTORQUS_ENABLE_SIMD=OFF` | turn off the ARM NEON add/sub path |
 

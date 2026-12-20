@@ -31,7 +31,7 @@ TRLWE<Torus, Params::N> encrypt(
 
   TRLWE<Torus, N> ct;
   randomize(ct.a(), eng.get());
-  Poly<UInt, N> secret_poly(secret.get(), secret.get() + N);
+  Poly<uint_for_t<Torus>, N> secret_poly(secret.get(), secret.get() + N);
   ct.b() = pt + SchoolbookPolyMul::multiply(secret_poly, ct.a());
   for (uint32_t i = 0; i < N; ++i) {
     ct.b()[i] = static_cast<Torus>(ct.b()[i]) +
@@ -46,7 +46,7 @@ Poly<Torus, Params::N> decrypt(
     const TRLWE<Torus, Params::N>& ct) {
   constexpr uint32_t N = Params::N;
 
-  Poly<UInt, N> secret_poly(secret.get(), secret.get() + N);
+  Poly<uint_for_t<Torus>, N> secret_poly(secret.get(), secret.get() + N);
   return ct.b() - SchoolbookPolyMul::multiply(secret_poly, ct.a());
 }
 
@@ -55,7 +55,7 @@ Torus decrypt(const std::shared_ptr<UInt::raw_value_type[]>& secret,
               const TLWE<Torus, Params::N>& ct) {
   Torus pt = ct.b();
   for (uint32_t i = 0; i < ct.dimension(); ++i) {
-    pt -= static_cast<UInt>(secret[i]) * static_cast<Torus>(ct.a()[i]);
+    pt -= uint_for_t<Torus>(secret[i]) * static_cast<Torus>(ct.a()[i]);
   }
   return pt;
 }

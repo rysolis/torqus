@@ -22,26 +22,20 @@
 
 namespace {
 
-// The functions below all do their shifting in TorusWord (Torus's own
-// raw_value_type), not UInt::raw_value_type: once Torus is wider than
-// UInt (see primitive/word.hpp), a shift amount can exceed UInt's own bit
-// width, so the bits being shifted have to still be there. Only the
-// final result -- always < Params::B, a small decomposition digit --
-// narrows down to UInt.
+// The functions below work in TorusWord (Torus's own raw_value_type), and
+// a digit is a uint_for_t<Torus>, a BasicUInt of that same word.
 
 namespace classical {
 
 template <decompose_concept Params, torus_concept Torus>
-UInt gadget_digit(const Torus& v, size_t i) {
+uint_for_t<Torus> gadget_digit(const Torus& v, size_t i) {
   using TorusWord = typename Torus::raw_value_type;
   static constexpr uint32_t Bbit = std::bit_width(Params::B - 1);
   size_t shift = Torus::qbit - (Bbit * (i + 1));
   assert(shift <= (Torus::qbit - Bbit));
 
   TorusWord w = static_cast<TorusWord>(v);
-  UInt::raw_value_type tmp =
-      static_cast<UInt::raw_value_type>((w >> shift) & (Params::B - 1));
-  return UInt(tmp);
+  return uint_for_t<Torus>((w >> shift) & (Params::B - 1));
 }
 
 // B/l taken as explicit values (not a Decomp-shaped Params type) so this
@@ -49,7 +43,8 @@ UInt gadget_digit(const Torus& v, size_t i) {
 // (key_switch.hpp's own gadget_digit above is the same algorithm under
 // that naming).
 template <uint32_t B, uint32_t l, torus_concept Torus, uint32_t N>
-Torus reconstruct(const std::vector<Poly<UInt, N>>& repr, size_t j) {
+Torus reconstruct(const std::vector<Poly<uint_for_t<Torus>, N>>& repr,
+                  size_t j) {
   using TorusWord = typename Torus::raw_value_type;
   static constexpr uint32_t Bbit = std::bit_width(B - 1);
 
@@ -57,9 +52,7 @@ Torus reconstruct(const std::vector<Poly<UInt, N>>& repr, size_t j) {
   for (size_t i = 0; i < l; ++i) {
     size_t shift = Torus::qbit - (Bbit * (i + 1));
     assert(shift <= (Torus::qbit - Bbit));
-    TorusWord v =
-        static_cast<TorusWord>(static_cast<UInt::raw_value_type>(repr[i][j]));
-    m |= v << shift;
+    m |= static_cast<TorusWord>(repr[i][j]) << shift;
   }
   return Torus(m);
 }
@@ -73,7 +66,7 @@ namespace balanced {
 // (Bg/2) * sum_i (B^i).
 // Therfore, we add an offset of (Bg/2) * sum_i (B^i) to v before decomposition.
 template <decompose_concept Params, torus_concept Torus>
-UInt gadget_digit(const Torus& v, size_t i) {
+uint_for_t<Torus> gadget_digit(const Torus& v, size_t i) {
   using TorusWord = typename Torus::raw_value_type;
   static constexpr uint32_t Bbit = std::bit_width(Params::B - 1);
   size_t shift = Torus::qbit - (Bbit * (i + 1));
@@ -92,14 +85,14 @@ UInt gadget_digit(const Torus& v, size_t i) {
   }
   TorusWord w = static_cast<TorusWord>(v) + offset + round;
   TorusWord digit = (w >> shift) & (Params::B - 1);
-  UInt::raw_value_type tmp =
-      static_cast<UInt::raw_value_type>(digit) - (Params::B / 2);
-  return UInt(tmp);
+  return uint_for_t<Torus>(
+      static_cast<TorusWord>(digit - TorusWord{Params::B / 2}));
 }
 
 template <typename Rlwe, typename Decomp, torus_concept Torus>
   requires trlwe_concept<Rlwe> && decompose_concept<Decomp>
-Torus reconstruct(const std::vector<Poly<UInt, Rlwe::N>>& repr, size_t j) {
+Torus reconstruct(const std::vector<Poly<uint_for_t<Torus>, Rlwe::N>>& repr,
+                  size_t j) {
   static constexpr uint32_t l = Decomp::l;
   static constexpr uint32_t B = Decomp::B;
   static constexpr uint32_t Bbit = std::bit_width(B - 1);
@@ -114,8 +107,8 @@ Torus reconstruct(const std::vector<Poly<UInt, Rlwe::N>>& repr, size_t j) {
     size_t shift = Torus::qbit - (Bbit * (i + 1));
     assert(shift <= (Torus::qbit - Bbit));
 
-    UInt::raw_value_type v = static_cast<UInt::raw_value_type>(repr[i][j]);
-    TorusWord digit = static_cast<TorusWord>((v + (B / 2)) & (B - 1));
+    auto v = static_cast<TorusWord>(repr[i][j]);
+    TorusWord digit = (v + (B / 2)) & (B - 1);
     m |= digit << shift;
   }
   m -= offset;
@@ -132,14 +125,18 @@ class GadgetRepr {
  public:
   static constexpr uint32_t N = Rlwe::N;
 
+  // A digit, in the word of Rlwe's Torus.
+  using digit_type = uint_for_t<typename Rlwe::torus_type>;
+
   static constexpr uint32_t l = Decomp::l;
   static constexpr uint32_t B = Decomp::B;
   static constexpr uint32_t Bbit = std::bit_width(B - 1);
 
   // poly is a Poly<Torus, N> or a coefficient expression evaluating to one;
-  // each coefficient is read once. Torus should be ModTorus<QBit>.
+  // each coefficient is read once. Torus is Rlwe's torus_type.
   template <typename P>
-    requires torus_concept<typename P::value_type> && (P::size() == N)
+    requires std::same_as<typename P::value_type, typename Rlwe::torus_type> &&
+             (P::size() == N)
   explicit GadgetRepr(const P& poly) {
     using Torus = typename P::value_type;
     static_assert(Torus::qbit >= Bbit * l,
@@ -153,6 +150,7 @@ class GadgetRepr {
   }
 
   template <typename Torus>
+    requires std::same_as<uint_for_t<Torus>, digit_type>
   inline Poly<Torus, N> reconstruct() const {
     Poly<Torus, N> poly;
 
@@ -163,8 +161,8 @@ class GadgetRepr {
     return poly;
   }
 
-  Poly<UInt, N>& operator[](size_t idx) noexcept { return repr_[idx]; }
-  const Poly<UInt, N>& operator[](size_t idx) const noexcept {
+  Poly<digit_type, N>& operator[](size_t idx) noexcept { return repr_[idx]; }
+  const Poly<digit_type, N>& operator[](size_t idx) const noexcept {
     return repr_[idx];
   }
 
@@ -183,7 +181,7 @@ class GadgetRepr {
  private:
   // Poly isn't a numeric primitive Vector<T,Size> is built for -- see
   // trgsw.hpp's own comment.
-  std::vector<Poly<UInt, N>> repr_ = std::vector<Poly<UInt, N>>(l);
+  std::vector<Poly<digit_type, N>> repr_ = std::vector<Poly<digit_type, N>>(l);
 };
 
 template <typename Rlwe, typename Decomp>

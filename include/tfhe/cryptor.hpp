@@ -38,7 +38,7 @@ class Cryptor {
 
   template <typename Plaintext>
     requires(trlwe_concept<Params> && decompose_concept<Params> &&
-             std::same_as<Plaintext, Poly<UInt, Params::N>>)
+             std::same_as<Plaintext, Poly<uint_for_t<Torus>, Params::N>>)
   auto encrypt(const Plaintext& pt) {
     return trgsw::encrypt<Params>(secret_, eng_, pt);
   }
