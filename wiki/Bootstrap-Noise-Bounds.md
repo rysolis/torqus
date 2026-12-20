@@ -10,11 +10,12 @@ latest measurements on main.
 The formulas are the average-case results of Chillotti et al., "TFHE:
 Fast Fully Homomorphic Encryption over the Torus"
 ([eprint 2018/421](https://eprint.iacr.org/2018/421)), with k=1. The
-numbers are for the 128-bit parameter set:
+numbers are for the README's parameter set (about 132 bits of security;
+see the README's "Parameters and noise"):
 
 | Lwe n | Lwe alpha | Rlwe N | Rlwe alpha | Bg | l | KeySwitch K | t |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| 630 | 2⁻¹⁵ | 1024 | 2⁻²⁵ | 16 | 7 | 2 | 11 |
+| 750 | 2⁻¹⁶ | 1024 | 2⁻²³ | 32 | 4 | 8 | 4 |
 
 ## Where a gate can fail
 
@@ -37,7 +38,7 @@ Bootstrapping discards its input's noise, so from the second layer of a
 circuit on, every input is an earlier gate's output (after
 `GateBootstrap` and `KeySwitch`) with the same variance at any depth.
 This steady state decides the failure rate of the whole circuit; fresh
-encryptions (variance 2⁻³⁰) are far below it.
+encryptions (variance 2⁻³²) are far below it.
 
 ## Variance of each step
 
@@ -62,19 +63,21 @@ Var(BK) = (Rlwe alpha)², Var(KSK) = (Lwe alpha)², β = Bg/2,
   A uniform digit actually has about B²/12 and a uniform rounding error
   ε²/3, so the predictions are upper bounds.
 
-For the 128-bit set:
+For this set:
 
 | Term | Variance | σ |
 | --- | --- | --- |
-| GateBootstrap, key noise | 2^-20.9 | 7.2×10⁻⁴ |
-| GateBootstrap, rounding | 2^-38.7 | 1.5×10⁻⁶ |
-| KeySwitch, key noise | 2^-16.5 | 3.2×10⁻³ |
-| KeySwitch, rounding (t=11) | 2^-14.0 | 7.8×10⁻³ |
-| **Gate output** | **2^-13.8** | **8.5×10⁻³** |
-| Modulus switch | 2^-14.7 | 6.1×10⁻³ |
+| GateBootstrap, key noise | 2^-15.4 | 4.7×10⁻³ |
+| GateBootstrap, rounding | 2^-22.4 | 4.2×10⁻⁴ |
+| KeySwitch, key noise | 2^-16.0 | 3.9×10⁻³ |
+| KeySwitch, rounding (t=4) | 2^-16.0 | 3.9×10⁻³ |
+| **Gate output** | **2^-14.2** | **7.3×10⁻³** |
+| Modulus switch | 2^-14.4 | 6.7×10⁻³ |
 
-The key switch's rounding dominates, at about 85% of the gate output
-variance; each extra digit (t + 1) divides it by K².
+The bootstrap key's noise is the largest term, at about 42% of the gate
+output variance; the key switch's key noise and rounding are about 29%
+each. An extra digit (l + 1 or t + 1) divides that step's rounding by
+Bg² or K² and raises its key noise in proportion to the digit count.
 
 ## From variance to failure probability
 
@@ -88,8 +91,8 @@ log2 p_fail = log2 erfc(margin / (σ_in · √2))
 
 | Gate | σ at next bootstrap input | log2 p_fail |
 | --- | --- | --- |
-| AND / OR / AND-NOT | 1.348×10⁻² (2^-12.4) | -65.6 |
-| XOR | 2.478×10⁻² (2^-10.7) | -77.1 |
+| AND / OR / AND-NOT | 1.228×10⁻² (2^-12.7) | -78.4 |
+| XOR | 2.166×10⁻² (2^-11.1) | -100.0 |
 
 Compare these with the failure rate your application tolerates (for
 example 2⁻⁶⁴ or 2⁻¹²⁸).
@@ -116,7 +119,7 @@ histogram with the predicted Gaussian overlaid.
 python3 tools/noise_histogram/plot_noise_histogram.py out.csv [out.png]
 ```
 
-Each sample is one bootstrap (about 12 s of CPU on the development
+Each sample is one bootstrap (about 9 s of CPU on the development
 machine; the tool uses all cores). The parameter set is fixed at the top
 of
 [`noise_histogram.cpp`](https://github.com/rysolis/torqus/blob/main/tools/noise_histogram/noise_histogram.cpp).
@@ -143,18 +146,19 @@ the number of outputs that actually decrypted wrongly.
 
 ### Key-dependent offset
 
-The mean error changes with the key:
+The mean error changes with the key (400 gate outputs per seed, ± one
+standard error):
 
 | Seed (key) | Gate output mean |
 | --- | --- |
-| 0 | -1.32×10⁻³ ± 0.08×10⁻³ |
-| 1 | +0.73×10⁻³ ± 0.32×10⁻³ |
-| 2 | +0.79×10⁻³ ± 0.31×10⁻³ |
+| 0 | +0.79×10⁻³ ± 0.19×10⁻³ |
+| 1 | +0.06×10⁻³ ± 0.19×10⁻³ |
+| 2 | -0.01×10⁻³ ± 0.18×10⁻³ |
 
-Balanced digits in [-K/2, K/2) have mean -1/2 (for K=2 they are
-{-1, 0}). The key-switch key's errors e_ij are fixed when the key is
+Balanced digits in [-K/2, K/2) have mean -1/2 (for K=8 they are
+-4, ..., 3). The key-switch key's errors e_ij are fixed when the key is
 generated, so Σ d_ij · e_ij has mean -½ · Σ e_ij, a constant for that
-key, of typical size ½ · √(N·t) · Lwe alpha ≈ 1.6×10⁻³. Over random keys
+key, of typical size ½ · √(N·t) · Lwe alpha ≈ 4.9×10⁻⁴. Over random keys
 the offset is part of the predicted variance (E[d²] = Var(d) + E[d]²),
 so the failure probability is not understated, but for one fixed key it
 eats into the margin on one side. Digits with mean zero would remove it.

@@ -95,12 +95,12 @@ A complete program, computing `(true AND false) AND true` on encrypted bits:
 #include "tfhe/params.hpp"
 #include "tfhe/utility/random_generator.hpp"
 
-// The 128-bit-security parameters of the reference TFHE implementation.
+// About 132 bits of security (see "Parameters and noise").
 using Torus = ModTorus<32>;
-using Lwe = lwe_params<tlwe_core_params<Torus, 630>, noise_params<15>>;
-using Rlwe = rlwe_params<trlwe_core_params<Torus, 1024>, noise_params<25>>;
-using Decomp = dcp_params<16, 7>;
-using Kst = kst_params<2, 11>;
+using Lwe = lwe_params<tlwe_core_params<Torus, 750>, noise_params<16>>;
+using Rlwe = rlwe_params<trlwe_core_params<Torus, 1024>, noise_params<23>>;
+using Decomp = dcp_params<32, 4>;
+using Kst = kst_params<8, 4>;
 using Ciphertext = Cipher<Lwe>;
 
 int main() {
@@ -180,14 +180,31 @@ into a shared library) helps noticeably.
 
 torqus ships no fixed parameter set: `n`, `N`, `alpha`, the decomposition
 (`Bg`, `l`) and the key-switching decomposition (`K`, `t`) are template
-arguments. The example above uses the 128-bit parameters of the reference
-TFHE implementation.
+arguments. Security estimates from
+[lattice-estimator](https://github.com/malb/lattice-estimator), in bits
+(the cheapest attack's cost, log₂ rop):
+
+| Set | Lwe n, alpha | Rlwe N, alpha | Bg, l | K, t | Lwe bits | Rlwe bits | AND failure |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| The example above | 750, 2⁻¹⁶ | 1024, 2⁻²³ | 32, 4 | 8, 4 | ≈132 | 131.5 | 2⁻⁷⁸ |
+| Reference TFHE implementation | 630, 2⁻¹⁵ | 1024, 2⁻²⁵ | 16, 7 | 2, 11 | 118.3 | 122.0 | 2⁻⁶⁶ |
+
+The reference implementation calls its set 128-bit, from estimates of
+2016-2020; today's estimator puts it below 128 bits. The example's set
+needs about 0.68 times as many polynomial multiplications per gate
+(smaller `l`), and a larger key-switching key (K=8).
+
+Estimation conditions: lattice-estimator `6876cd0` (2026-12-17),
+`LWE.estimate` with its default (MATZOV) cost model, excluding arora-gb
+and bkw; secret coefficients uniform in {0, 1}, as torqus generates them;
+q = 2³²; error standard deviation alpha · q; Rlwe estimated as LWE of
+dimension N.
 
 `steady_state_gate_log2_failure_probability<Gate, Kst>()`
 ([`variance_noise.hpp`](include/tfhe/utility/analysis/variance_noise.hpp))
 gives a gate's decryption failure probability from the parameters alone
-(about 2⁻⁶⁵ for AND with the parameters above). Whether that is low enough
-is your call. The formulas, measured noise, and a histogram tool are on the
+(the AND failure column above). Whether that is low enough is your
+call. The formulas, measured noise, and a histogram tool are on the
 [Bootstrap Noise Bounds wiki page](https://github.com/rysolis/torqus/wiki/Bootstrap-Noise-Bounds)
 ([日本語](https://github.com/rysolis/torqus/wiki/Bootstrap-Noise-Bounds-ja)).
 
@@ -227,4 +244,6 @@ Packaging is in progress and not published yet.
   [*TFHE: Fast Fully Homomorphic Encryption over the Torus*](https://eprint.iacr.org/2018/421).
   Cryptology ePrint Archive, Paper 2018/421, 2018.
 - Reference TFHE implementation. [*Security and Parameters*](https://tfhe.github.io/tfhe/security_and_params.html) --
-  source of the 128-bit-security parameter set (n=630, N=1024) this repository's tests target.
+  source of the n=630, N=1024 parameter set.
+- [*lattice-estimator*](https://github.com/malb/lattice-estimator) --
+  the security estimates above.

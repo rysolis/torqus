@@ -45,8 +45,7 @@ struct ParameterSet {
 };
 
 // noise_params on Rlwe add real bootstrap-key noise -- Context2 uses the
-// same 2^-25 as the paper's own 128-bit N=1024 parameter (see
-// gate_bootstrap_test.cpp).
+// TFHE library's alpha for N=1024, 2^-25.
 using Context1 = ParameterSet<
     lwe_params<tlwe_core_params<void, 1>>,
     rlwe_params<trlwe_core_params<ModTorus<16>, 4>, noise_params<11>>,

@@ -37,9 +37,8 @@ struct ParameterSet {
 
 // noise_params on the destination-side Lwe add real key-switch-key noise
 // (NoisePolicy<KeySwitch> reads it off the SecretKey that generates the KSK,
-// i.e. dst_lwe_key_ below) -- Context2 uses the paper's own 128-bit
-// n=630 value 2^-15 (see gate_bootstrap_test.cpp), even though this Dst
-// dimension isn't exactly 630.
+// i.e. dst_lwe_key_ below) -- Context2 uses the TFHE library's alpha for
+// n=630, 2^-15, even though this Dst dimension isn't 630.
 using Context1 = ParameterSet<
     lwe_params<tlwe_core_params<ModTorus<16>, 8>>,
     lwe_params<tlwe_core_params<ModTorus<16>, 5>, noise_params<11>>,

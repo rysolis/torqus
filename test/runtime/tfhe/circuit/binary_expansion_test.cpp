@@ -39,8 +39,8 @@ using Context1 = ParameterSet<ToyParams::Lwe, ToyParams::Rlwe,
 
 // Real noise enabled (see gate_bootstrap_test.cpp's Context). kst_params's
 // base must stay small here -- KeySwitch noise grows as N*t*(K-1) (see
-// noise.hpp), so K=256 blew past the decode margin; K=2 (binary) fixes it
-// -- ProductionParams::Kst is exactly that.
+// noise.hpp), so K=256 blows past the decode margin; ProductionParams::Kst
+// uses K=8.
 using Context2 = ParameterSet<ProductionParams::Lwe, ProductionParams::Rlwe,
                               ProductionParams::Decomp, ProductionParams::Kst>;
 

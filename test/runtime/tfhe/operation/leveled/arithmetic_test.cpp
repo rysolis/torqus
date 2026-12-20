@@ -39,8 +39,8 @@ struct ParameterSet {
 // NoisePolicy/VarianceNoisePolicy have no key-noise amplification term (no
 // coefficient multiplying a tracked bound/variance by n*N*B-scale factors,
 // unlike ExternalProduct/CMux/BlindRotate/KeySwitch), so any alpha is safe
-// here regardless of N -- Context2 uses the same 2^-25 as the paper's own
-// 128-bit N=1024 parameter (see gate_bootstrap_test.cpp) for consistency.
+// here regardless of N -- Context2 uses the TFHE library's alpha for
+// N=1024, 2^-25.
 using Context1 = ParameterSet<
     rlwe_params<trlwe_core_params<ModTorus<16>, 4>, noise_params<11>>>;
 using Context2 = ParameterSet<
