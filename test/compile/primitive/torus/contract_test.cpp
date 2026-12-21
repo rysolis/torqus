@@ -1,20 +1,7 @@
 #include "primitive/concept/convertible.hpp"
 #include "primitive/concept/primitive.hpp"
+#include "primitive/concept/torus.hpp"
 #include "primitive/torus.hpp"
-
-// dbl::Torus ====================
-static_assert(!primitive_concept<dbl::Torus>);
-
-static_assert(!std::convertible_to<dbl::Torus::raw_value_type, dbl::Torus>);
-static_assert(
-    explicitly_convertible_to_concept<dbl::Torus::raw_value_type, dbl::Torus>);
-
-static_assert(explicitly_convertible_to_concept<dbl::Torus, ModTorus<16>>);
-
-static_assert(!std::convertible_to<dbl::Torus::raw_value_type, ModTorus<16>>);
-static_assert(!explicitly_convertible_to_concept<dbl::Torus::raw_value_type,
-                                                 ModTorus<16>>);
-// ==================================
 
 // ModTorus<Q> ======================
 static_assert(primitive_concept<ModTorus<16>>);
@@ -23,7 +10,13 @@ static_assert(!std::convertible_to<ModTorus<16>::raw_value_type, ModTorus<16>>);
 static_assert(explicitly_convertible_to_concept<ModTorus<16>::raw_value_type,
                                                 ModTorus<16>>);
 
-static_assert(explicitly_convertible_to_concept<ModTorus<16>, dbl::Torus>);
+static_assert(explicitly_convertible_to_concept<ModTorus<16>, double>);
+static_assert(!explicitly_convertible_to_concept<double, ModTorus<16>>);
+
+static_assert(torus_concept<ModTorus<16>>);
+static_assert(torus_concept<const ModTorus<64>&>);
+static_assert(!torus_concept<uint32_t>);
+static_assert(!torus_concept<double>);
 
 // The default word is the narrowest that holds QBit.
 static_assert(std::same_as<ModTorus<32>::raw_value_type, uint32_t>);
@@ -46,5 +39,4 @@ static_assert(
     std::same_as<uint_for_t<ModTorus<64, uint64_t>>, BasicUInt<uint64_t>>);
 static_assert(
     std::same_as<uint_for_t<ModTorus<32, uint32_t>>, BasicUInt<uint32_t>>);
-static_assert(std::same_as<uint_for_t<dbl::Torus>, UInt>);
 // ==================================

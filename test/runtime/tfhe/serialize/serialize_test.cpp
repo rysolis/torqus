@@ -430,8 +430,6 @@ TEST(SerializeStdVectorTest, HugeCountThrowsWithoutAllocating) {
 // tag or reordered dimension fails to compile.
 static_assert(serialize::Serde<ModTorus<16, uint32_t>>::descriptor() ==
               std::array<uint32_t, 3>{1, 16, 4});
-static_assert(serialize::Serde<dbl::Torus>::descriptor() ==
-              std::array<uint32_t, 1>{2});
 static_assert(
     serialize::Serde<ModInt<(1ull << 40) + 7, uint64_t>>::descriptor() ==
     std::array<uint32_t, 4>{3, 7, 1u << 8, 8});

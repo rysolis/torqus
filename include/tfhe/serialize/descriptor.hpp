@@ -18,10 +18,10 @@ namespace serialize {
 // only in the opt-in envelope (envelope.hpp), never in the raw format.
 //
 // Tag values are part of the envelope format: never renumber or reuse one.
+// 2 is retired and must stay unused.
 // uint32_t because descriptors are written as u32 values.
 enum class TypeTag : uint32_t {  // NOLINT(performance-enum-size)
   ModTorus = 1,
-  DoubleTorus = 2,
   ModInt = 3,
   Vector = 16,
   Poly = 17,
@@ -65,11 +65,6 @@ struct scalar_descriptor;
 template <uint32_t QBit, typename Word>
 struct scalar_descriptor<ModTorus<QBit, Word>> {
   static constexpr auto value = head(TypeTag::ModTorus, QBit, sizeof(Word));
-};
-
-template <>
-struct scalar_descriptor<dbl::Torus> {
-  static constexpr auto value = head(TypeTag::DoubleTorus);
 };
 
 template <uint64_t P, typename Word>
