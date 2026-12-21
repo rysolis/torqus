@@ -19,9 +19,8 @@
 namespace serialize {
 
 // A secret key's encoding: each element (0 or 1) as a little-endian u32,
-// in order, independent of TORQUS_TORUS_BITS. Unencrypted, as other FHE
-// libraries save secret keys; encrypting it at rest is the application's
-// job.
+// in order. Unencrypted, as other FHE libraries save secret keys;
+// encrypting it at rest is the application's job.
 //
 // These are named functions rather than a Serde<SecretHolder>, so a
 // secret can never go out through to_bytes or a Transport by accident.

@@ -66,17 +66,11 @@ jobs:
     strategy:
       matrix:
         include:
-          - preset: gcc-debug-torus32
-            build_dir: build/gcc/debug-torus32
+          - preset: gcc-debug
+            build_dir: build/gcc/debug
 
-          - preset: clang-debug-torus32
-            build_dir: build/clang/debug-torus32
-
-          - preset: gcc-debug-torus64
-            build_dir: build/gcc/debug-torus64
-
-          - preset: clang-debug-torus64
-            build_dir: build/clang/debug-torus64
+          - preset: clang-debug
+            build_dir: build/clang/debug
 
     steps:
       - name: Checkout repository

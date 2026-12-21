@@ -10,8 +10,6 @@
 #include <iostream>
 #include <limits>
 
-#include "primitive/word.hpp"
-
 // An unsigned integer held in Word, multiplied into a Torus or ModInt of the
 // same Word (see uint_for_t). Values are residues modulo 2^w (w the bit
 // width of Word), so a negative digit -d is held as 2^w - d.
@@ -74,7 +72,7 @@ inline constexpr BasicUInt<Word> operator-(BasicUInt<Word> lhs,
   return lhs -= rhs;
 }
 
-using UInt = BasicUInt<torqus_default_word_t>;
+using UInt = BasicUInt<uint32_t>;
 
 // The BasicUInt that multiplies a T: one of T's own word when T is held in
 // an unsigned word (ModTorus, ModInt), UInt otherwise (dbl::Torus).

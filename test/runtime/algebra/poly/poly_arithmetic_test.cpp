@@ -68,12 +68,18 @@ TYPED_TEST(PolyArithmeticTest, FreeOperatorMinus_ReducesAcrossChunkAndTail) {
   EXPECT_EQ(expected, a - b);
 }
 
-// ModInt<0> is the "unbounded" case (no modulus reduction at all), kept
-// separate from the typed suite above since it has no raw_max() to anchor
-// the value pattern used there.
-TEST(PolyArithmeticModInt0Test,
-     OperatorPlusEqualsAndMinusEquals_UnboundedNoReduction) {
-  using T = ModInt<0>;
+// ModInt<0, Word> is the "unbounded" case (no modulus reduction at all),
+// kept separate from the typed suite above since it has no raw_max() to
+// anchor the value pattern used there.
+template <typename Word>
+class PolyArithmeticModInt0Test : public ::testing::Test {};
+
+using ModInt0Words = ::testing::Types<uint32_t, uint64_t>;
+TYPED_TEST_SUITE(PolyArithmeticModInt0Test, ModInt0Words);
+
+TYPED_TEST(PolyArithmeticModInt0Test,
+           OperatorPlusEqualsAndMinusEquals_UnboundedNoReduction) {
+  using T = ModInt<0, TypeParam>;
 
   Poly<T, 6> a{T(1), T(2), T(3), T(4), T(5), T(6)};
   Poly<T, 6> b{T(10), T(20), T(30), T(40), T(50), T(60)};

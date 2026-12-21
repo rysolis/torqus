@@ -34,6 +34,11 @@ named functions (see [Secret keys](#secret-keys)).
 | `ModInt<P, Word>` | `value()` as an unsigned `Word` | `sizeof(Word)` |
 | `dbl::Torus` | IEEE 754 binary64 bit pattern of `value()`, as a u64 | 8 |
 
+When `Word` is left out, `ModTorus<QBit>` is held in `uint32_t` for
+`QBit` ≤ 32 and in `uint64_t` otherwise, so `ModTorus<32>` is 4 bytes and
+`ModTorus<64>` is 8. `ModInt<P>` is held in `uint32_t` when `P` fits in
+it and in `uint64_t` otherwise.
+
 `ModTorus` values are written as stored (already reduced to `QBit`
 bits). On read, each raw value goes through the same constructor as
 `T(raw)`, so any bits above `QBit` are masked off rather than rejected.
@@ -179,8 +184,8 @@ save and load a `SecretHolder<SecretLength>`:
 |---|---|---|
 | element `[i]` for `i` in `0..SecretLength-1` | u32 | `0` or `1` |
 
-The length is `serialize::secret_size<SecretLength>()` = `4 * SecretLength` bytes, whatever
-`TORQUS_TORUS_BITS` is. There is no header and no encryption, as in
+The length is `serialize::secret_size<SecretLength>()` = `4 * SecretLength` bytes.
+There is no header and no encryption, as in
 other FHE libraries; protecting the file at rest is up to the
 application. `read_secret` rejects an element other than 0 or 1
 (`format_error`) and writes straight into the secret's locked,

@@ -29,17 +29,20 @@ using Ctx2 = ParameterSet<1024>;
 
 using TestContexts = ::testing::Types<TestConfig<Ctx1>, TestConfig<Ctx2>>;
 
-template <uint32_t Src_, uint32_t Dst_>
+template <uint32_t Src_, typename SrcWord_, uint32_t Dst_>
 struct RoundingParameterSet {
   static constexpr uint32_t Src = Src_;
+  using SrcWord = SrcWord_;
   static constexpr uint32_t Dst = Dst_;
 };
 
-using RoundingCtx1 = RoundingParameterSet<1u << 16, 2 * 4>;
-using RoundingCtx2 = RoundingParameterSet<0u, 2 * 1024>;
+using RoundingCtx1 = RoundingParameterSet<1u << 16, uint32_t, 2 * 4>;
+using RoundingCtx2 = RoundingParameterSet<0u, uint32_t, 2 * 1024>;
+using RoundingCtx3 = RoundingParameterSet<0u, uint64_t, 2 * 1024>;
 
 using RoundingTestContexts =
-    ::testing::Types<TestConfig<RoundingCtx1>, TestConfig<RoundingCtx2>>;
+    ::testing::Types<TestConfig<RoundingCtx1>, TestConfig<RoundingCtx2>,
+                     TestConfig<RoundingCtx3>>;
 
 }  // namespace modswitch_test
 
@@ -70,12 +73,12 @@ TYPED_TEST_SUITE(ModswitchRoundingTest, modswitch_test::RoundingTestContexts);
 TYPED_TEST(ModswitchRoundingTest, RoundingErrorBound) {
   constexpr uint32_t Src = TypeParam::context::Src;
   constexpr uint32_t Dst = TypeParam::context::Dst;
-  using Raw = typename ModInt<Src>::raw_value_type;
+  using SrcInt = ModInt<Src, typename TypeParam::context::SrcWord>;
+  using Raw = typename SrcInt::raw_value_type;
 
-  // Src == 0 stands in for a full-width modulus (2^32 or 2^64, depending
-  // on TORQUS_TORUS_BITS -- see ModInt's own "mod == 0 means natural
-  // wraparound" convention), so its span tracks Raw's own width rather
-  // than a hardcoded 32-bit span.
+  // Src == 0 stands in for a full-width modulus (2^32 or 2^64, see
+  // ModInt's own "mod == 0 means natural wraparound" convention), so its
+  // span tracks Raw's own width.
   constexpr double src_span =
       Src != 0 ? double(Src)
       : std::numeric_limits<Raw>::digits >= 64
@@ -85,14 +88,13 @@ TYPED_TEST(ModswitchRoundingTest, RoundingErrorBound) {
 
   // NOLINTNEXTLINE(bugprone-random-generator-seed)
   RandomGenerator<std::mt19937> eng{0};
-  std::uniform_int_distribution<Raw> dist(0u, ModInt<Src>::raw_max());
+  std::uniform_int_distribution<Raw> dist(0u, SrcInt::raw_max());
 
-  std::vector<Raw> raws = {0u, 1u, ModInt<Src>::raw_max() / 2,
-                           ModInt<Src>::raw_max()};
+  std::vector<Raw> raws = {0u, 1u, SrcInt::raw_max() / 2, SrcInt::raw_max()};
   for (int i = 0; i < 8; ++i) raws.push_back(dist(eng));
 
   for (Raw raw : raws) {
-    ModInt<Src> t(raw);
+    SrcInt t(raw);
     ModInt<Dst> switched = mod_switch<Dst>(t);
 
     double original = double(t.value()) / src_span;

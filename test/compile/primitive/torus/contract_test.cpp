@@ -24,6 +24,11 @@ static_assert(explicitly_convertible_to_concept<ModTorus<16>::raw_value_type,
                                                 ModTorus<16>>);
 
 static_assert(explicitly_convertible_to_concept<ModTorus<16>, dbl::Torus>);
+
+// The default word is the narrowest that holds QBit.
+static_assert(std::same_as<ModTorus<32>::raw_value_type, uint32_t>);
+static_assert(std::same_as<ModTorus<33>::raw_value_type, uint64_t>);
+static_assert(std::same_as<ModTorus<64>::raw_value_type, uint64_t>);
 // ==================================
 
 // BasicUInt * ModTorus ==============
