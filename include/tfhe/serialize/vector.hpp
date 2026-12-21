@@ -13,10 +13,9 @@
 namespace serialize {
 
 // A std::vector of any serializable T: the element count as a uint64_t
-// (little-endian), then each element's own encoding -- the same layout as
-// serde/bincode's encoding of a Rust Vec<T> (as TFHE-rs uses). Its length
-// depends on the count, so there is no byte_size(); from_bytes still
-// rejects trailing or missing bytes, and the envelope does not apply.
+// (little-endian), then each element's own encoding. Its length depends on
+// the count, so there is no byte_size(); from_bytes still rejects trailing
+// or missing bytes, and the envelope does not apply.
 template <typename T>
 struct Serde<std::vector<T>> {
   static void serialize(Writer& w, const std::vector<T>& values) {

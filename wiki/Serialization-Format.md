@@ -81,12 +81,10 @@ store the key as generated and prepare it after loading.
 |---|---|---|
 | `std::vector<T>` | the element count as a u64, then each element's encoding | `8 + count × size(T)` for fixed-length `T` |
 
-`T` can be any serializable type, including another `std::vector`. This
-is the same layout as serde/bincode's encoding of a Rust `Vec<T>`, as
-used by TFHE-rs. A `std::vector` has no `serialized_size` and can't be
-enveloped. On read, the count isn't trusted for allocation: elements
-are appended as they decode, so a corrupt count runs out of input and
-throws.
+`T` can be any serializable type, including another `std::vector`. A
+`std::vector` has no `serialized_size` and can't be enveloped. On read,
+the count isn't trusted for allocation: elements are appended as they
+decode, so a corrupt count runs out of input and throws.
 
 ### What the raw format can and cannot detect
 

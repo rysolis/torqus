@@ -24,8 +24,8 @@ struct RandomGenerator : public Engine {
 // getrandom(2)/urandom, macOS/BSD arc4random, Windows BCryptGenRandom).
 // This is how FHE libraries draw key and noise randomness: one OS seed
 // expanded by a cryptographic PRNG (SEAL: BLAKE2/SHAKE256, OpenFHE:
-// BLAKE2, TFHE-rs: AES-CTR), since asking the OS for every 32-bit sample
-// makes key generation several times slower on Linux.
+// BLAKE2), since asking the OS for every 32-bit sample makes key generation
+// several times slower on Linux.
 //
 // Words 12-13 of the ChaCha state hold a 64-bit block counter and words
 // 14-15 a 64-bit stream id, as in Bernstein's original ChaCha, so the
