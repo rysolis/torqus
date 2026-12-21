@@ -24,15 +24,16 @@ template <typename Params, typename Engine>
   requires trlwe_concept<Params> && decompose_concept<Params>
 TRGSW<typename Params::torus_type, Params::N, Params::l> encrypt(
     const std::shared_ptr<UInt::raw_value_type[]>& secret, Engine& eng,
-    const Poly<UInt, Params::N>& pt) {
+    const Poly<uint_for_t<typename Params::torus_type>, Params::N>& pt) {
   using Torus = typename Params::torus_type;
+  using TorusWord = typename Torus::raw_value_type;
   constexpr uint32_t N = Params::N;
   constexpr uint32_t B = Params::B;
   constexpr uint32_t Bbit = std::bit_width(B - 1);
   constexpr uint32_t l = Params::l;
 
   TRGSW<Torus, N, l> ct;
-  const Poly<UInt, N> secret_poly(secret.get(), secret.get() + N);
+  const Poly<uint_for_t<Torus>, N> secret_poly(secret.get(), secret.get() + N);
 
   for (size_t j = 0; j < l; ++j) {
     randomize(ct[j].a(), eng.get());
@@ -48,8 +49,7 @@ TRGSW<typename Params::torus_type, Params::N, Params::l> encrypt(
           gaussian_noise<Torus>(eng.get(), alpha_of<Params>::value);
     }
 
-    Torus m(static_cast<UInt::raw_value_type>(pt[0]),
-            UInt::raw_value_type{1} << (Bbit * (j + 1)));
+    Torus m(static_cast<TorusWord>(pt[0]), TorusWord{1} << (Bbit * (j + 1)));
 
     ct[j].a()[0] = static_cast<Torus>(ct[j].a()[0]) + m;
     ct[l + j].b()[0] = static_cast<Torus>(ct[l + j].b()[0]) + m;
@@ -68,8 +68,10 @@ template <typename Params, uint32_t PkSamples, typename Engine>
 TRGSW<typename Params::torus_type, Params::N, Params::l> public_encrypt(
     const PublicKey<TRGSW<typename Params::torus_type, Params::N, Params::l>,
                     PkSamples>& pk,
-    Engine& eng, const Poly<UInt, Params::N>& pt) {
+    Engine& eng,
+    const Poly<uint_for_t<typename Params::torus_type>, Params::N>& pt) {
   using Torus = typename Params::torus_type;
+  using TorusWord = typename Torus::raw_value_type;
   constexpr uint32_t B = Params::B;
   constexpr uint32_t Bbit = std::bit_width(B - 1);
   constexpr uint32_t l = Params::l;
@@ -83,8 +85,7 @@ TRGSW<typename Params::torus_type, Params::N, Params::l> public_encrypt(
   }
 
   for (size_t j = 0; j < l; ++j) {
-    Torus m(static_cast<UInt::raw_value_type>(pt[0]),
-            UInt::raw_value_type{1} << (Bbit * (j + 1)));
+    Torus m(static_cast<TorusWord>(pt[0]), TorusWord{1} << (Bbit * (j + 1)));
 
     ct[j].a()[0] = static_cast<Torus>(ct[j].a()[0]) + m;
     ct[l + j].b()[0] = static_cast<Torus>(ct[l + j].b()[0]) + m;

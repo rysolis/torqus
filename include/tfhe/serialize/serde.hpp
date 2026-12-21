@@ -35,10 +35,10 @@ struct Serde;
 // Every scalar primitive this library has (Torus, ModTorus<QBit>, ModInt,
 // ...) wraps exactly one raw_value_type and is constructible back from it
 // (see each type's own header under primitive/), so this single
-// specialization covers all of them without per-type duplication. UInt is
-// deliberately excluded (no .value()): it never appears inside a
-// ciphertext/key's own fields, only as a transient secret-bit scalar
-// during key generation, so it has nothing that needs to cross the wire.
+// specialization covers all of them without per-type duplication.
+// BasicUInt (UInt) is deliberately excluded (no .value()): it never appears
+// inside a ciphertext/key's own fields, only as a transient secret-bit or
+// digit scalar, so it has nothing that needs to cross the wire.
 template <typename T>
 concept scalar_serializable =
     requires(const T& t) {

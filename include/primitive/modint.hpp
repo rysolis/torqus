@@ -140,19 +140,22 @@ struct double_width<uint64_t> {
 
 }  // namespace modint_detail
 
-// The product is taken in twice Word's width, so it is reduced exactly for
-// any P, not only for P dividing 2^(bits of Word).
-template <uint64_t P, typename Word>
+// lhs is read as the integer in [0, 2^w) it holds (w the bit width of
+// LhsWord), so LhsWord need not be Word. The product is taken in twice Word's
+// width, so it is reduced exactly for any P, not only for P dividing
+// 2^(bits of Word).
+template <uint64_t P, typename Word, typename LhsWord>
 inline constexpr ModInt<P, Word> operator*(
-    UInt lhs, const ModInt<P, Word>& rhs) noexcept {
+    BasicUInt<LhsWord> lhs, const ModInt<P, Word>& rhs) noexcept {
   using Wide = typename modint_detail::double_width<Word>::type;
   constexpr Word mod = ModInt<P, Word>::mod;
 
-  const auto raw = static_cast<UInt::raw_value_type>(lhs);
+  const auto raw = static_cast<LhsWord>(lhs);
   if constexpr (mod == 0) {
     return ModInt<P, Word>(static_cast<Word>(raw) * rhs.value());
   } else {
-    const Wide prod = static_cast<Wide>(raw % mod) * rhs.value();
+    const Wide prod =
+        static_cast<Wide>(static_cast<Word>(raw % mod)) * rhs.value();
     return ModInt<P, Word>(static_cast<Word>(prod % mod));
   }
 }

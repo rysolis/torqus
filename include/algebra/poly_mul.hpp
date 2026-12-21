@@ -39,7 +39,7 @@ struct evaluated_or_self<T> {
 }  // namespace poly_mul_detail
 
 // How a polynomial multiplication scheme sums products of lhs polynomials
-// (Poly<UInt, N>) and rhs polynomials (Poly<Torus, N>):
+// (Poly<uint_for_t<Torus>, N>) and rhs polynomials (Poly<Torus, N>):
 //
 //   acc = 0
 //   acc += multiply(forward(lhs), forward(rhs))   (for each pair)
@@ -51,13 +51,15 @@ struct evaluated_or_self<T> {
 // (SchoolbookPolyMul) multiplies coefficient-form polynomials, and forward
 // and inverse here return their argument unchanged.
 //
-// lhs coefficients are small signed integers held in UInt as their residue
-// modulo 2^w (w the bit width of UInt): -3 is held as 2^w - 3. A forward
-// that maps them into a field of its own (e.g. an NTT modulus) has to read
-// values in the upper half of UInt as negative, or they are no longer small.
+// lhs coefficients are small signed integers held in a BasicUInt of Torus's
+// word as their residue modulo 2^w (w the bit width of that word): -3 is
+// held as 2^w - 3. A forward that maps them into a field of its own (e.g. an
+// NTT modulus) has to read values in the upper half of the word as negative,
+// or they are no longer small.
 template <typename PolyMul>
 struct poly_mul_traits {
-  // Whether PolyMul transforms a P (Poly<UInt, N> or Poly<Torus, N>).
+  // Whether PolyMul transforms a P (Poly<uint_for_t<Torus>, N> or
+  // Poly<Torus, N>).
   template <typename P>
   static constexpr bool transforms =
       requires(const P& p) { PolyMul::forward(p); };
@@ -88,10 +90,10 @@ struct poly_mul_traits {
     }
   }
 
-  // Whether summing `terms` products, each of a Poly<UInt, N> whose
-  // coefficients have absolute value at most lhs_bound and a Poly<Torus, N>,
-  // comes out right. A scheme whose sums can overflow (e.g. an NTT whose
-  // modulus is too small for them) provides can_accumulate with these
+  // Whether summing `terms` products, each of a Poly<uint_for_t<Torus>, N>
+  // whose coefficients have absolute value at most lhs_bound and a
+  // Poly<Torus, N>, comes out right. A scheme whose sums can overflow (e.g. an
+  // NTT whose modulus is too small for them) provides can_accumulate with these
   // template parameters; without it, any sum is taken to fit.
   template <typename Torus, uint32_t N, std::size_t terms,
             std::uint64_t lhs_bound>
@@ -118,7 +120,7 @@ struct poly_mul_traits {
   template <typename Torus, uint32_t N>
   using accumulator_type = typename poly_mul_detail::evaluated_or_self<
       std::remove_cvref_t<decltype(multiply(
-          forward(std::declval<const Poly<UInt, N>&>()),
+          forward(std::declval<const Poly<uint_for_t<Torus>, N>&>()),
           forward(std::declval<const Poly<Torus, N>&>())))>>::type;
 };
 
@@ -132,14 +134,14 @@ using poly_mul_accumulator_t =
 // Poly<Torus, N> or an expression evaluating to it.
 template <typename PolyMul, typename Torus, uint32_t N>
 concept poly_mul_concept =
-    requires(const Poly<UInt, N>& lhs, const Poly<Torus, N>& rhs) {
+    requires(const Poly<uint_for_t<Torus>, N>& lhs, const Poly<Torus, N>& rhs) {
       poly_mul_traits<PolyMul>::multiply(
           poly_mul_traits<PolyMul>::forward(lhs),
           poly_mul_traits<PolyMul>::forward(rhs));
     } &&
     std::default_initializable<poly_mul_accumulator_t<PolyMul, Torus, N>> &&
     requires(poly_mul_accumulator_t<PolyMul, Torus, N>& acc,
-             const Poly<UInt, N>& lhs, const Poly<Torus, N>& rhs) {
+             const Poly<uint_for_t<Torus>, N>& lhs, const Poly<Torus, N>& rhs) {
       acc += poly_mul_traits<PolyMul>::multiply(
           poly_mul_traits<PolyMul>::forward(lhs),
           poly_mul_traits<PolyMul>::forward(rhs));

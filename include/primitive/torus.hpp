@@ -228,19 +228,18 @@ inline constexpr dbl::Torus operator-(dbl::Torus lhs,
   return lhs -= rhs;
 }
 
-inline constexpr dbl::Torus operator*(UInt lhs,
+template <typename Word>
+inline constexpr dbl::Torus operator*(BasicUInt<Word> lhs,
                                       const dbl::Torus& rhs) noexcept {
-  return dbl::Torus(
-      static_cast<double>(static_cast<UInt::raw_value_type>(lhs)) *
-      rhs.value());
+  return dbl::Torus(static_cast<double>(static_cast<Word>(lhs)) * rhs.value());
 }
 
+// lhs is a residue modulo 2^w of the same word as rhs, so the product is
+// exact modulo 2^QBit; a BasicUInt of another word does not match.
 template <uint32_t QBit, typename Word>
 inline constexpr ModTorus<QBit, Word> operator*(
-    UInt lhs, const ModTorus<QBit, Word>& rhs) noexcept {
-  return ModTorus<QBit, Word>(
-      static_cast<typename ModTorus<QBit, Word>::raw_value_type>(lhs) *
-      rhs.value());
+    BasicUInt<Word> lhs, const ModTorus<QBit, Word>& rhs) noexcept {
+  return ModTorus<QBit, Word>(static_cast<Word>(lhs) * rhs.value());
 }
 
 template <uint32_t QBit, typename Word>

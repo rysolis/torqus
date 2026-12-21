@@ -4,6 +4,7 @@
 #ifndef ALGEBRA_UTILITY_RANDOMIZE_HPP
 #define ALGEBRA_UTILITY_RANDOMIZE_HPP
 
+#include <cmath>
 #include <concepts>
 #include <cstdint>
 #include <random>
@@ -15,16 +16,14 @@
 template <typename T>
 struct default_distribution;
 
-template <uint32_t QBit>
-struct default_distribution<ModTorus<QBit>> {
-  using type =
-      std::uniform_int_distribution<typename ModTorus<QBit>::raw_value_type>;
+template <uint32_t QBit, typename Word>
+struct default_distribution<ModTorus<QBit, Word>> {
+  using type = std::uniform_int_distribution<Word>;
 };
 
-template <uint64_t P>
-struct default_distribution<ModInt<P>> {
-  using type =
-      std::uniform_int_distribution<typename ModInt<P>::raw_value_type>;
+template <uint64_t P, typename Word>
+struct default_distribution<ModInt<P, Word>> {
+  using type = std::uniform_int_distribution<Word>;
 };
 
 template <typename T>
@@ -51,16 +50,23 @@ inline Container randomize(Engine& eng) {
   return container;
 }
 
-// Samples a single Gaussian(0, alpha^2) error and rounds it onto the torus.
-// Goes through dbl::Torus (canonical representative in [0, 1), already
-// reduced mod 1 by its constructor) so it works uniformly for any
-// torus_concept Torus -- ModTorus<QBit> included, via its existing
-// dbl::Torus -> ModTorus<QBit> conversion -- without a separate rounding
-// path per representation.
+// Samples a single Gaussian(0, alpha^2) error and rounds it to the nearest
+// point of Torus, as TFHE-rs's from_torus does: x - round(x) is taken into
+// [-1/2, 1/2), scaled by 2^qbit and rounded as a signed integer, whose
+// residue modulo 2^qbit is the result. A negative error keeps the precision
+// of a positive one.
 template <torus_concept Torus, typename Engine>
+  requires requires { Torus::qbit; }
 inline Torus gaussian_noise(Engine& eng, double alpha) {
   std::normal_distribution<double> dist(0.0, alpha);
-  return static_cast<Torus>(dbl::Torus(dist(eng)));
+  const double x = dist(eng);
+  double r = x - std::round(x);
+  if (r >= 0.5) {
+    r -= 1.0;
+  }
+  const double scaled =
+      std::round(std::ldexp(r, static_cast<int>(Torus::qbit)));
+  return Torus(static_cast<int64_t>(scaled));
 }
 
 #endif  // ALGEBRA_UTILITY_RANDOMIZE_HPP

@@ -14,9 +14,11 @@
 #include "tfhe/encryptor.hpp"
 #include "tfhe/feature.hpp"
 #include "tfhe/key_generation.hpp"
+#include "tfhe/operation/bootstrap/gate_bootstrap.hpp"
 #include "tfhe/params.hpp"
 #include "tfhe/secret_key.hpp"
 #include "tfhe/utility/random_generator.hpp"
+#include "tfhe/utility/testvector.hpp"
 
 // encode<N>/decode<N> (buffer.hpp) are plain byte-array<->integer
 // conversion, no stream involved -- checked directly here rather than
@@ -55,8 +57,14 @@ using Ctx2 = ParameterSet<lwe_params<tlwe_core_params<ModTorus<32>, 20>>,
                           rlwe_params<trlwe_core_params<ModTorus<32>, 128>>,
                           dcp_params<256, 2>, kst_params<256, 2>>;
 
-using TestContexts =
-    ::testing::Types<TestConfig<Ctx1>, TestConfig<Ctx2, false>>;
+// A 32-bit Torus Lwe with a 64-bit Torus Rlwe (issue #83).
+using Ctx3 =
+    ParameterSet<lwe_params<tlwe_core_params<ModTorus<32>, 20>>,
+                 rlwe_params<trlwe_core_params<ModTorus<64, uint64_t>, 128>>,
+                 dcp_params<4096, 3>, kst_params<16, 5>>;
+
+using TestContexts = ::testing::Types<TestConfig<Ctx1>, TestConfig<Ctx2, false>,
+                                      TestConfig<Ctx3, false>>;
 
 }  // namespace serialize_test
 
@@ -127,6 +135,42 @@ TYPED_TEST(SerializeRoundtripTest, BootstrapKeyAndKeySwitchKey) {
   auto ksk_bytes = serialize::to_bytes(ksk);
   auto ksk_back = serialize::from_bytes<decltype(ksk)>(ksk_bytes);
   EXPECT_EQ(ksk_bytes, serialize::to_bytes(ksk_back));
+}
+
+// GateBootstrap's output is a ciphertext under the Rlwe key, in Rlwe's
+// Torus. It round-trips, and a deserialized bootstrap key gives the same
+// output.
+TYPED_TEST(SerializeRoundtripTest, BootstrapOutput) {
+  using Lwe = typename TestFixture::Lwe;
+  using Rlwe = typename TestFixture::Rlwe;
+  using Decomp = typename TestFixture::Decomp;
+  using Torus = typename Lwe::torus_type;
+  using rTorus = typename Rlwe::torus_type;
+  using Bootstrap = tfhe::bootstrap::GateBootstrap<Lwe, Rlwe, Decomp>;
+  using RlweParams = ParamsPack<Rlwe, Decomp>;
+
+  SecretKey<Lwe> lwe_key(this->eng_);
+  SecretKey<RlweParams> rlwe_key(this->eng_);
+  auto bk =
+      generate_bootstrap_key<Lwe, Rlwe, Decomp>(lwe_key, rlwe_key, this->eng_);
+  Encryptor<SecretKey<Lwe>, RandomGenerator<std::mt19937>> encryptor(
+      lwe_key, this->eng_);
+  Decryptor<RlweParams> decryptor(rlwe_key);
+
+  const rTorus mu(1u, 4u);
+  TRLWE<rTorus, Rlwe::N> tv;
+  tv.b() = testvector::generate<rTorus, Rlwe::N>(rTorus(mu.value() >> 1u));
+  auto ct = encryptor.encrypt(Torus(1u, 2u));
+  auto out = Bootstrap::exec_impl(mu, tv, ct, bk);
+
+  auto bytes = serialize::to_bytes(out);
+  auto back = serialize::from_bytes<decltype(out)>(bytes);
+  EXPECT_EQ(bytes, serialize::to_bytes(back));
+  EXPECT_EQ(decryptor.decrypt(out), decryptor.decrypt(back));
+
+  auto bk_back = serialize::from_bytes<decltype(bk)>(serialize::to_bytes(bk));
+  EXPECT_EQ(bytes,
+            serialize::to_bytes(Bootstrap::exec_impl(mu, tv, ct, bk_back)));
 }
 
 // write(ostream&, ...)/read<T>(istream&) (#51) against std::ostringstream/
