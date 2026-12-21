@@ -51,10 +51,9 @@ inline Container randomize(Engine& eng) {
 }
 
 // Samples a single Gaussian(0, alpha^2) error and rounds it to the nearest
-// point of Torus, as TFHE-rs's from_torus does: x - round(x) is taken into
-// [-1/2, 1/2), scaled by 2^qbit and rounded as a signed integer, whose
-// residue modulo 2^qbit is the result. A negative error keeps the precision
-// of a positive one.
+// point of Torus: x - round(x) is taken into [-1/2, 1/2), scaled by 2^qbit
+// and rounded as a signed integer, whose residue modulo 2^qbit is the
+// result. A negative error keeps the precision of a positive one.
 template <torus_concept Torus, typename Engine>
   requires requires { Torus::qbit; }
 inline Torus gaussian_noise(Engine& eng, double alpha) {
