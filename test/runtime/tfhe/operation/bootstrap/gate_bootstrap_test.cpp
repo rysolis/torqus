@@ -53,13 +53,11 @@ using ToyContext =
 using Context = ParameterSet<ProductionParams::Lwe, ProductionParams::Rlwe,
                              ProductionParams::Decomp>;
 
-// A 32-bit Torus Lwe bootstrapped to a 64-bit Torus Rlwe (issue #83): in a
-// TORQUS_TORUS_BITS=32 build the Rlwe side is the only one held in 64-bit
-// words.
+// A 32-bit Torus Lwe bootstrapped to a 64-bit Torus Rlwe (issue #83): the
+// Lwe side is held in 32-bit words and the Rlwe side in 64-bit words.
 using MixedWidthContext = ParameterSet<
     lwe_params<tlwe_core_params<ModTorus<32>, 64>, noise_params<20>>,
-    rlwe_params<trlwe_core_params<ModTorus<64, uint64_t>, 256>,
-                noise_params<48>>,
+    rlwe_params<trlwe_core_params<ModTorus<64>, 256>, noise_params<48>>,
     dcp_params<4096, 3>>;
 
 using TestContexts =

@@ -20,7 +20,7 @@
 // Word once, at a point where P is a compile-time constant, so every
 // other member keeps operating in plain Word arithmetic exactly as
 // before.
-template <uint64_t P, typename Word = torqus_default_word_t>
+template <uint64_t P, typename Word = modint_default_word_t<P>>
 class ModInt {
  public:
   using raw_value_type = Word;

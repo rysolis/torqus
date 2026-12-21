@@ -122,11 +122,6 @@ These apply to both ways above; pass them at configure time, e.g.
 - **`TFHE_ENABLE_NOISE`** (default `ON`): `encrypt()` samples real Gaussian
   noise for parameter sets that opt in via `noise_params<AlphaBits>`
   (`tfhe/params.hpp`). Set `OFF` to make every ciphertext exact.
-- **`TORQUS_TORUS_BITS`** (`32` or `64`, default `32`): the default word
-  width of `UInt` and `ModTorus` (see [Build options](README.md#build-options)).
-  CI builds and tests both widths with the `*-debug-torus32` and
-  `*-debug-torus64` presets; any other preset accepts
-  `-DTORQUS_TORUS_BITS=64` too.
 
 ## Performance & Concurrency
 

@@ -17,3 +17,9 @@ static_assert(explicitly_convertible_to_concept<
 // Any modulus that fits in Word is accepted.
 static_assert(primitive_concept<ModInt<0xFFFFFFFFu, uint32_t>>);
 static_assert(primitive_concept<ModInt<0xFFFFFFFFFFFFFFFFu, uint64_t>>);
+
+// The default word is the narrowest that holds P.
+static_assert(std::same_as<ModInt<7>::raw_value_type, uint32_t>);
+static_assert(std::same_as<ModInt<0xFFFFFFFFu>::raw_value_type, uint32_t>);
+static_assert(
+    std::same_as<ModInt<uint64_t{1} << 32>::raw_value_type, uint64_t>);

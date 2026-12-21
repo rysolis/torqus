@@ -37,7 +37,7 @@ class TorusBase {
   TorusBase() = default;
 };
 
-template <uint32_t QBit, typename Word = torqus_default_word_t>
+template <uint32_t QBit, typename Word = torus_default_word_t<QBit>>
 class ModTorus;
 
 namespace dbl {

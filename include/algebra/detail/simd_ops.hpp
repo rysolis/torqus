@@ -60,8 +60,7 @@ struct simd_ops<ModInt<P, Word>> {
   using raw_value_type = Word;
 
   // The hardware Lane strategies (simd_lane.hpp) only operate on uint32_t
-  // elements today, so a 64-bit Word (see primitive/word.hpp's
-  // TORQUS_TORUS_BITS=64 configuration) always takes the scalar tail loop
+  // elements today, so a 64-bit Word always takes the scalar tail loop
   // below -- no vectorized fast path yet for that width. `is_same_v` (not
   // sizeof) is checked directly so this is decided purely at compile time,
   // letting an `if constexpr(false)` branch below skip instantiating the

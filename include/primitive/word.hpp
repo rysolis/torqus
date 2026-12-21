@@ -5,24 +5,28 @@
 #define PRIMITIVE_WORD_HPP
 
 #include <cstdint>
+#include <limits>
+#include <type_traits>
 
-#ifndef TORQUS_TORUS_BITS
-#define TORQUS_TORUS_BITS 32
-#endif
+// The word a ModTorus<QBit> is held in when its Word is not named: the
+// narrower of uint32_t and uint64_t that holds QBit bits.
+template <uint32_t QBit>
+using torus_default_word_t =
+    std::conditional_t<(QBit <= 32), uint32_t, uint64_t>;
 
-#if TORQUS_TORUS_BITS != 32 && TORQUS_TORUS_BITS != 64
-#error "TORQUS_TORUS_BITS must be 32 or 64"
-#endif
+// The word a ModInt<P> is held in when its Word is not named: uint32_t if P
+// fits in it, uint64_t otherwise. P == 0 means wraparound at Word's own
+// width, so it has no default.
+template <uint64_t P>
+struct modint_default_word {
+  static_assert(P != 0,
+                "ModInt<0, Word> wraps at Word's own width, so Word must be "
+                "named");
+  using type = std::conditional_t<(P <= std::numeric_limits<uint32_t>::max()),
+                                  uint32_t, uint64_t>;
+};
 
-// The default raw storage word for UInt and ModTorus<QBit, Word>, selected
-// by the TORQUS_TORUS_BITS CMake option (see CMakeLists.txt). Naming a
-// wider or narrower Word explicitly at a given ModTorus<QBit, Word>
-// instantiation always overrides this default -- this only decides what
-// happens when a caller doesn't ask.
-#if TORQUS_TORUS_BITS == 64
-using torqus_default_word_t = uint64_t;
-#else
-using torqus_default_word_t = uint32_t;
-#endif
+template <uint64_t P>
+using modint_default_word_t = typename modint_default_word<P>::type;
 
 #endif  // PRIMITIVE_WORD_HPP

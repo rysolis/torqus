@@ -12,22 +12,26 @@ struct Ctx2 {
   using modint_type = ModInt<12289>;
 };
 
-struct Ctx3 {
-  // Largest modulus whose operator+= needs no carry check.
-  using modint_type =
-      ModInt<(std::numeric_limits<torqus_default_word_t>::max() >> 1) + 1>;
+// Largest modulus whose operator+= needs no carry check.
+template <typename Word>
+struct NoCarryCtx {
+  using modint_type = ModInt<(std::numeric_limits<Word>::max() >> 1) + 1, Word>;
 };
-struct Ctx4 {
-  // Largest prime below 2^32, or the Goldilocks prime 2^64 - 2^32 + 1.
+// Largest prime below 2^32, or the Goldilocks prime 2^64 - 2^32 + 1.
+template <typename Word>
+struct PrimeCtx {
   using modint_type =
-      ModInt<sizeof(torqus_default_word_t) == 8 ? 0xFFFFFFFF00000001u
-                                                : 4294967291u>;
+      ModInt<sizeof(Word) == 8 ? 0xFFFFFFFF00000001u : 4294967291u, Word>;
 };
-struct Ctx5 {
-  using modint_type = ModInt<std::numeric_limits<torqus_default_word_t>::max()>;
+template <typename Word>
+struct WordMaxCtx {
+  using modint_type = ModInt<std::numeric_limits<Word>::max(), Word>;
 };
 
-using TestContexts = ::testing::Types<Ctx1, Ctx2, Ctx3, Ctx4, Ctx5>;
+using TestContexts =
+    ::testing::Types<Ctx1, Ctx2, NoCarryCtx<uint32_t>, NoCarryCtx<uint64_t>,
+                     PrimeCtx<uint32_t>, PrimeCtx<uint64_t>,
+                     WordMaxCtx<uint32_t>, WordMaxCtx<uint64_t>>;
 }  // namespace modint_arithmetic_test
 
 template <typename Ctx>
