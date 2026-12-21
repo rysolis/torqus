@@ -32,7 +32,6 @@ named functions (see [Secret keys](#secret-keys)).
 |---|---|---|
 | `ModTorus<QBit, Word>` | `value()` as an unsigned `Word` | `sizeof(Word)` |
 | `ModInt<P, Word>` | `value()` as an unsigned `Word` | `sizeof(Word)` |
-| `dbl::Torus` | IEEE 754 binary64 bit pattern of `value()`, as a u64 | 8 |
 
 When `Word` is left out, `ModTorus<QBit>` is held in `uint32_t` for
 `QBit` ≤ 32 and in `uint64_t` otherwise, so `ModTorus<32>` is 4 bytes and
@@ -99,8 +98,7 @@ fixed-length `T` it first checks that the length is exactly
 length, so it can't catch them:
 
 - different `QBit` with the same `Word` (e.g. `ModTorus<16, uint32_t>`
-  and `ModTorus<32, uint32_t>`), or `ModTorus<64, uint64_t>` and
-  `dbl::Torus`;
+  and `ModTorus<32, uint32_t>`);
 - dimensions whose products happen to match.
 
 The stream `read<T>` doesn't check the length at all, since more data
@@ -134,7 +132,6 @@ recursive and ends at a scalar.
 | Type | Descriptor |
 |---|---|
 | `ModTorus<QBit, Word>` | `1, QBit, sizeof(Word)` |
-| `dbl::Torus` | `2` |
 | `ModInt<P, Word>` | `3, P & 0xffffffff, P >> 32, sizeof(Word)` |
 | `Vector<T, Size>` | `16, Size,` descriptor of `T` |
 | `Poly<T, Size>` | `17, Size,` descriptor of `T` |
@@ -145,6 +142,8 @@ recursive and ends at a scalar.
 | `BootstrapKey<Torus, N, l, n, PolyMul>` (prepared) | `48, N, l, n,` descriptor of `RowPoly` |
 | `KeySwitchKey<Torus, n, t, m>` | `49, n, t, m,` descriptor of `Torus` |
 | `PublicKey<Ciphertext, PkSamples>` | `50, PkSamples,` descriptor of `Ciphertext` |
+
+Tag `2` is retired: no type uses it, and it is never given to a new one.
 
 A ciphertext or key descriptor names only its own dimensions and its
 `Torus`. Its nested parts (the TRLWE rows inside a TRGSW, for example)

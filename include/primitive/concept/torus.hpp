@@ -4,14 +4,19 @@
 #ifndef PRIMITIVE_TORUS_CONCEPT_HPP
 #define PRIMITIVE_TORUS_CONCEPT_HPP
 
-#include <concepts>
+#include <cstdint>
+#include <type_traits>
+
+template <uint32_t QBit, typename Word>
+class ModTorus;
+
+template <typename T>
+inline constexpr bool is_mod_torus_v = false;
+
+template <uint32_t QBit, typename Word>
+inline constexpr bool is_mod_torus_v<ModTorus<QBit, Word>> = true;
 
 template <typename Torus>
-class TorusBase;
-
-template <typename Torus>
-concept torus_concept =
-    std::derived_from<std::remove_cvref_t<Torus>,
-                      TorusBase<std::remove_cvref_t<Torus>>>;
+concept torus_concept = is_mod_torus_v<std::remove_cvref_t<Torus>>;
 
 #endif  // PRIMITIVE_TORUS_CONCEPT_HPP

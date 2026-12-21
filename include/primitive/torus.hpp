@@ -4,6 +4,7 @@
 #ifndef PRIMITIVE_TORUS_HPP
 #define PRIMITIVE_TORUS_HPP
 
+#include <algorithm>
 #include <cmath>
 #include <concepts>
 #include <cstdint>
@@ -13,81 +14,8 @@
 #include "primitive/uint.hpp"
 #include "primitive/word.hpp"
 
-/**
- * \brief Base class for torus types.
- *
- * Defines common operations for Torus and ModTorus
- * using the CRTP mixin pattern.
- */
-template <typename Derived>
-class TorusBase {
- public:
-  friend Derived;
-  constexpr const Derived& self() const {
-    return static_cast<const Derived&>(*this);
-  }
-
-  constexpr Derived& self() { return static_cast<Derived&>(*this); }
-
-  friend std::ostream& operator<<(std::ostream& os, const TorusBase& t) {
-    return os << t.self().value();
-  }
-
- private:
-  TorusBase() = default;
-};
-
 template <uint32_t QBit, typename Word = torus_default_word_t<QBit>>
 class ModTorus;
-
-namespace dbl {
-
-/**
- * \brief Represents the discrete torus $(1/q)\mathbb{R}/\mathbb{Z}$.
- *
- * The canonical representative is taken in the interval [0, 1).
- */
-class Torus : public TorusBase<Torus> {
- public:
-  using value_type = Torus;
-  using raw_value_type = double;
-
-  explicit Torus() noexcept = default;
-
-  template <std::floating_point Raw>
-    requires std::convertible_to<Raw, raw_value_type>
-  constexpr explicit Torus(Raw raw = 0.0) noexcept
-      : value_(static_cast<raw_value_type>(raw) -
-               std::floor(static_cast<raw_value_type>(raw))) {}
-
-  static constexpr raw_value_type raw_min() { return 0.0; }
-  static constexpr raw_value_type raw_max() { return 1.0; }
-
-  template <uint32_t QBit, typename Word>
-  constexpr explicit operator ModTorus<QBit, Word>() const noexcept;
-
-  constexpr explicit operator raw_value_type() const noexcept { return value_; }
-  constexpr raw_value_type value() const noexcept { return value_; }
-
-  bool operator==(const Torus& other) const noexcept;
-
-  constexpr Torus& operator+=(const Torus& other) noexcept {
-    value_ += other.value_;
-    value_ -= std::floor(value_);
-    return *this;
-  }
-
-  constexpr Torus& operator-=(const Torus& other) noexcept {
-    value_ -= other.value_;
-    value_ -= std::floor(value_);
-    return *this;
-  }
-
- private:
-  raw_value_type value_ = 0;
-};
-
-}  // namespace dbl
 
 /**
  * \brief Represents the integer torus $\hat{\mathbb{T}}$.
@@ -97,7 +25,7 @@ class Torus : public TorusBase<Torus> {
  * $\hat{\mathbb{T}} \ni c \sim q \cdot t \in (1/q)\mathbb{R}/\mathbb{Z}$.
  */
 template <uint32_t QBit, typename Word>
-class ModTorus : public TorusBase<ModTorus<QBit, Word>> {
+class ModTorus {
  public:
   using value_type = ModTorus;
   using raw_value_type = Word;
@@ -150,7 +78,6 @@ class ModTorus : public TorusBase<ModTorus<QBit, Word>> {
     return static_cast<raw_value_type>(-1) & mask();
   }
 
-  constexpr explicit operator dbl::Torus() const noexcept;
   constexpr explicit operator double() const noexcept {
     return static_cast<double>(value_) / std::pow(2., qbit);
   }
@@ -159,7 +86,7 @@ class ModTorus : public TorusBase<ModTorus<QBit, Word>> {
   constexpr raw_value_type value() const noexcept { return value_; }
 
   bool operator==(const ModTorus& other) const noexcept {
-    return this->self().value() == other.value();
+    return value_ == other.value_;
   }
 
   constexpr ModTorus& operator+=(const ModTorus& other) noexcept {
@@ -180,22 +107,13 @@ class ModTorus : public TorusBase<ModTorus<QBit, Word>> {
            (std::numeric_limits<raw_value_type>::digits - qbit);
   }
 
+  friend std::ostream& operator<<(std::ostream& os, const ModTorus& t) {
+    return os << t.value_;
+  }
+
  private:
   raw_value_type value_ = 0;
 };
-
-template <uint32_t QBit, typename Word>
-inline constexpr dbl::Torus::operator ModTorus<QBit, Word>() const noexcept {
-  return ModTorus<QBit, Word>(
-      static_cast<typename ModTorus<QBit, Word>::raw_value_type>(
-          std::pow(2., ModTorus<QBit, Word>::qbit) * this->value()));
-}
-
-template <uint32_t QBit, typename Word>
-inline constexpr ModTorus<QBit, Word>::operator dbl::Torus() const noexcept {
-  return dbl::Torus(static_cast<dbl::Torus::raw_value_type>(this->value()) /
-                    std::pow(2., ModTorus<QBit, Word>::qbit));
-}
 
 // ModTorus counterpart to tfhe/math/modswitch.hpp's own mod_switch for
 // ModInt -- same shift-and-round. DstModTorus is the only explicit
@@ -216,22 +134,6 @@ inline constexpr DstModTorus mod_switch(const SrcModTorus& t) {
     constexpr uint64_t half = uint64_t{1} << (drop - 1);
     return DstModTorus(static_cast<DstWord>((raw + half) >> drop));
   }
-}
-
-inline constexpr dbl::Torus operator+(dbl::Torus lhs,
-                                      const dbl::Torus& rhs) noexcept {
-  return lhs += rhs;
-}
-
-inline constexpr dbl::Torus operator-(dbl::Torus lhs,
-                                      const dbl::Torus& rhs) noexcept {
-  return lhs -= rhs;
-}
-
-template <typename Word>
-inline constexpr dbl::Torus operator*(BasicUInt<Word> lhs,
-                                      const dbl::Torus& rhs) noexcept {
-  return dbl::Torus(static_cast<double>(static_cast<Word>(lhs)) * rhs.value());
 }
 
 // lhs is a residue modulo 2^w of the same word as rhs, so the product is
@@ -260,24 +162,14 @@ inline constexpr ModTorus<QBit, Word> operator-(
   return ModTorus<QBit, Word>{} - x;
 }
 
-inline constexpr double infinity_norm(const dbl::Torus& torus) {
-  double tmp = static_cast<double>(torus);
-  return std::min(tmp, 1 - tmp);
-}
-
+// The distance from t to 0 on the torus, min(v, 2^QBit - v) * 2^-QBit for
+// t's raw value v. The distance is taken in Word, so it is exact before the
+// one conversion to double.
 template <uint32_t QBit, typename Word>
-inline constexpr double infinity_norm(const ModTorus<QBit, Word>& mod_torus) {
-  typename dbl::Torus::raw_value_type tmp =
-      dbl::Torus::raw_value_type(static_cast<dbl::Torus>(mod_torus));
-  return std::min(tmp, 1 - tmp);
-}
-
-// Torus::operator== depends on infinity_norm, which is defined in
-// utility.hpp, so we define it here to avoid circular dependency
-inline bool dbl::Torus::operator==(const dbl::Torus& other) const noexcept {
-  const double eps = 1e-9;
-  double norm = infinity_norm((*this) - other);
-  return norm < eps;
+inline constexpr double infinity_norm(const ModTorus<QBit, Word>& t) {
+  const Word v = t.value();
+  const Word neg = static_cast<Word>(-v) & ModTorus<QBit, Word>::mask();
+  return static_cast<double>(ModTorus<QBit, Word>(std::min(v, neg)));
 }
 
 #endif  // PRIMITIVE_TORUS_HPP

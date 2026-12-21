@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include <cmath>
 #include <vector>
 
 #include "primitive/torus.hpp"
@@ -107,4 +108,18 @@ TYPED_TEST(ModTorusArithmeticTest, SubtractionAssignmentCorrectness) {
                static_cast<typename Torus::raw_value_type>(tc.rhs)) &
                   Torus::mask());
   }
+}
+// The distance to 0 is exact down to one step of 2^-qbit, on either side of
+// 0, also for a 64-bit torus.
+TYPED_TEST(ModTorusArithmeticTest, InfinityNormResolvesOneStep) {
+  using Torus = typename TypeParam::torus_type;
+  using Raw = typename Torus::raw_value_type;
+  const double step = std::ldexp(1.0, -static_cast<int>(Torus::qbit));
+
+  EXPECT_EQ(0.0, infinity_norm(Torus(0)));
+  EXPECT_EQ(step, infinity_norm(Torus(1)));
+  EXPECT_EQ(step, infinity_norm(Torus(Torus::raw_max())));
+  EXPECT_EQ(step, infinity_norm(Torus(0) - Torus(1)));
+  EXPECT_EQ(2 * step, infinity_norm(Torus(Torus::raw_max() - 1)));
+  EXPECT_EQ(0.5, infinity_norm(Torus(Raw{1} << (Torus::qbit - 1))));
 }

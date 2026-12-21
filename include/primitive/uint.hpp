@@ -74,12 +74,10 @@ inline constexpr BasicUInt<Word> operator-(BasicUInt<Word> lhs,
 
 using UInt = BasicUInt<uint32_t>;
 
-// The BasicUInt that multiplies a T: one of T's own word when T is held in
-// an unsigned word (ModTorus, ModInt), UInt otherwise (dbl::Torus).
+// The BasicUInt that multiplies a T held in an unsigned word (ModTorus,
+// ModInt): one of T's own word.
 template <typename T>
-struct uint_for {
-  using type = UInt;
-};
+struct uint_for;
 
 template <typename T>
   requires std::unsigned_integral<typename T::raw_value_type>

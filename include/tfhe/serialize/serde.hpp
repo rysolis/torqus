@@ -32,8 +32,8 @@ namespace serialize {
 template <typename T>
 struct Serde;
 
-// Every scalar primitive this library has (Torus, ModTorus<QBit>, ModInt,
-// ...) wraps exactly one raw_value_type and is constructible back from it
+// Every scalar primitive this library has (ModTorus<QBit>, ModInt, ...)
+// wraps exactly one raw_value_type and is constructible back from it
 // (see each type's own header under primitive/), so this single
 // specialization covers all of them without per-type duplication.
 // BasicUInt (UInt) is deliberately excluded (no .value()): it never appears
@@ -46,8 +46,7 @@ concept scalar_serializable =
       { t.value() } -> std::same_as<typename T::raw_value_type>;
     } &&
     (std::same_as<typename T::raw_value_type, uint32_t> ||
-     std::same_as<typename T::raw_value_type, uint64_t> ||
-     std::same_as<typename T::raw_value_type, double>) &&
+     std::same_as<typename T::raw_value_type, uint64_t>) &&
     std::constructible_from<T, typename T::raw_value_type>;
 
 template <scalar_serializable T>
@@ -60,24 +59,14 @@ struct Serde<T> {
   }
 
   static void serialize(Writer& w, const T& value) {
-    if constexpr (std::same_as<Raw, double>) {
-      w.write(std::bit_cast<uint64_t>(value.value()));
-    } else {
-      w.write(value.value());  // Raw is uint32_t or uint64_t; overload
-                               // resolution picks the matching write().
-    }
+    w.write(value.value());  // Raw is uint32_t or uint64_t; overload
+                             // resolution picks the matching write().
   }
 
   static T deserialize(Reader& r) {
-    if constexpr (std::same_as<Raw, double>) {
-      uint64_t bits;
-      r.read(bits);
-      return T(std::bit_cast<double>(bits));
-    } else {
-      Raw v;
-      r.read(v);
-      return T(v);
-    }
+    Raw v;
+    r.read(v);
+    return T(v);
   }
 };
 
