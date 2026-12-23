@@ -4,6 +4,7 @@
 #ifndef PRIMITIVE_MODINT_HPP
 #define PRIMITIVE_MODINT_HPP
 
+#include <cassert>
 #include <concepts>
 #include <cstdint>
 #include <iostream>
@@ -56,6 +57,15 @@ class ModInt {
     } else {
       value_ = static_cast<raw_value_type>(static_cast<Wide>(raw) % mod);
     }
+  }
+
+  // raw must already be below P (any raw when P is 0); it is held as is,
+  // without the modulo the integer constructor computes.
+  static constexpr ModInt from_reduced(raw_value_type raw) noexcept {
+    assert(mod == 0 || raw < mod);
+    ModInt m;
+    m.value_ = raw;
+    return m;
   }
 
   static constexpr raw_value_type raw_min() { return 0; }
