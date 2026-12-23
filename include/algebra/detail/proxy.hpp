@@ -6,6 +6,8 @@
 
 #include <iostream>
 
+#include "algebra/detail/storage_traits.hpp"
+
 template <typename Container>
 class Proxy {
  public:
@@ -21,7 +23,7 @@ class Proxy {
 
   // Allow implicit conversion from Poly<T>::Proxy to T.
   constexpr operator value_type() const noexcept {
-    return static_cast<value_type>(*ptr_);
+    return storage_traits<value_type>::load(*ptr_);
   }
 
   constexpr Proxy& operator=(const value_type& v) noexcept {

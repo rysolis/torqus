@@ -4,7 +4,10 @@
 #ifndef ALGEBRA_CONTAINER_HPP
 #define ALGEBRA_CONTAINER_HPP
 
+#include <algorithm>
+#include <cassert>
 #include <cstdint>
+#include <functional>
 #include <initializer_list>
 #include <memory>
 
@@ -27,7 +30,10 @@ class Container {
   // default-constructed Container/Vector is a valid Add identity.
   Container() = default;
 
-  Container(const Container& other) : Container(other.begin(), other.end()) {}
+  // other's raw values are already T's own, so they are copied as they are.
+  Container(const Container& other) {
+    std::copy(other.begin(), other.end(), begin());
+  }
 
   Container& operator=(const Container& other) {
     if (this == &other) return *this;
@@ -40,27 +46,26 @@ class Container {
   Container& operator=(Container&&) noexcept = default;
 
   Container(std::initializer_list<T> init) {
-    std::ranges::transform(init, begin(), [](const T& v) {
-      return static_cast<raw_value_type>(v);
-    });
+    std::ranges::transform(init, begin(),
+                           [](const T& v) { return traits::store(v); });
   }
 
+  // Each integer is read as T reads it (reduced modulo P for ModInt<P>).
   template <std::forward_iterator It>
     requires std::convertible_to<std::iter_value_t<It>, raw_value_type>
   Container(It first, It last) {
     assert(std::distance(first, last) == Size);
-    if constexpr (std::is_copy_assignable_v<raw_value_type>) {
-      std::copy(first, last, begin());
-    } else {
-      std::size_t i = 0;
-      for (auto it = first; it != last; ++it, ++i) {
-        begin()[i] = static_cast<raw_value_type>(*it);
-      }
-    }
+    std::transform(first, last, begin(), [](const auto& v) {
+      return traits::store(static_cast<raw_value_type>(v));
+    });
   }
 
-  // This constructor is used by interpret_as to take ownership of the buffer
-  Container(raw_value_type* ptr) : storage_(ptr) {}
+  // Takes ownership of ptr, a buffer of Size raw values (see interpret_as),
+  // and rewrites each value in place as T reads it.
+  Container(raw_value_type* ptr) : storage_(ptr) {
+    std::transform(begin(), end(), begin(),
+                   [](raw_value_type v) { return traits::store(v); });
+  }
 
   template <typename F>
     requires requires(F& f, std::size_t i) {
@@ -68,9 +73,8 @@ class Container {
     }
   Container(F&& f) {
     std::size_t i = 0;
-    std::ranges::generate(begin(), end(), [&] {
-      return static_cast<raw_value_type>(std::invoke(f, i++));
-    });
+    std::ranges::generate(begin(), end(),
+                          [&] { return traits::store(std::invoke(f, i++)); });
   }
 
   template <typename F>
@@ -82,9 +86,8 @@ class Container {
           { std::invoke(f) } -> explicitly_convertible_to_concept<T>;
         })
   Container(F&& f) {
-    std::ranges::generate(begin(), end(), [&] {
-      return static_cast<raw_value_type>(std::invoke(f));
-    });
+    std::ranges::generate(begin(), end(),
+                          [&] { return traits::store(std::invoke(f)); });
   }
 
   decltype(auto) operator[](size_t i) noexcept {
@@ -97,7 +100,7 @@ class Container {
 
   decltype(auto) operator[](size_t i) const noexcept {
     if constexpr (UseProxy) {
-      return static_cast<value_type>(storage_[i]);
+      return traits::load(storage_[i]);
     } else {
       return storage_[i];
     }
@@ -115,6 +118,8 @@ class Container {
   static constexpr size_t size() { return Size; }
 
  protected:
+  using traits = storage_traits<T>;
+
   raw_value_type* release_buffer() { return storage_.release(); }
 
   // make_unique<T[]>(Size) value-initializes every element to zero, as

@@ -26,8 +26,8 @@ struct simd_ops {
   static void add_assign(raw_value_type* dst, const raw_value_type* src,
                          std::size_t n) {
     for (std::size_t i = 0; i < n; ++i) {
-      T lhs = static_cast<T>(dst[i]);
-      lhs += static_cast<T>(src[i]);
+      T lhs = storage_traits<T>::load(dst[i]);
+      lhs += storage_traits<T>::load(src[i]);
       dst[i] = static_cast<raw_value_type>(lhs);
     }
   }
@@ -35,8 +35,8 @@ struct simd_ops {
   static void sub_assign(raw_value_type* dst, const raw_value_type* src,
                          std::size_t n) {
     for (std::size_t i = 0; i < n; ++i) {
-      T lhs = static_cast<T>(dst[i]);
-      lhs -= static_cast<T>(src[i]);
+      T lhs = storage_traits<T>::load(dst[i]);
+      lhs -= storage_traits<T>::load(src[i]);
       dst[i] = static_cast<raw_value_type>(lhs);
     }
   }
@@ -117,8 +117,8 @@ struct simd_ops<ModInt<P, Word>> {
       add_lanes<simd_lane::WideLane>(dst, src, i, n);
     }
     for (; i < n; ++i) {
-      ModInt<P, Word> lhs = static_cast<ModInt<P, Word>>(dst[i]);
-      lhs += static_cast<ModInt<P, Word>>(src[i]);
+      auto lhs = ModInt<P, Word>::from_reduced(dst[i]);
+      lhs += ModInt<P, Word>::from_reduced(src[i]);
       dst[i] = static_cast<raw_value_type>(lhs);
     }
   }
@@ -130,8 +130,8 @@ struct simd_ops<ModInt<P, Word>> {
       sub_lanes<simd_lane::WideLane>(dst, src, i, n);
     }
     for (; i < n; ++i) {
-      ModInt<P, Word> lhs = static_cast<ModInt<P, Word>>(dst[i]);
-      lhs -= static_cast<ModInt<P, Word>>(src[i]);
+      auto lhs = ModInt<P, Word>::from_reduced(dst[i]);
+      lhs -= ModInt<P, Word>::from_reduced(src[i]);
       dst[i] = static_cast<raw_value_type>(lhs);
     }
   }
