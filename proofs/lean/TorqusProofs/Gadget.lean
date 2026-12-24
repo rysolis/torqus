@@ -59,7 +59,8 @@ def gadgetDigit (word q B l v i : ℕ) : ℤ :=
   (digit : ℤ) - (B / 2 : ℕ)
 
 /-- Digit `i` of `v` with base `K` and `t` digits, as `KeySwitch` computes it.
-The C++ returns an `int32_t`, which holds every digit exactly.
+The C++ returns the digit as a `uint_for_t<Torus>`, which holds a digit `d` as
+`d mod 2^word`; this returns `d` itself.
 
 ```cpp
 static constexpr uint32_t Bbit = std::bit_width(Params::K - 1);
@@ -74,8 +75,9 @@ for (size_t j = 0; j < Params::t; ++j) {
             << (Torus::qbit - (Bbit * (j + 1)));
 }
 TorusWord w = static_cast<TorusWord>(v) + offset + round;
-auto digit = static_cast<int32_t>((w >> shift) & (Params::K - 1));
-return digit - static_cast<int32_t>(Params::K / 2);
+TorusWord digit = (w >> shift) & (Params::K - 1);
+return uint_for_t<Torus>(
+    static_cast<TorusWord>(digit - TorusWord{Params::K / 2}));
 ``` -/
 def keySwitchDigit (word q K t v i : ℕ) : ℤ :=
   let Bbit := (K - 1).size

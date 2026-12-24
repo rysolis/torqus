@@ -43,11 +43,10 @@ uint_for_t<Torus> gadget_digit(const Torus& v, size_t i) {
 
 namespace balanced {
 
-// Signed digits in [-K/2, K/2), matching gadget_repr.hpp's
-// balanced::gadget_digit. KeySwitch applies a negative digit by
-// subtraction.
+// Digits in [-K/2, K/2), as gadget_repr.hpp's balanced::gadget_digit
+// computes them: a negative digit -c is held as 2^w - c.
 template <kst_concept Params, torus_concept Torus>
-int32_t gadget_digit(const Torus& v, size_t i) {
+uint_for_t<Torus> gadget_digit(const Torus& v, size_t i) {
   using TorusWord = typename Torus::raw_value_type;
   static constexpr uint32_t Bbit = std::bit_width(Params::K - 1);
   size_t shift = Torus::qbit - (Bbit * (i + 1));
@@ -63,8 +62,9 @@ int32_t gadget_digit(const Torus& v, size_t i) {
               << (Torus::qbit - (Bbit * (j + 1)));
   }
   TorusWord w = static_cast<TorusWord>(v) + offset + round;
-  auto digit = static_cast<int32_t>((w >> shift) & (Params::K - 1));
-  return digit - static_cast<int32_t>(Params::K / 2);
+  TorusWord digit = (w >> shift) & (Params::K - 1);
+  return uint_for_t<Torus>(
+      static_cast<TorusWord>(digit - TorusWord{Params::K / 2}));
 }
 
 }  // namespace balanced
@@ -92,12 +92,7 @@ class KeySwitch {
     for (size_t i = 0; i < SrcLwe::n; ++i) {
       DstTorus ai = mod_switch<DstTorus>(src.a()[i]);
       for (size_t j = 0; j < t; ++j) {
-        int32_t d = balanced::gadget_digit<Kst>(ai, j);
-        if (d > 0) {
-          dst -= uint_for_t<DstTorus>(d) * ksk[i][j];
-        } else if (d < 0) {
-          dst += uint_for_t<DstTorus>(-d) * ksk[i][j];
-        }
+        dst -= balanced::gadget_digit<Kst>(ai, j) * ksk[i][j];
       }
     }
     return dst;

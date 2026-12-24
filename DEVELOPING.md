@@ -173,8 +173,9 @@ rests on the following, which Lean does not check:
   hypotheses. `GadgetRepr` checks the second with a `static_assert`; the C++
   does not check the first, nor the second for `KeySwitch`
   ([#96](https://github.com/rysolis/torqus/issues/96)).
-- **A `GadgetRepr` digit `d` is the `uint_for_t<Torus>` holding `d mod 2^w`**
-  ([`uint.hpp`](include/primitive/uint.hpp)); the model returns `d`.
+- **A `GadgetRepr` or `KeySwitch` digit `d` is the `uint_for_t<Torus>`
+  holding `d mod 2^w`** ([`uint.hpp`](include/primitive/uint.hpp)); the model
+  returns `d`.
 - **Index arithmetic does not overflow** in `size_t`: `i + j` in the
   schoolbook product and `i + 2N - m'` in `rotate`, with `N` a ring
   dimension.
