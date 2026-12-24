@@ -246,6 +246,12 @@ following:
   gives `l` digits in `[-B/2, B/2)` whose weighted sum is the input up to
   `1 / (2 * B^l)` on the torus, the `ε` of the noise analysis, for every base
   `B` that is a power of two.
+- `tlwe::decrypt` and `trlwe::decrypt`
+  ([`cryptor/detail/`](include/tfhe/cryptor/detail)) return the phase
+  `b - <a, s>` of a TLWE and `b - a * s` in `R[X] / (X^N + 1)` of a TRLWE;
+  `leveled::Add` and `leveled::Sub`
+  ([`operation/leveled/`](include/tfhe/operation/leveled)) add and subtract
+  phases, and `rotate` multiplies the phase of a TRLWE by `X^m`.
 
 The proofs are about
 Lean models of the C++, which review compares with the code; nothing else in
