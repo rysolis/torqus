@@ -166,6 +166,13 @@ rests on the following, which Lean does not check:
   least `QBit`), and `BasicUInt * ModTorus` masks the product to `QBit` bits.
   As `2^QBit` divides `2^w`, that is the product of the left operand's residue
   modulo `2^QBit`, so both operands are taken in `ZMod (2^QBit)`.
+- **A gadget base is a power of two, at least 2, and its digits fit in the
+  Torus** (`Bbit * l <= QBit`). The decomposition theorems take both as
+  hypotheses. `GadgetRepr` checks the second with a `static_assert`; the C++
+  does not check the first, nor the second for `KeySwitch`
+  ([#96](https://github.com/rysolis/torqus/issues/96)).
+- **A `GadgetRepr` digit `d` is the `uint_for_t<Torus>` holding `d mod 2^w`**
+  ([`uint.hpp`](include/primitive/uint.hpp)); the model returns `d`.
 - **Index arithmetic does not overflow** in `size_t`: `i + j` in the
   schoolbook product and `i + 2N - m'` in `rotate`, with `N` a ring
   dimension.
@@ -208,10 +215,13 @@ lake build --wfail
   definition can be compared with the code it mirrors: one definition per
   loop body, the same index arithmetic, the same order of loops, and the
   same operations passed in as parameters (`add_op` and `sub_op`). A
-  `ModTorus<QBit>` is `ZMod (2^QBit)`.
+  `ModTorus<QBit>` is `ZMod (2^QBit)`. Bit operations on a word stay bit
+  operations (`>>>`, `<<<`, `&&&`) on a natural number, reduced modulo
+  `2^w` wherever the C++ can wrap.
 - **Check each model on small cases** in `TorqusProofs/Examples.lean` with
   `decide`, before proving anything about it. Choose a modulus large enough
-  that a wrong value is not equal to the right one by accident.
+  that a wrong value is not equal to the right one by accident. Where the
+  C++ can be called on the same input, take the expected values from it.
 - **Put each declaration under its banner.** State each result in terms of
   REVIEW definitions only; anything else it needs goes under NOT FOR REVIEW,
   `private` unless another file's proofs use it.
