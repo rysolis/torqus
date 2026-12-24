@@ -198,7 +198,8 @@ TEST(KeySwitchGadgetDigitTest, ClassicalRoundTripRecoversValue) {
 }
 
 // balanced::gadget_digit (key_switch.hpp) round-tripped by summing its
-// signed digits back as d_i * K^-(i+1), with every digit in [-K/2, K/2).
+// digits back as d_i * K^-(i+1), with every digit in [-K/2, K/2) held
+// modulo 2^w.
 TEST(KeySwitchGadgetDigitTest, BalancedRoundTripRecoversValue) {
   using Kst = kst_params<8, 5>;
   using Torus = ModTorus<16>;
@@ -210,12 +211,12 @@ TEST(KeySwitchGadgetDigitTest, BalancedRoundTripRecoversValue) {
 
     TorusWord sum = 0;
     for (size_t i = 0; i < Kst::t; ++i) {
-      int32_t d = tfhe::leveled::balanced::gadget_digit<Kst>(v, i);
-      EXPECT_GE(d, -static_cast<int32_t>(Kst::K / 2));
-      EXPECT_LT(d, static_cast<int32_t>(Kst::K / 2));
+      auto d = static_cast<TorusWord>(
+          tfhe::leveled::balanced::gadget_digit<Kst>(v, i));
+      EXPECT_LT(static_cast<TorusWord>(d + Kst::K / 2), Kst::K);
       auto scale = static_cast<TorusWord>(TorusWord{1}
                                           << (Torus::qbit - Bbit * (i + 1)));
-      sum = static_cast<TorusWord>(sum + static_cast<TorusWord>(d) * scale);
+      sum = static_cast<TorusWord>(sum + d * scale);
     }
     Torus res(sum);
 
