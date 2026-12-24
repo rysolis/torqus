@@ -7,6 +7,7 @@ import TorqusProofs.Schoolbook
 import TorqusProofs.Rotate
 import TorqusProofs.Gadget
 import TorqusProofs.Phase
+import TorqusProofs.SampleExtract
 
 /-!
 # Small cases checked by evaluation
@@ -60,5 +61,17 @@ example : trlweDecrypt s₄ r = ![9, 11, 7, 1] := by decide
 example : (trlweRotate r 5).a = ![4, 1023, 1022, 1021] ∧
     (trlweRotate r 5).b = ![8, 1019, 1018, 1017] := by decide
 example : trlweDecrypt s₄ (trlweRotate r 5) = ![1, 1015, 1013, 1017] := by decide
+
+-- Values that the C++ `SampleExtract` returns for `r`, and `trlwe::decrypt` for
+-- them: coefficient `p` of `trlweDecrypt s₄ r` above.
+example : (sampleExtract r 0).a = ![1, 1020, 1021, 1022] ∧ (sampleExtract r 0).b = 5 := by
+  decide
+example : (sampleExtract r 2).a = ![3, 2, 1, 1020] ∧ (sampleExtract r 2).b = 7 := by
+  decide
+example : (sampleExtract r 3).a = ![4, 3, 2, 1] ∧ (sampleExtract r 3).b = 8 := by
+  decide
+example : tlweDecrypt s₄ (sampleExtract r 0) = 9 := by decide
+example : tlweDecrypt s₄ (sampleExtract r 2) = 7 := by decide
+example : tlweDecrypt s₄ (sampleExtract r 3) = 1 := by decide
 
 end Torqus

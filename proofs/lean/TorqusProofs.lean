@@ -5,3 +5,4 @@ public import TorqusProofs.Schoolbook
 public import TorqusProofs.Rotate
 public import TorqusProofs.Gadget
 public import TorqusProofs.Phase
+public import TorqusProofs.SampleExtract
