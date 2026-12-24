@@ -137,13 +137,17 @@ Each file is split by banners into what a reviewer reads and what only Lean
 needs to check:
 
 - **REVIEW: model of the C++ code** -- the Lean definitions of a C++
-  routine. Check them line by line against the header the banner names.
+  routine. Each docstring quotes the C++ it mirrors; check them line by line
+  against it and against the header the banner names.
 - **REVIEW: specification** -- the mathematical objects the results are
-  stated in.
-- **NOT FOR REVIEW: proof internals** -- `private` lemmas used only by the
-  proofs. Lean checks them; they need not be read.
+  stated in. Each docstring says what to check.
+- **NOT FOR REVIEW: proof steps** -- the definitions and lemmas the proofs
+  use. Lean checks them; they need not be read.
 - **REVIEW: results** -- the theorems. Read each statement up to `:= by`;
   the proof after it need not be read.
+
+A result's statement mentions only definitions under a REVIEW banner, so a
+review that checks those definitions and the statements covers everything.
 
 A proof Lean accepts is correct, however hard it is to follow, as long as
 it does not use `sorry`. What a review has to settle is whether the model
@@ -185,9 +189,9 @@ lake build --wfail
 - **Check each model on small cases** in `TorqusProofs/Examples.lean` with
   `decide`, before proving anything about it. Choose a modulus large enough
   that a wrong value is not equal to the right one by accident.
-- **Put each declaration under its banner.** A lemma only the proofs use goes
-  under NOT FOR REVIEW and is `private`; a statement a reader should see goes
-  under REVIEW: results.
+- **Put each declaration under its banner.** State each result in terms of
+  REVIEW definitions only; anything else it needs goes under NOT FOR REVIEW,
+  `private` unless another file's proofs use it.
 - **Leave soundness to the kernel.** Do not declare an `axiom`, and do not use
   `native_decide`, which trusts compiled code instead of the kernel. `#print
   axioms` on a result should list only `propext`, `Classical.choice` and

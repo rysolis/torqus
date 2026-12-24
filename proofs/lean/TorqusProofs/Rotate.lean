@@ -27,17 +27,27 @@ variable {R : Type*} [CommRing R] {N : ℕ} [NeZero N]
 Compare each definition with `include/algebra/rotate.hpp`.
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ -/
 
-/-- Coefficient `i` of `X^m * p mod (X^N + 1)`, read as `RotateExpr` reads it. -/
+/-- Coefficient `i` of `X^m * p mod (X^N + 1)`, read as `RotateExpr` reads it.
+
+```cpp
+RotateExpr(const Poly<T, N>& p, uint32_t m) : p_(p), m_(m % (2 * N)) {}
+
+T operator[](size_t i) const {
+  const size_t j = (i + (std::size_t{2} * N) - m_) % N;
+  const bool neg = (((j + m_) / N) & 1U) != 0;
+  return neg ? -p_[j] : p_[j];
+}
+``` -/
 def rotate (p : Fin N → R) (m : ℕ) : Fin N → R := fun i =>
   let m' := m % (2 * N)
   let j : Fin N := ⟨((i : ℕ) + 2 * N - m') % N, Nat.mod_lt _ (NeZero.pos N)⟩
   if ((j : ℕ) + m') / N % 2 = 1 then -p j else p j
 
 /-! ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-## NOT FOR REVIEW: proof internals
+## NOT FOR REVIEW: proof steps
 
-Lemmas used only by the proofs below. Lean checks them; they need not be
-read.
+Definitions and lemmas the proofs use. No result's statement mentions
+them, so they need not be read; Lean checks them.
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ -/
 
 /-- The coefficient of `p` that `rotate p m` reads for coefficient `i`. -/

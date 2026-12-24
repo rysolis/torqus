@@ -11,8 +11,8 @@ public import Mathlib
 # The negacyclic product
 
 A `Poly<T, N>` holds the coefficients of a polynomial in `R[X] ⧸ (X^N + 1)`.
-This file defines that product coefficient by coefficient and states that it
-agrees with the product in the quotient ring.
+This file defines that ring and that polynomial, and proves the facts about
+products in the ring that the other files' proofs use.
 -/
 
 @[expose] public section
@@ -26,17 +26,25 @@ variable {R : Type*} [CommRing R] {N : ℕ}
 /-! ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 ## REVIEW: specification
 
-The mathematical objects the results are stated in.
+The objects the results are stated in. Check each against its docstring.
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ -/
 
-/-- The polynomial whose coefficients a `Poly<T, N>` holds. -/
+/-- The polynomial a `Poly<T, N>` holds: `a i` is the coefficient of `X^i`. -/
 noncomputable def toPoly (a : Fin N → R) : R[X] :=
   ∑ i : Fin N, C (a i) * X ^ (i : ℕ)
 
-/-- The ideal `(X^N + 1)`. -/
+/-- The ideal `(X^N + 1)`, so that `R[X] ⧸ negacyclicIdeal R N` is the ring a
+TRLWE is over. The sign is `+`: with `X^N - 1` it would be the cyclic ring. -/
 noncomputable abbrev negacyclicIdeal (R : Type*) [CommRing R] (N : ℕ) :
     Ideal R[X] :=
   Ideal.span {X ^ N + 1}
+
+/-! ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+## NOT FOR REVIEW: proof steps
+
+Definitions and lemmas the proofs use. No result's statement mentions
+them, so they need not be read; Lean checks them.
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ -/
 
 /-- `a * b mod (X^N + 1)`, coefficient by coefficient: a product `a i * b j`
 lands on `X^(i + j)` when `i + j < N`, and on `X^(i + j - N)` negated
@@ -46,13 +54,6 @@ def negacyclicMul (a b : Fin N → R) : Fin N → R := fun k =>
     if (i : ℕ) + j = k then a i * b j
     else if (i : ℕ) + j = k + N then -(a i * b j)
     else 0
-
-/-! ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-## NOT FOR REVIEW: proof internals
-
-Lemmas used only by the proofs below. Lean checks them; they need not be
-read.
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ -/
 
 /-- Coefficient `k` of what `a i * b j` adds to `negacyclicMul a b`. -/
 private def negacyclicTerm (a b : Fin N → R) (i j k : Fin N) : R :=
@@ -85,12 +86,8 @@ private theorem sum_negacyclicTerm (a b : Fin N → R) (i j : Fin N) :
       simp [negacyclicTerm, h₁, h₂]
     · simp
 
-/-! ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-## REVIEW: results
-
-Read each statement up to `:= by`. The proof after it is checked by Lean
-and need not be read.
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ -/
+theorem toPoly_add (a b : Fin N → R) : toPoly (a + b) = toPoly a + toPoly b := by
+  simp only [toPoly, Pi.add_apply, map_add, add_mul, Finset.sum_add_distrib]
 
 /-- `X^N = -1` in `R[X] ⧸ (X^N + 1)`. -/
 theorem mk_X_pow_N :

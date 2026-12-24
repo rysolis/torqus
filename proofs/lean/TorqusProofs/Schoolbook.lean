@@ -28,7 +28,18 @@ Compare each definition with `include/algebra/detail/schoolbook_poly_mul.hpp`.
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ -/
 
 /-- Iteration `(i, j)` of the loop: add `a i * b j` to `out[i + j]` when
-`i + j < N`, else subtract it from `out[i + j - N]`. -/
+`i + j < N`, else subtract it from `out[i + j - N]`.
+
+```cpp
+const auto term = static_cast<lhs_type::value_type>(lhs[i]) *
+                  static_cast<rhs_type::value_type>(rhs[j]);
+const size_t k = i + j;
+if (k < N) {
+  add_op(out[k], term);
+} else {
+  sub_op(out[k - N], term);
+}
+``` -/
 def schoolbookStep (a b out : Fin N → R) (i j : Fin N) : Fin N → R :=
   let term := a i * b j
   if h : (i : ℕ) + j < N then
@@ -36,16 +47,24 @@ def schoolbookStep (a b out : Fin N → R) (i j : Fin N) : Fin N → R :=
   else
     Function.update out ⟨i + j - N, by omega⟩ (out ⟨i + j - N, by omega⟩ - term)
 
-/-- `out` after the loop: `schoolbookStep` for each `i`, then each `j`. -/
+/-- `out` after the loop: `schoolbookStep` for each `i`, then each `j`.
+
+```cpp
+for (size_t i = 0; i < N; ++i) {
+  for (size_t j = 0; j < N; ++j) {
+    // schoolbookStep a b out i j
+  }
+}
+``` -/
 def schoolbookAccumulate (a b out : Fin N → R) : Fin N → R :=
   (List.finRange N).foldl (fun out i =>
     (List.finRange N).foldl (fun out j => schoolbookStep a b out i j) out) out
 
 /-! ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-## NOT FOR REVIEW: proof internals
+## NOT FOR REVIEW: proof steps
 
-Lemmas used only by the proofs below. Lean checks them; they need not be
-read.
+Definitions and lemmas the proofs use. No result's statement mentions
+them, so they need not be read; Lean checks them.
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ -/
 
 /-- What iteration `(i, j)` adds to `out`. -/
@@ -82,6 +101,12 @@ private theorem negacyclicMul_eq_sum (a b : Fin N → R) :
   funext k
   simp [negacyclicMul, schoolbookTerm, Finset.sum_apply]
 
+/-- The loop adds the negacyclic product to `out`, coefficient by coefficient. -/
+private theorem schoolbookAccumulate_eq (a b out : Fin N → R) :
+    schoolbookAccumulate a b out = out + negacyclicMul a b := by
+  simp only [schoolbookAccumulate, schoolbookStep_eq, foldl_add_eq,
+    ← List.ofFn_eq_map, List.sum_ofFn, negacyclicMul_eq_sum]
+
 /-! ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 ## REVIEW: results
 
@@ -89,11 +114,11 @@ Read each statement up to `:= by`. The proof after it is checked by Lean
 and need not be read.
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ -/
 
-/-- The loop adds the negacyclic product to `out`. -/
-theorem schoolbookAccumulate_eq (a b out : Fin N → R) :
-    schoolbookAccumulate a b out = out + negacyclicMul a b := by
-  simp only [schoolbookAccumulate, schoolbookStep_eq, foldl_add_eq,
-    ← List.ofFn_eq_map, List.sum_ofFn, negacyclicMul_eq_sum]
+/-- The loop adds `a * b` in `R[X] ⧸ (X^N + 1)` to `out`. -/
+theorem schoolbookAccumulate_spec (a b out : Fin N → R) :
+    Ideal.Quotient.mk (negacyclicIdeal R N) (toPoly (schoolbookAccumulate a b out)) =
+      Ideal.Quotient.mk (negacyclicIdeal R N) (toPoly out + toPoly a * toPoly b) := by
+  rw [schoolbookAccumulate_eq, toPoly_add, map_add, map_add, negacyclicMul_spec]
 
 end Torqus
 
