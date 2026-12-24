@@ -163,16 +163,21 @@ rests on the following, which Lean does not check:
 - **Each model matches the C++ it mirrors.** This is checked by review,
   against the C++ quoted in each model's docstring.
 - **A `ModTorus<QBit, Word>` is `ZMod (2^QBit)`**, as every operation masks
-  its result to `QBit` bits. The schoolbook product's left operand, a
-  `BasicUInt<Word>`, is a residue modulo `2^w` (`w` the width of `Word`, at
+  its result to `QBit` bits. The schoolbook product's left operand and the
+  secret key coefficient `tlwe::decrypt` multiplies by, each a
+  `BasicUInt<Word>`, are residues modulo `2^w` (`w` the width of `Word`, at
   least `QBit`), and `BasicUInt * ModTorus` masks the product to `QBit` bits.
-  As `2^QBit` divides `2^w`, that is the product of the left operand's residue
+  As `2^QBit` divides `2^w`, that is the product of the `BasicUInt`'s residue
   modulo `2^QBit`, so both operands are taken in `ZMod (2^QBit)`.
+- **`Vector` and `Poly` add and subtract coefficient by coefficient.** The
+  models follow the scalar loop of `simd_ops::add_assign` and `sub_assign`
+  ([`simd_ops.hpp`](include/algebra/detail/simd_ops.hpp)); that the NEON
+  lanes used in its place compute the same is not proved.
 - **A gadget base is a power of two, at least 2, and its digits fit in the
   Torus** (`Bbit * l <= QBit`). The decomposition theorems take both as
-  hypotheses. `GadgetRepr` checks the second with a `static_assert`; the C++
-  does not check the first, nor the second for `KeySwitch`
-  ([#96](https://github.com/rysolis/torqus/issues/96)).
+  hypotheses. The C++ checks the first in `decompose_concept` and
+  `kst_concept` ([`concept/tfhe.hpp`](include/tfhe/concept/tfhe.hpp)), and the
+  second with a `static_assert` in `GadgetRepr` and in `KeySwitch`.
 - **A `GadgetRepr` or `KeySwitch` digit `d` is the `uint_for_t<Torus>`
   holding `d mod 2^w`** ([`uint.hpp`](include/primitive/uint.hpp)); the model
   returns `d`.
