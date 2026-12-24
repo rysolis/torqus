@@ -153,6 +153,25 @@ A proof Lean accepts is correct, however hard it is to follow, as long as
 it does not use `sorry`. What a review has to settle is whether the model
 matches the C++ and whether the statements say what is wanted.
 
+### What the proofs assume
+
+The proofs hold for the Lean models. That they say something about the C++
+rests on the following, which Lean does not check:
+
+- **Each model matches the C++ it mirrors.** This is checked by review,
+  against the C++ quoted in each model's docstring.
+- **A C++ unsigned word of `w` bits is `ZMod (2^w)`**, as its arithmetic
+  wraps. The two operands of the schoolbook product, `uint_for_t<Torus>` and
+  `Torus`, are words of the same width, so both are taken in the same ring.
+- **Index arithmetic does not overflow** in `size_t`: `i + j` in the
+  schoolbook product and `i + 2N - m'` in `rotate`, with `N` a ring
+  dimension.
+- **`rotate`'s `uint32_t m` and the model's natural number `m` agree**, as
+  only `m % (2N)` is used.
+- **Lean's kernel and Mathlib are sound**, at the versions pinned in
+  [`lean-toolchain`](proofs/lean/lean-toolchain) and
+  [`lake-manifest.json`](proofs/lean/lake-manifest.json).
+
 ### Building
 
 Install elan, which installs the Lean version pinned in

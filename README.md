@@ -4,7 +4,6 @@
 
 [![CI](https://github.com/rysolis/torqus/actions/workflows/ci.yml/badge.svg)](https://github.com/rysolis/torqus/actions/workflows/ci.yml)
 [![Lint](https://github.com/rysolis/torqus/actions/workflows/lint.yml/badge.svg)](https://github.com/rysolis/torqus/actions/workflows/lint.yml)
-[![Lean](https://github.com/rysolis/torqus/actions/workflows/lean.yml/badge.svg?branch=main)](https://github.com/rysolis/torqus/actions/workflows/lean.yml)
 [![codecov](https://codecov.io/gh/rysolis/torqus/branch/main/graph/badge.svg)](https://codecov.io/gh/rysolis/torqus)
 [![License: Apache 2.0](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 [![Release](https://img.shields.io/github/v/release/rysolis/torqus)](https://github.com/rysolis/torqus/releases)
@@ -28,6 +27,7 @@ a compile-time template argument you choose.
 - [Parameters and noise](#parameters-and-noise)
 - [Build options](#build-options)
 - [Security status](#security-status)
+- [Formal verification](#formal-verification)
 - [Package managers](#package-managers)
 - [Developing torqus](DEVELOPING.md)
 - [References](#references)
@@ -227,6 +227,21 @@ The core needs only a C++20 compiler. Boost is needed only for the
 torqus has **not** had an independent security audit. Secret keys are
 zeroed on release and, where possible, locked out of swap. Treat it
 accordingly before relying on it for anything security-critical.
+
+## Formal verification
+
+[`proofs/lean/`](proofs/lean) holds Lean 4 proofs, checked in CI, that two
+routines compute what they are meant to:
+
+- `SchoolbookPolyMul` ([`algebra/detail/schoolbook_poly_mul.hpp`](include/algebra/detail/schoolbook_poly_mul.hpp))
+  adds `a * b` in `R[X] / (X^N + 1)` to its accumulator.
+- `rotate` ([`algebra/rotate.hpp`](include/algebra/rotate.hpp)) computes
+  `X^m * p` in `R[X] / (X^N + 1)`.
+
+Both hold for every `N` and every commutative ring `R`. The proofs are about
+Lean models of the C++, which review compares with the code; nothing else in
+torqus is formally verified. What the proofs assume is listed in
+[DEVELOPING.md](DEVELOPING.md#what-the-proofs-assume).
 
 ## Package managers
 
