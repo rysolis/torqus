@@ -62,7 +62,7 @@ torqus is header-only. Put `include/` on the include path:
 
 ```bash
 git clone https://github.com/rysolis/torqus.git
-c++ -std=c++20 -O2 -Itorqus/include your_program.cpp -o your_program
+c++ -std=c++20 -O3 -Itorqus/include your_program.cpp -o your_program
 ```
 
 or pull it into a CMake project:
