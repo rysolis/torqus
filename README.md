@@ -27,6 +27,7 @@ a compile-time template argument you choose.
 - [Parameters and noise](#parameters-and-noise)
 - [Build options](#build-options)
 - [Security status](#security-status)
+- [Formal verification](#formal-verification)
 - [Package managers](#package-managers)
 - [Developing torqus](DEVELOPING.md)
 - [References](#references)
@@ -226,6 +227,22 @@ The core needs only a C++20 compiler. Boost is needed only for the
 torqus has **not** had an independent security audit. Secret keys are
 zeroed on release and, where possible, locked out of swap. Treat it
 accordingly before relying on it for anything security-critical.
+
+## Formal verification
+
+[`proofs/lean/`](proofs/lean) holds Lean 4 proofs, checked in CI, that two
+routines compute what they are meant to:
+
+- `SchoolbookPolyMul` ([`algebra/detail/schoolbook_poly_mul.hpp`](include/algebra/detail/schoolbook_poly_mul.hpp)),
+  added to or subtracted from a `Poly`, adds or subtracts `a * b` in
+  `R[X] / (X^N + 1)`.
+- `rotate` ([`algebra/rotate.hpp`](include/algebra/rotate.hpp)) computes
+  `X^m * p` in `R[X] / (X^N + 1)`.
+
+Both hold for every `N` and every commutative ring `R`. The proofs are about
+Lean models of the C++, which review compares with the code; nothing else in
+torqus is formally verified. What the proofs assume is listed in
+[DEVELOPING.md](DEVELOPING.md#what-the-proofs-assume).
 
 ## Package managers
 

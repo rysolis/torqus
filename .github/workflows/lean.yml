@@ -1,0 +1,36 @@
+name: Lean
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'proofs/lean/**'
+      - '.github/workflows/lean.yml'
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - 'proofs/lean/**'
+      - '.github/workflows/lean.yml'
+
+concurrency:
+  group: lean-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    name: lean
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Build proofs
+        uses: leanprover/lean-action@v1
+        with:
+          lake-package-directory: proofs/lean
+          # A sorry is a warning; --wfail turns every warning into a failure.
+          build-args: --wfail
