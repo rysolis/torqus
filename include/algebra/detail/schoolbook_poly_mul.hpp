@@ -56,17 +56,19 @@ struct accumulate_impl<SchoolbookPolyMulExpr<Lhs, Rhs>> {
 
     constexpr size_t N = rhs_type::size();
 
+    // i + j reaches N at j = N - i, where X^(i + j) wraps to -X^(i + j - N).
+    // Splitting the inner loop there leaves neither half a branch, so both
+    // vectorize.
     for (size_t i = 0; i < N; ++i) {
-      for (size_t j = 0; j < N; ++j) {
+      for (size_t j = 0; j < N - i; ++j) {
         const auto term = static_cast<lhs_type::value_type>(lhs[i]) *
                           static_cast<rhs_type::value_type>(rhs[j]);
-        const size_t k = i + j;
-
-        if (k < N) {
-          add_op(out[k], term);
-        } else {
-          sub_op(out[k - N], term);
-        }
+        add_op(out[i + j], term);
+      }
+      for (size_t j = N - i; j < N; ++j) {
+        const auto term = static_cast<lhs_type::value_type>(lhs[i]) *
+                          static_cast<rhs_type::value_type>(rhs[j]);
+        sub_op(out[i + j - N], term);
       }
     }
   }
