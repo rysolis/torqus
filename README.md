@@ -230,16 +230,24 @@ accordingly before relying on it for anything security-critical.
 
 ## Formal verification
 
-[`proofs/lean/`](proofs/lean) holds Lean 4 proofs, checked in CI, that two
-routines compute what they are meant to:
+[`proofs/lean/`](proofs/lean) holds Lean 4 proofs, checked in CI, of the
+following:
 
 - `SchoolbookPolyMul` ([`algebra/detail/schoolbook_poly_mul.hpp`](include/algebra/detail/schoolbook_poly_mul.hpp)),
   added to or subtracted from a `Poly`, adds or subtracts `a * b` in
-  `R[X] / (X^N + 1)`.
+  `R[X] / (X^N + 1)`, for every `N` and every commutative ring `R`.
 - `rotate` ([`algebra/rotate.hpp`](include/algebra/rotate.hpp)) computes
-  `X^m * p` in `R[X] / (X^N + 1)`.
+  `X^m * p` in `R[X] / (X^N + 1)`, for every `N` and every commutative ring
+  `R`.
+- The balanced gadget decomposition of `GadgetRepr`
+  ([`gadget/gadget_repr.hpp`](include/tfhe/structure/gadget/gadget_repr.hpp))
+  and of `KeySwitch`
+  ([`leveled/key_switch.hpp`](include/tfhe/operation/leveled/key_switch.hpp))
+  gives `l` digits in `[-B/2, B/2)` whose weighted sum is the input up to
+  `1 / (2 * B^l)` on the torus, the `ε` of the noise analysis, for every base
+  `B` that is a power of two.
 
-Both hold for every `N` and every commutative ring `R`. The proofs are about
+The proofs are about
 Lean models of the C++, which review compares with the code; nothing else in
 torqus is formally verified. What the proofs assume is listed in
 [DEVELOPING.md](DEVELOPING.md#what-the-proofs-assume).
