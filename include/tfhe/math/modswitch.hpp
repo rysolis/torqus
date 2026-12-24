@@ -10,10 +10,10 @@
 
 #include "primitive/modint.hpp"
 
-namespace {
+namespace modswitch_detail {
 template <uint64_t N>
 concept power_of_two_concept = (N & (N - 1)) == 0;
-}
+}  // namespace modswitch_detail
 
 // Both moduli are powers of two for every param set this library actually
 // builds (M is always 2 * a ring dimension, N is always a Torus's own
@@ -25,7 +25,8 @@ concept power_of_two_concept = (N & (N - 1)) == 0;
 // function used a 128-bit widening multiply, but there is no caller in
 // this codebase that needs it.)
 template <uint64_t M, uint64_t N, typename Word>
-  requires power_of_two_concept<N> && power_of_two_concept<M>
+  requires modswitch_detail::power_of_two_concept<N> &&
+           modswitch_detail::power_of_two_concept<M>
 constexpr ModInt<M> mod_switch(const ModInt<N, Word>& t) {
   using DstWord = typename ModInt<M>::raw_value_type;
 

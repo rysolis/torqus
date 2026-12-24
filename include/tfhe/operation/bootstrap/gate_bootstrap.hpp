@@ -25,8 +25,6 @@
 #include "tfhe/structure/key/bootstrap_key.hpp"
 #include "tfhe/structure/key/key_switch_key.hpp"
 
-namespace {
-
 // Overloads mod_switch (tfhe/math/modswitch.hpp) for a Torus argument:
 // wraps it as a ModInt over its own modulus 2^QBit (0 standing in when
 // that doesn't fit in Word -- see ModInt's "mod == 0" convention) and
@@ -41,8 +39,6 @@ constexpr ModInt<M> mod_switch(const ModTorus<QBit, Word>& t) {
                              : uint64_t{1} << QBit;
   return mod_switch<M>(ModInt<N, Word>(t.value()));
 }
-
-}  // namespace
 
 namespace tfhe::bootstrap {
 

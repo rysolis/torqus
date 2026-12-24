@@ -20,7 +20,7 @@
 #include "tfhe/concept/tfhe.hpp"
 #include "tfhe/structure/ciphertext/trlwe.hpp"
 
-namespace {
+namespace gadget_repr_detail {
 
 // The functions below work in TorusWord (Torus's own raw_value_type), and
 // a digit is a uint_for_t<Torus>, a BasicUInt of that same word.
@@ -117,7 +117,7 @@ Torus reconstruct(const std::vector<Poly<uint_for_t<Torus>, Rlwe::N>>& repr,
 
 }  // namespace balanced
 
-}  // namespace
+}  // namespace gadget_repr_detail
 
 template <typename Rlwe, typename Decomp>
   requires trlwe_concept<Rlwe> && decompose_concept<Decomp>
@@ -144,7 +144,8 @@ class GadgetRepr {
     for (size_t j = 0; j < N; ++j) {
       const auto coeff = static_cast<Torus>(poly[j]);
       for (size_t i = 0; i < l; ++i) {
-        repr_[i][j] = balanced::gadget_digit<Decomp>(coeff, i);
+        repr_[i][j] =
+            gadget_repr_detail::balanced::gadget_digit<Decomp>(coeff, i);
       }
     }
   }
@@ -155,7 +156,8 @@ class GadgetRepr {
     Poly<Torus, N> poly;
 
     for (size_t j = 0; j < N; ++j) {
-      poly[j] = balanced::reconstruct<Rlwe, Decomp, Torus>(repr_, j);
+      poly[j] = gadget_repr_detail::balanced::reconstruct<Rlwe, Decomp, Torus>(
+          repr_, j);
     }
 
     return poly;
