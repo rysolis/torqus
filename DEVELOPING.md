@@ -115,8 +115,10 @@ These apply to both ways above; pass them at configure time, e.g.
   `torqus::torqus` (see [Performance](README.md#using-torqus-in-your-application)). Set `OFF` to run
   the tests on the system allocator.
 - **`TFHE_TEST_FAST_DEBUG`** (default `ON`): builds `test-torqus` with
-  `-O2` even under the debug presets, because the bootstrap and
-  key-switch tests are unusably slow at `-O0`. Debug's flags still leave
+  `-O3` even under the debug presets, because the bootstrap and
+  key-switch tests are unusably slow at `-O0`. `-O3` is what Release uses,
+  and GCC vectorizes the schoolbook product's loops at `-O3` but not at
+  `-O2`. Debug's flags still leave
   `NDEBUG` undefined, so assertions such as `assert(other.size() ==
   this->size())` (`algebra/vector.hpp`) stay active. Set `OFF` to step
   through a test in a debugger at `-O0`.
