@@ -1,0 +1,141 @@
+/-
+Copyright (c) 2026 Ryuhei Morita. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Ryuhei Morita
+-/
+module
+
+public import Mathlib
+
+/-!
+# The negacyclic product
+
+A `Poly<T, N>` holds the coefficients of a polynomial in `R[X] ⧸ (X^N + 1)`.
+This file defines that product coefficient by coefficient and states that it
+agrees with the product in the quotient ring.
+-/
+
+@[expose] public section
+
+namespace Torqus
+
+open Polynomial
+
+variable {R : Type*} [CommRing R] {N : ℕ}
+
+/-! ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+## REVIEW: specification
+
+The mathematical objects the results are stated in.
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ -/
+
+/-- The polynomial whose coefficients a `Poly<T, N>` holds. -/
+noncomputable def toPoly (a : Fin N → R) : R[X] :=
+  ∑ i : Fin N, C (a i) * X ^ (i : ℕ)
+
+/-- The ideal `(X^N + 1)`. -/
+noncomputable abbrev negacyclicIdeal (R : Type*) [CommRing R] (N : ℕ) :
+    Ideal R[X] :=
+  Ideal.span {X ^ N + 1}
+
+/-- `a * b mod (X^N + 1)`, coefficient by coefficient: a product `a i * b j`
+lands on `X^(i + j)` when `i + j < N`, and on `X^(i + j - N)` negated
+otherwise, as `X^N = -1`. -/
+def negacyclicMul (a b : Fin N → R) : Fin N → R := fun k =>
+  ∑ i : Fin N, ∑ j : Fin N,
+    if (i : ℕ) + j = k then a i * b j
+    else if (i : ℕ) + j = k + N then -(a i * b j)
+    else 0
+
+/-! ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+## NOT FOR REVIEW: proof internals
+
+Lemmas used only by the proofs below. Lean checks them; they need not be
+read.
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ -/
+
+/-- Coefficient `k` of what `a i * b j` adds to `negacyclicMul a b`. -/
+private def negacyclicTerm (a b : Fin N → R) (i j k : Fin N) : R :=
+  if (i : ℕ) + j = k then a i * b j
+  else if (i : ℕ) + j = k + N then -(a i * b j)
+  else 0
+
+private theorem sum_negacyclicTerm (a b : Fin N → R) (i j : Fin N) :
+    ∑ k : Fin N, C (negacyclicTerm a b i j k) * X ^ (k : ℕ) =
+      if (i : ℕ) + j < N then C (a i * b j) * X ^ ((i : ℕ) + j)
+      else -(C (a i * b j) * X ^ ((i : ℕ) + j - N)) := by
+  have := i.isLt
+  have := j.isLt
+  split_ifs with h
+  · rw [Finset.sum_eq_single ⟨i + j, h⟩]
+    · simp [negacyclicTerm]
+    · intro k _ hk
+      have h₁ : (i : ℕ) + j ≠ k := fun e => hk (Fin.ext e.symm)
+      have h₂ : (i : ℕ) + j ≠ k + N := by omega
+      simp [negacyclicTerm, h₁, h₂]
+    · simp
+  · rw [Finset.sum_eq_single ⟨i + j - N, by omega⟩]
+    · have h₁ : (i : ℕ) + j ≠ i + j - N := by omega
+      have h₂ : (i : ℕ) + j = i + j - N + N := by omega
+      simp [negacyclicTerm, h₁, ← h₂]
+    · intro k _ hk
+      have := k.isLt
+      have h₁ : (i : ℕ) + j ≠ k := by omega
+      have h₂ : (i : ℕ) + j ≠ k + N := fun e => hk (Fin.ext (by simp; omega))
+      simp [negacyclicTerm, h₁, h₂]
+    · simp
+
+/-! ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+## REVIEW: results
+
+Read each statement up to `:= by`. The proof after it is checked by Lean
+and need not be read.
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ -/
+
+/-- `X^N = -1` in `R[X] ⧸ (X^N + 1)`. -/
+theorem mk_X_pow_N :
+    Ideal.Quotient.mk (negacyclicIdeal R N) (X ^ N) = -1 := by
+  have : Ideal.Quotient.mk (negacyclicIdeal R N) (X ^ N + 1) = 0 :=
+    Ideal.Quotient.eq_zero_iff_mem.mpr (Ideal.subset_span rfl)
+  rw [map_add, map_one] at this
+  exact eq_neg_of_add_eq_zero_left this
+
+/-- `X^n = (-1)^(n / N) * X^(n % N)` in `R[X] ⧸ (X^N + 1)`. -/
+theorem mk_X_pow (n : ℕ) :
+    Ideal.Quotient.mk (negacyclicIdeal R N) (X ^ n) =
+      (-1) ^ (n / N) * Ideal.Quotient.mk (negacyclicIdeal R N) (X ^ (n % N)) := by
+  conv_lhs => rw [← Nat.div_add_mod n N, pow_add, pow_mul, map_mul,
+    map_pow _ (X ^ N), mk_X_pow_N]
+
+/-- `negacyclicMul` is the product in `R[X] ⧸ (X^N + 1)`. -/
+theorem negacyclicMul_spec (a b : Fin N → R) :
+    Ideal.Quotient.mk (negacyclicIdeal R N) (toPoly (negacyclicMul a b)) =
+      Ideal.Quotient.mk (negacyclicIdeal R N) (toPoly a * toPoly b) := by
+  have lhs : toPoly (negacyclicMul a b) =
+      ∑ i, ∑ j, ∑ k : Fin N, C (negacyclicTerm a b i j k) * X ^ (k : ℕ) := by
+    simp only [toPoly, negacyclicMul, map_sum, Finset.sum_mul]
+    rw [Finset.sum_comm]
+    refine Finset.sum_congr rfl fun i _ => ?_
+    rw [Finset.sum_comm]
+    rfl
+  have rhs : toPoly a * toPoly b =
+      ∑ i, ∑ j, C (a i * b j) * X ^ ((i : ℕ) + j) := by
+    simp only [toPoly, Finset.sum_mul_sum]
+    refine Finset.sum_congr rfl fun i _ => Finset.sum_congr rfl fun j _ => ?_
+    rw [C_mul, pow_add]
+    ring
+  rw [lhs, rhs, map_sum, map_sum]
+  refine Finset.sum_congr rfl fun i _ => ?_
+  rw [map_sum, map_sum]
+  refine Finset.sum_congr rfl fun j _ => ?_
+  rw [sum_negacyclicTerm]
+  split_ifs with h
+  · rfl
+  · have : (i : ℕ) + j = (i + j - N) + N := by omega
+    conv_rhs => rw [this, pow_add]
+    simp only [map_neg, map_mul, mk_X_pow_N]
+    ring
+
+end Torqus
+
+end

@@ -8,6 +8,7 @@ it's not needed just to *use* torqus as a library; see the
   - [On your machine](#on-your-machine)
   - [In Docker (same environment as CI)](#in-docker-same-environment-as-ci)
   - [Build options](#build-options)
+- [Proofs](#proofs)
 - [Performance & Concurrency](#performance--concurrency)
 - [Fixed-Size Collections: `std::array` vs `std::vector`](#fixed-size-collections-stdarray-vs-stdvector)
 - [Project Structure](#project-structure)
@@ -123,6 +124,77 @@ These apply to both ways above; pass them at configure time, e.g.
   noise for parameter sets that opt in via `noise_params<AlphaBits>`
   (`tfhe/params.hpp`). Set `OFF` to make every ciphertext exact.
 
+## Proofs
+
+[`proofs/lean/`](proofs/lean) holds Lean 4 proofs, on top of Mathlib, about
+the algorithms the headers implement: each C++ routine is restated as a Lean
+definition, and theorems state what it computes. `TorqusProofs/Examples.lean`
+checks the definitions on small cases by evaluation. The proofs are built on
+their own and do not affect the C++ build; CI builds them in
+[`lean.yml`](.github/workflows/lean.yml) when `proofs/lean/` changes.
+
+Each file is split by banners into what a reviewer reads and what only Lean
+needs to check:
+
+- **REVIEW: model of the C++ code** -- the Lean definitions of a C++
+  routine. Check them line by line against the header the banner names.
+- **REVIEW: specification** -- the mathematical objects the results are
+  stated in.
+- **NOT FOR REVIEW: proof internals** -- `private` lemmas used only by the
+  proofs. Lean checks them; they need not be read.
+- **REVIEW: results** -- the theorems. Read each statement up to `:= by`;
+  the proof after it need not be read.
+
+A proof Lean accepts is correct, however hard it is to follow, as long as
+it does not use `sorry`. What a review has to settle is whether the model
+matches the C++ and whether the statements say what is wanted.
+
+### Building
+
+Install elan, which installs the Lean version pinned in
+[`lean-toolchain`](proofs/lean/lean-toolchain) on first use:
+
+```bash
+brew install elan-init     # macOS
+curl -sSf https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh   # Linux
+```
+
+Then fetch Mathlib's prebuilt files (about 8 GB, under `proofs/lean/.lake/`;
+without them Mathlib itself is compiled, which takes hours) and build:
+
+```bash
+cd proofs/lean
+lake exe cache get
+lake build
+```
+
+A theorem not yet proved ends in `sorry` and shows up as a `declaration uses
+'sorry'` warning. CI builds with `--wfail`, which fails on any warning, so a
+`sorry` (or any other warning) does not pass CI. To check the same locally:
+
+```bash
+lake build --wfail
+```
+
+### Writing proofs
+
+- **Model the C++ as it is written.** Keep its structure, so each Lean
+  definition can be compared with the code it mirrors: one definition per
+  loop body, the same index arithmetic, the same order of loops. A C++
+  unsigned word wraps, so it is `ZMod (2^w)`.
+- **Check each model on small cases** in `TorqusProofs/Examples.lean` with
+  `decide`, before proving anything about it. Choose a modulus large enough
+  that a wrong value is not equal to the right one by accident.
+- **Put each declaration under its banner.** A lemma only the proofs use goes
+  under NOT FOR REVIEW and is `private`; a statement a reader should see goes
+  under REVIEW: results.
+- **Leave soundness to the kernel.** Do not declare an `axiom`, and do not use
+  `native_decide`, which trusts compiled code instead of the kernel. `#print
+  axioms` on a result should list only `propext`, `Classical.choice` and
+  `Quot.sound`.
+- Follow [Mathlib's style](https://leanprover-community.github.io/contribute/style.html):
+  its file header, naming and 100-column lines.
+
 ## Performance & Concurrency
 
 Poly/Vector add-sub -- and so every ciphertext type built on them
@@ -204,6 +276,8 @@ torqus/
 │       ├── cryptor.hpp         # Cryptor<Params, Engine>, used internally by Encryptor and key generation
 │       ├── concept/            # tlwe_concept/trlwe_concept/... constraints on Params types
 │       └── utility/            # noise tracking, secret holder, random generator, ...
+├── proofs/
+│   └── lean/             # Lean 4 proofs of the algorithms (see Proofs)
 ├── test/
 │   ├── compile/          # compile-only interface/contract tests
 │   ├── runtime/          # GoogleTest runtime tests
