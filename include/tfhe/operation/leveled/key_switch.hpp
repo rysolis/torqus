@@ -17,7 +17,7 @@
 
 namespace tfhe::leveled {
 
-namespace {
+namespace key_switch_detail {
 
 // Shifts happen in TorusWord (Torus's own raw_value_type).
 
@@ -69,7 +69,7 @@ uint_for_t<Torus> gadget_digit(const Torus& v, size_t i) {
 
 }  // namespace balanced
 
-}  // namespace
+}  // namespace key_switch_detail
 
 template <typename SrcLwe, typename DstLwe, typename Kst>
   requires tlwe_concept<SrcLwe> && tlwe_concept<DstLwe> && kst_concept<Kst>
@@ -95,7 +95,8 @@ class KeySwitch {
     for (size_t i = 0; i < SrcLwe::n; ++i) {
       DstTorus ai = mod_switch<DstTorus>(src.a()[i]);
       for (size_t j = 0; j < t; ++j) {
-        dst -= balanced::gadget_digit<Kst>(ai, j) * ksk[i][j];
+        dst -=
+            key_switch_detail::balanced::gadget_digit<Kst>(ai, j) * ksk[i][j];
       }
     }
     return dst;

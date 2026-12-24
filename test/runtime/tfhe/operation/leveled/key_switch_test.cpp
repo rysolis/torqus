@@ -188,9 +188,11 @@ TEST(KeySwitchGadgetDigitTest, ClassicalRoundTripRecoversValue) {
 
   std::vector<Poly<UInt, 1>> repr(Kst::t);
   for (size_t i = 0; i < Kst::t; ++i) {
-    repr[i] = Poly<UInt, 1>{tfhe::leveled::classical::gadget_digit<Kst>(v, i)};
+    repr[i] = Poly<UInt, 1>{
+        tfhe::leveled::key_switch_detail::classical::gadget_digit<Kst>(v, i)};
   }
-  Torus res = classical::reconstruct<Kst::K, Kst::t, Torus>(repr, 0);
+  Torus res = gadget_repr_detail::classical::reconstruct<Kst::K, Kst::t, Torus>(
+      repr, 0);
 
   constexpr uint32_t Bbit = std::bit_width(Kst::K - 1);
   double threshold = 1.0 / (1ULL << (Bbit * Kst::t));
@@ -212,7 +214,7 @@ TEST(KeySwitchGadgetDigitTest, BalancedRoundTripRecoversValue) {
     TorusWord sum = 0;
     for (size_t i = 0; i < Kst::t; ++i) {
       auto d = static_cast<TorusWord>(
-          tfhe::leveled::balanced::gadget_digit<Kst>(v, i));
+          tfhe::leveled::key_switch_detail::balanced::gadget_digit<Kst>(v, i));
       EXPECT_LT(static_cast<TorusWord>(d + Kst::K / 2), Kst::K);
       auto scale = static_cast<TorusWord>(TorusWord{1}
                                           << (Torus::qbit - Bbit * (i + 1)));
