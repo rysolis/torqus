@@ -21,7 +21,8 @@ def b : Fin 4 → ZMod 1024 := ![5, 6, 7, 8]
 -- (1 + 2X + 3X² + 4X³)(5 + 6X + 7X² + 8X³) mod (X⁴ + 1)
 example : negacyclicMul a b = ![-56, -36, 2, 60] := by decide
 
-example : schoolbookAccumulate a b 0 = negacyclicMul a b := by decide
+example : schoolbookAddAssign a b 0 = negacyclicMul a b := by decide
+example : schoolbookSubAssign a b 0 = -negacyclicMul a b := by decide
 
 -- X · a = -4 + X + 2X² + 3X³; X⁵ · a = -(X · a); X⁸ · a = a
 example : rotate a 1 = ![-4, 1, 2, 3] := by decide

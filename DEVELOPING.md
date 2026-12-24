@@ -160,9 +160,12 @@ rests on the following, which Lean does not check:
 
 - **Each model matches the C++ it mirrors.** This is checked by review,
   against the C++ quoted in each model's docstring.
-- **A C++ unsigned word of `w` bits is `ZMod (2^w)`**, as its arithmetic
-  wraps. The two operands of the schoolbook product, `uint_for_t<Torus>` and
-  `Torus`, are words of the same width, so both are taken in the same ring.
+- **A `ModTorus<QBit, Word>` is `ZMod (2^QBit)`**, as every operation masks
+  its result to `QBit` bits. The schoolbook product's left operand, a
+  `BasicUInt<Word>`, is a residue modulo `2^w` (`w` the width of `Word`, at
+  least `QBit`), and `BasicUInt * ModTorus` masks the product to `QBit` bits.
+  As `2^QBit` divides `2^w`, that is the product of the left operand's residue
+  modulo `2^QBit`, so both operands are taken in `ZMod (2^QBit)`.
 - **Index arithmetic does not overflow** in `size_t`: `i + j` in the
   schoolbook product and `i + 2N - m'` in `rotate`, with `N` a ring
   dimension.
@@ -203,8 +206,9 @@ lake build --wfail
 
 - **Model the C++ as it is written.** Keep its structure, so each Lean
   definition can be compared with the code it mirrors: one definition per
-  loop body, the same index arithmetic, the same order of loops. A C++
-  unsigned word wraps, so it is `ZMod (2^w)`.
+  loop body, the same index arithmetic, the same order of loops, and the
+  same operations passed in as parameters (`add_op` and `sub_op`). A
+  `ModTorus<QBit>` is `ZMod (2^QBit)`.
 - **Check each model on small cases** in `TorqusProofs/Examples.lean` with
   `decide`, before proving anything about it. Choose a modulus large enough
   that a wrong value is not equal to the right one by accident.

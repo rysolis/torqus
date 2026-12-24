@@ -233,8 +233,9 @@ accordingly before relying on it for anything security-critical.
 [`proofs/lean/`](proofs/lean) holds Lean 4 proofs, checked in CI, that two
 routines compute what they are meant to:
 
-- `SchoolbookPolyMul` ([`algebra/detail/schoolbook_poly_mul.hpp`](include/algebra/detail/schoolbook_poly_mul.hpp))
-  adds `a * b` in `R[X] / (X^N + 1)` to its accumulator.
+- `SchoolbookPolyMul` ([`algebra/detail/schoolbook_poly_mul.hpp`](include/algebra/detail/schoolbook_poly_mul.hpp)),
+  added to or subtracted from a `Poly`, adds or subtracts `a * b` in
+  `R[X] / (X^N + 1)`.
 - `rotate` ([`algebra/rotate.hpp`](include/algebra/rotate.hpp)) computes
   `X^m * p` in `R[X] / (X^N + 1)`.
 
