@@ -4,6 +4,7 @@
 #ifndef TFHE_CONCEPT_HPP
 #define TFHE_CONCEPT_HPP
 
+#include <bit>
 #include <concepts>
 #include <cstdint>
 
@@ -19,16 +20,18 @@ concept trlwe_concept = requires {
   { T::N } -> std::convertible_to<uint32_t>;
 };
 
+// A gadget digit is read off as a bit field of width bit_width(B - 1), so
+// the base must be a power of two, at least 2.
 template <typename T>
 concept decompose_concept = requires {
   { T::B } -> std::convertible_to<uint32_t>;
   { T::l } -> std::convertible_to<uint32_t>;
-};
+} && std::has_single_bit(static_cast<uint32_t>(T::B)) && (T::B >= 2);
 
 template <typename T>
 concept kst_concept = requires {
   { T::K } -> std::convertible_to<uint32_t>;
   { T::t } -> std::convertible_to<uint32_t>;
-};
+} && std::has_single_bit(static_cast<uint32_t>(T::K)) && (T::K >= 2);
 
 #endif  // TFHE_CONCEPT_HPP

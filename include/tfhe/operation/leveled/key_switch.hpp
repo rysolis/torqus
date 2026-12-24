@@ -82,6 +82,9 @@ class KeySwitch {
 
   static constexpr uint32_t K = Kst::K;
   static constexpr uint32_t t = Kst::t;
+  static constexpr uint32_t Kbit = std::bit_width(K - 1);
+  static_assert(DstTorus::qbit >= Kbit * t,
+                "Torus qbit must be greater than or equal to Kbit * t");
 
   static TLWE<DstTorus, n> exec_impl(
       const TLWE<SrcTorus, SrcLwe::n>& src,
