@@ -178,6 +178,11 @@ rests on the following, which Lean does not check:
   hypotheses. The C++ checks the first in `decompose_concept` and
   `kst_concept` ([`concept/tfhe.hpp`](include/tfhe/concept/tfhe.hpp)), and the
   second with a `static_assert` in `GadgetRepr` and in `KeySwitch`.
+- **`mod_switch`'s modulus `M` is `2^m`, with `m < 64`, and its Torus widths
+  are at most 64.** The theorems take both. The C++ requires `M` to be a power
+  of two, and `ModInt<M>`, which holds the result in a `uint32_t` or
+  `uint64_t`, does not compile for `M = 0`. Each `mod_switch` computes in
+  `uint64_t` and checks with a `static_assert` that its widths fit.
 - **A `GadgetRepr` or `KeySwitch` digit `d` is the `uint_for_t<Torus>`
   holding `d mod 2^w`** ([`uint.hpp`](include/primitive/uint.hpp)); the model
   returns `d`.
@@ -227,7 +232,8 @@ lake build --wfail
   same operations passed in as parameters (`add_op` and `sub_op`). A
   `ModTorus<QBit>` is `ZMod (2^QBit)`. Bit operations on a word stay bit
   operations (`>>>`, `<<<`, `&&&`) on a natural number, reduced modulo
-  `2^w` wherever the C++ can wrap.
+  `2^w` wherever the C++ can wrap. Lean's `>>>` and `<<<` bind tighter than
+  `%`, so write `(x % 2 ^ 64) >>> d`, not `x % 2 ^ 64 >>> d`.
 - **Check each model on small cases** in `TorqusProofs/Examples.lean` with
   `decide`, before proving anything about it. Choose a modulus large enough
   that a wrong value is not equal to the right one by accident. Where the

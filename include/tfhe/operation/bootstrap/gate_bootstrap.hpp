@@ -34,6 +34,9 @@
 // this one whenever the caller passes a ModTorus.
 template <uint64_t M, uint32_t QBit, typename Word>
 constexpr ModInt<M> mod_switch(const ModTorus<QBit, Word>& t) {
+  // 1 << QBit and the ModInt mod_switch compute in uint64_t.
+  static_assert(std::numeric_limits<Word>::digits <= 64,
+                "mod_switch computes in uint64_t");
   constexpr uint64_t N = QBit == std::numeric_limits<Word>::digits
                              ? uint64_t{0}
                              : uint64_t{1} << QBit;

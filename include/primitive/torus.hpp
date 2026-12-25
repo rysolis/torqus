@@ -123,6 +123,8 @@ inline constexpr DstModTorus mod_switch(const SrcModTorus& t) {
   using DstWord = typename DstModTorus::raw_value_type;
   constexpr uint32_t DstQBit = DstModTorus::qbit;
   constexpr uint32_t SrcQBit = SrcModTorus::qbit;
+  static_assert(SrcQBit <= 64 && DstQBit <= 64,
+                "mod_switch computes in uint64_t");
 
   const uint64_t raw = static_cast<uint64_t>(t.value());
 

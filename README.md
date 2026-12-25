@@ -256,6 +256,11 @@ following:
   ([`leveled/sample_extract.hpp`](include/tfhe/operation/leveled/sample_extract.hpp))
   gives a TLWE, under the TRLWE's secret, whose phase is coefficient `p` of
   the TRLWE's phase.
+- `mod_switch` ([`math/modswitch.hpp`](include/tfhe/math/modswitch.hpp)),
+  from a `ModTorus<q>` to `ModInt<2^m>` as `GateBootstrap` calls it and from
+  one `ModTorus` to another as `KeySwitch` calls it, rescales `v / 2^q` on the
+  torus to a multiple of `1 / 2^m`: exactly when it widens, and to within
+  `1 / (2 * 2^m)` when it narrows.
 
 The proofs are about
 Lean models of the C++, which review compares with the code; nothing else in
