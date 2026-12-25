@@ -274,6 +274,9 @@ following:
   TRGSW rows' phases weighted by the input's digits: with a TRGSW of `μ`, `μ`
   times the input's phase, plus the rows' noise weighted by the digits, plus
   `μ` times a rounding error of at most `1 / (2 * B^l)` in each coefficient.
+  With rows' noise at most `β` on the torus and a secret with coefficients
+  in `[-1, 1]`, the error is at most
+  `2 * l * N * (B / 2) * β + μ * (1 + N) / (2 * B^l)` in each coefficient.
 
 The proofs are about
 Lean models of the C++, which review compares with the code; nothing else in

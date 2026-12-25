@@ -114,7 +114,7 @@ private theorem sum_flatMap_two {ι κ M : Type*} [AddCommMonoid M] (h : κ → 
   | cons i xs ih => simp only [List.flatMap_cons, List.map_append, List.sum_append, ih,
       List.map_cons, List.sum_cons, List.map_nil, List.sum_nil, add_zero]
 
-private theorem gadgetDigit_abs_le {word q B b l : ℕ} (hB : B = 2 ^ b) (hb : 1 ≤ b)
+theorem gadgetDigit_abs_le {word q B b l : ℕ} (hB : B = 2 ^ b) (hb : 1 ≤ b)
     (hl : b * l ≤ q) (hq : q ≤ word) (v i : ℕ) :
     |gadgetDigit word q B l v i| ≤ ((B / 2 : ℕ) : ℤ) := by
   have h := gadgetDigit_mem hB hb hl hq v i
