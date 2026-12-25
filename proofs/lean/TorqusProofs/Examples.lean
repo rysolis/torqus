@@ -12,6 +12,7 @@ import TorqusProofs.ModSwitch
 import TorqusProofs.Trgsw
 import TorqusProofs.PolyMul
 import TorqusProofs.ExternalProduct
+import TorqusProofs.CMux
 
 /-!
 # Small cases checked by evaluation
@@ -158,6 +159,43 @@ example : ∀ j, |(trlweDecrypt trgswS extOut j - 3 * trlweDecrypt trgswS extC j
 set_option maxRecDepth 100000 in
 example : (fun j => (trlweDecrypt trgswS extOut j - 3 * trlweDecrypt trgswS extC j).valMinAbs) =
     ![-456, -888, 630, 117] := by
+  decide
+
+-- `CMux::exec_impl` for `ModTorus<16>`, `N = 4`, `B = 4`, `l = 3`, with the
+-- TRGSWs of `μ = 0` and `μ = 1` that `trgsw::encrypt` returns for the rows of
+-- `trgswA` (the same engine, seed 7), `cand0 = extC` and `cand1 = cmuxC1`, and
+-- `trlwe::decrypt` for them under `trgswS`.
+def cmuxBk (μ : ℕ) : Trgsw (ZMod (2 ^ 16)) 4 3 := trgswEncrypt 32 32 16 2 trgswS trgswA 0 μ
+def cmuxC1 : Trlwe (ZMod (2 ^ 16)) 4 :=
+  ⟨![20000, 3, 65000, 777], ![16384, 49152, 100, 60000]⟩
+def cmuxOut (μ : ℕ) : Trlwe (ZMod (2 ^ 16)) 4 :=
+  cmux 16 (schoolbookPolyMul _ 4) 32 4 3 (cmuxBk μ) extC cmuxC1
+
+example : (cmuxBk 0 0).a = ![61615, 58564, 49689, 10742] ∧
+    (cmuxBk 0 3).b = ![49625, 38613, 25459, 40317] := by decide
+example : (cmuxBk 1 0).a = ![12463, 58564, 49689, 10742] ∧
+    (cmuxBk 1 3).b = ![473, 38613, 25459, 40317] := by decide
+example : trlweDecrypt trgswS cmuxC1 = ![61387, 49390, 46949, 39220] := by decide
+set_option maxRecDepth 100000 in
+example : (cmuxOut 0).a = ![45255, 61548, 57413, 10436] ∧
+    (cmuxOut 0).b = ![43182, 61579, 63350, 43472] := by
+  decide
+set_option maxRecDepth 100000 in
+example : (cmuxOut 1).a = ![64711, 21612, 44101, 11460] ∧
+    (cmuxOut 1).b = ![59566, 15499, 13174, 5584] := by
+  decide
+
+-- With `μ = 0` and no noise, the error bound of `trlwePhase_cmux` is `0`: the
+-- output decrypts to exactly what `extC` does.
+set_option maxRecDepth 100000 in
+example : trlweDecrypt trgswS (cmuxOut 0) = trlweDecrypt trgswS extC := by decide
+
+-- With `μ = 1`, the output decrypts to what `cmuxC1` does, up to errors of -819,
+-- 58, -55 and -347 in units of `2^-16` (about -0.0125, 0.0009, -0.0008 and
+-- -0.0053 on the torus), at most `1 * (1 + 4) * 512 = 2560` (about 0.039).
+set_option maxRecDepth 100000 in
+example : (fun j => (trlweDecrypt trgswS (cmuxOut 1) j - trlweDecrypt trgswS cmuxC1 j).valMinAbs) =
+    ![-819, 58, -55, -347] := by
   decide
 
 end Torqus

@@ -35,7 +35,7 @@ flowchart LR
   ep["ExternalProduct<br/>ExternalProduct.lean"]
   epbound["ExternalProduct error bound<br/>ExternalProductBound.lean"]
 
-  cmux["6. CMux"]
+  cmux["CMux<br/>CMux.lean"]
   br["7. BlindRotate"]
   gb["8. GateBootstrap"]
   ks["9. KeySwitch key and KeySwitch"]
@@ -74,8 +74,8 @@ flowchart LR
 
   classDef proved fill:#dcefdc,stroke:#2e7d32,color:#1b1b1b
   classDef planned fill:#f4f4f4,stroke:#8a8a8a,stroke-dasharray:5 5,color:#555555
-  class negacyclic,schoolbook,rotate,gadget,phase,extract,modswitch,trgsw,contract,ep,epbound proved
-  class cmux,br,gb,ks,gates,variance,policy planned
+  class negacyclic,schoolbook,rotate,gadget,phase,extract,modswitch,trgsw,contract,ep,epbound,cmux proved
+  class br,gb,ks,gates,variance,policy planned
 ```
 
 The proved results, with the C++ each model mirrors:
@@ -93,6 +93,7 @@ The proved results, with the C++ each model mirrors:
 | [`PolyMul.lean`](TorqusProofs/PolyMul.lean) | [`poly_mul.hpp`](../../include/algebra/poly_mul.hpp) | The contract `PolyMul.Sums`: summing products through `forward`, `multiply` and `inverse` gives the sum of their products in `R[X] / (X^N + 1)`. `schoolbookPolyMul_sums`: `SchoolbookPolyMul` meets it for any number of products |
 | [`ExternalProduct.lean`](TorqusProofs/ExternalProduct.lean) | [`external_product.hpp`](../../include/tfhe/operation/bootstrap/primitives/external_product.hpp), [`gadget_repr.hpp`](../../include/tfhe/structure/gadget/gadget_repr.hpp) | For any `PolyMul` that meets the contract: `trlwePhase_externalProduct`: the product's phase is the sum of the rows' phases weighted by the TRLWE's digits; `trlwePhase_externalProduct_trgsw`: with a TRGSW of `μ`, it is `μ` times the TRLWE's phase, plus the rows' noise weighted by the digits, plus `μ` times the decomposition's rounding error, at most `1 / (2 * B^l)` in each coefficient |
 | [`ExternalProductBound.lean`](TorqusProofs/ExternalProductBound.lean) | (as `ExternalProduct.lean`) | `trlwePhase_externalProduct_bound`: with a TRGSW of `μ` whose rows' noise is at most `β` and a secret with coefficients in `[-1, 1]`, the product's phase is `μ` times the TRLWE's phase plus an error of at most `2 * l * N * (B / 2) * β + μ * (1 + N) * ε` in each coefficient, `ε = 2^(q - b * l) / 2` |
+| [`CMux.lean`](TorqusProofs/CMux.lean) | [`cmux.hpp`](../../include/tfhe/operation/bootstrap/primitives/cmux.hpp) | `trlwePhase_cmux`: with a TRGSW of `μ`, `0` or `1`, as in `trlwePhase_externalProduct_bound`, the output's phase is the phase of `cand0` if `μ = 0` and of `cand1` if `μ = 1`, plus an error of at most `2 * l * N * (B / 2) * β + μ * (1 + N) * ε` in each coefficient |
 
 ## Reviewing a proof
 
@@ -126,7 +127,7 @@ what in the C++ makes each one hold: a concept or `requires` clause, a
 | Assumption | Models | Checked in the C++ by |
 | --- | --- | --- |
 | Each model matches the C++ it mirrors. | all | nothing: review against the C++ quoted in each model's docstring, and the values in `Examples.lean`, taken from the C++ where it can be called |
-| A `ModTorus<QBit, Word>` is `ZMod (2^QBit)`, as every operation masks its result to `QBit` bits. A `BasicUInt<Word>` operand (the schoolbook product's left operand, and the secret key coefficient `tlwe::decrypt` multiplies by) is taken modulo `2^QBit` too: it is a residue modulo `2^w`, `w` the width of `Word` and at least `QBit`, and `BasicUInt * ModTorus` masks the product to `QBit` bits. | those over a ring `R`, in `Schoolbook.lean`, `Rotate.lean`, `Phase.lean`, `SampleExtract.lean`, `Trgsw.lean`, `PolyMul.lean`, `ExternalProduct.lean` and `ExternalProductBound.lean` | nothing: review |
+| A `ModTorus<QBit, Word>` is `ZMod (2^QBit)`, as every operation masks its result to `QBit` bits. A `BasicUInt<Word>` operand (the schoolbook product's left operand, and the secret key coefficient `tlwe::decrypt` multiplies by) is taken modulo `2^QBit` too: it is a residue modulo `2^w`, `w` the width of `Word` and at least `QBit`, and `BasicUInt * ModTorus` masks the product to `QBit` bits. | those over a ring `R`, in `Schoolbook.lean`, `Rotate.lean`, `Phase.lean`, `SampleExtract.lean`, `Trgsw.lean`, `PolyMul.lean`, `ExternalProduct.lean`, `ExternalProductBound.lean` and `CMux.lean` | nothing: review |
 | `Vector` and `Poly` add and subtract coefficient by coefficient. The models follow the scalar loop of `simd_ops::add_assign` and `sub_assign` ([`simd_ops.hpp`](../../include/algebra/detail/simd_ops.hpp)); the NEON lanes used in its place are not proved to compute the same. | `schoolbookAddAssign`, `schoolbookSubAssign`, `trlweDecrypt`, `tlweAdd`, `tlweSub`, `trlweAdd`, `trlweSub`, `trgswAdd` | nothing: review |
 | A gadget base is a power of two, at least 2. | `gadgetDigit`, `keySwitchDigit` | concept: `decompose_concept` and `kst_concept` ([`concept/tfhe.hpp`](../../include/tfhe/concept/tfhe.hpp)) |
 | A gadget's digits fit in the Torus (`Bbit * l <= QBit`). | `gadgetDigit`, `keySwitchDigit`, `gadgetMessage` | `static_assert` in `GadgetRepr`, `KeySwitch`, `trgsw::encrypt` and `trgsw::public_encrypt` |
