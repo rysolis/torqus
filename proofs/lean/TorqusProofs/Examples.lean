@@ -12,6 +12,8 @@ import TorqusProofs.ModSwitch
 import TorqusProofs.Trgsw
 import TorqusProofs.PolyMul
 import TorqusProofs.ExternalProduct
+import TorqusProofs.CMux
+import TorqusProofs.BootstrapKey
 
 /-!
 # Small cases checked by evaluation
@@ -100,14 +102,14 @@ example : modSwitchTorusTorus 32 32 16 0xABCD = 2882338816 := by decide
 example : modSwitchTorusTorus 32 16 32 0x12348000 = 4661 := by decide
 example : modSwitchTorusTorus 32 16 32 0x12347FFF = 4660 := by decide
 
--- Values that the C++ `gadget_message` returns. `ModTorus<32>` with `Bbit = 8`
+-- Values that the C++ `gadget::entry` returns. `ModTorus<32>` with `Bbit = 8`
 -- and `ModTorus<64>` with `Bbit = 16` reach `Bbit * (j + 1) = qbit` at `j = 3`.
-example : gadgetMessage 32 32 32 8 3 3 = 3 := by decide
-example : gadgetMessage 32 32 32 8 3 0 = 50331648 := by decide
-example : gadgetMessage 64 64 64 16 0xFFFFFFFFFFFFFFFF 3 = 18446744073709551615 := by decide
-example : gadgetMessage 64 64 64 16 0xFFFFFFFFFFFFFFFF 0 = 18446462598732840960 := by decide
-example : gadgetMessage 32 32 16 2 0xFFFFFFFF 1 = 61440 := by decide
-example : gadgetMessage 32 32 10 2 0x3FF 0 = 768 := by decide
+example : gadgetEntry 32 32 32 8 3 = 1 := by decide
+example : gadgetEntry 32 32 32 8 0 = 16777216 := by decide
+example : gadgetEntry 64 64 64 16 3 = 1 := by decide
+example : gadgetEntry 64 64 64 16 0 = 281474976710656 := by decide
+example : gadgetEntry 32 32 16 2 1 = 4096 := by decide
+example : gadgetEntry 32 32 10 2 0 = 256 := by decide
 
 -- Rows that the C++ `trgsw::encrypt` returns for `ModTorus<16>`, `N = 4`,
 -- `B = 4`, `l = 3`, `pt[0] = 3`, no noise, the secret `s₄`, and the `a()`s
@@ -159,5 +161,71 @@ set_option maxRecDepth 100000 in
 example : (fun j => (trlweDecrypt trgswS extOut j - 3 * trlweDecrypt trgswS extC j).valMinAbs) =
     ![-456, -888, 630, 117] := by
   decide
+
+-- `CMux::exec_impl` for `ModTorus<16>`, `N = 4`, `B = 4`, `l = 3`, with the
+-- TRGSWs of `μ = 0` and `μ = 1` that `trgsw::encrypt` returns for the rows of
+-- `trgswA` (the same engine, seed 7), `cand0 = extC` and `cand1 = cmuxC1`, and
+-- `trlwe::decrypt` for them under `trgswS`.
+def cmuxBk (μ : ℕ) : Trgsw (ZMod (2 ^ 16)) 4 3 := trgswEncrypt 32 32 16 2 trgswS trgswA 0 μ
+def cmuxC1 : Trlwe (ZMod (2 ^ 16)) 4 :=
+  ⟨![20000, 3, 65000, 777], ![16384, 49152, 100, 60000]⟩
+def cmuxOut (μ : ℕ) : Trlwe (ZMod (2 ^ 16)) 4 :=
+  cmux 16 (schoolbookPolyMul _ 4) 32 4 3 (cmuxBk μ) extC cmuxC1
+
+example : (cmuxBk 0 0).a = ![61615, 58564, 49689, 10742] ∧
+    (cmuxBk 0 3).b = ![49625, 38613, 25459, 40317] := by decide
+example : (cmuxBk 1 0).a = ![12463, 58564, 49689, 10742] ∧
+    (cmuxBk 1 3).b = ![473, 38613, 25459, 40317] := by decide
+example : trlweDecrypt trgswS cmuxC1 = ![61387, 49390, 46949, 39220] := by decide
+set_option maxRecDepth 100000 in
+example : (cmuxOut 0).a = ![45255, 61548, 57413, 10436] ∧
+    (cmuxOut 0).b = ![43182, 61579, 63350, 43472] := by
+  decide
+set_option maxRecDepth 100000 in
+example : (cmuxOut 1).a = ![64711, 21612, 44101, 11460] ∧
+    (cmuxOut 1).b = ![59566, 15499, 13174, 5584] := by
+  decide
+
+-- With `μ = 0` and no noise, the error bound of `trlwePhase_cmux` is `0`: the
+-- output decrypts to exactly what `extC` does.
+set_option maxRecDepth 100000 in
+example : trlweDecrypt trgswS (cmuxOut 0) = trlweDecrypt trgswS extC := by decide
+
+-- With `μ = 1`, the output decrypts to what `cmuxC1` does, up to errors of -819,
+-- 58, -55 and -347 in units of `2^-16` (about -0.0125, 0.0009, -0.0008 and
+-- -0.0053 on the torus), at most `1 * (1 + 4) * 512 = 2560` (about 0.039).
+set_option maxRecDepth 100000 in
+example : (fun j => (trlweDecrypt trgswS (cmuxOut 1) j - trlweDecrypt trgswS cmuxC1 j).valMinAbs) =
+    ![-819, 58, -55, -347] := by
+  decide
+
+-- `bootstrap_key::generate` for `ModTorus<16>`, `N = 4`, `B = 4`, `l = 3`, LWE
+-- secret `![0, 1]` and TRLWE secret `trgswS`, with `bkA` the rows' `a()` that
+-- `randomize` drew from `std::mt19937` seeded with 11, and no noise.
+def bkA : Fin 2 → Fin 6 → Fin 4 → ZMod (2 ^ 16) :=
+  ![![![10137, 36543, 21584, 7259], ![30369, 49735, 62290, 20248], ![15776, 36653, 46316, 60029],
+      ![32081, 36791, 17677, 57676], ![39533, 38492, 25264, 40701], ![62340, 6690, 8332, 65409]],
+    ![![59210, 15397, 30197, 17639], ![27128, 37521, 32323, 34118], ![31869, 60495, 32352, 35863],
+      ![7636, 19537, 42075, 41368], ![29355, 50546, 61682, 11968], ![20379, 23366, 52313, 62827]]]
+def bk : Fin 2 → Trgsw (ZMod (2 ^ 16)) 4 3 :=
+  bootstrapKeyGenerate 32 32 16 2 trgswS bkA 0 ![0, 1]
+
+example : (bk 0 0).a = ![10137, 36543, 21584, 7259] ∧
+    (bk 0 0).b = ![17546, 7700, 24462, 53939] := by decide
+example : (bk 0 3).a = ![32081, 36791, 17677, 57676] ∧
+    (bk 0 3).b = ![43149, 26974, 57618, 61012] := by decide
+example : (bk 1 0).a = ![10058, 15397, 30197, 17639] ∧
+    (bk 1 0).b = ![13616, 33097, 6232, 26710] := by decide
+example : (bk 1 2).a = ![32893, 60495, 32352, 35863] ∧
+    (bk 1 2).b = ![4558, 57816, 28358, 62691] := by decide
+example : (bk 1 3).a = ![7636, 19537, 42075, 41368] ∧
+    (bk 1 3).b = ![27944, 1630, 8343, 3005] := by decide
+example : (bk 1 5).a = ![20379, 23366, 52313, 62827] ∧
+    (bk 1 5).b = ![11260, 39298, 9865, 41036] := by decide
+
+-- Rows 2 and 5 of TRGSW 1, whose bit is 1, decrypt to `-(1 / 4^3) * s` and
+-- `1 / 4^3`, `1024` in units of `2^-16`.
+example : trlweDecrypt trgswS (bk 1 2) = ![64512, 0, 64512, 64512] := by decide
+example : trlweDecrypt trgswS (bk 1 5) = ![1024, 0, 0, 0] := by decide
 
 end Torqus

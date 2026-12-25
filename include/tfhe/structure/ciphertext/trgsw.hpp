@@ -5,11 +5,15 @@
 #define TFHE_TRGSW_HPP
 
 #include <array>
+#include <bit>
+#include <concepts>
 #include <cstddef>
+#include <cstdint>
 #include <iostream>
 
 #include "primitive/concept/primitive.hpp"
 #include "primitive/torus.hpp"
+#include "primitive/uint.hpp"
 
 #include "algebra/poly.hpp"
 #include "algebra/poly_mul.hpp"
@@ -18,6 +22,7 @@
 #include "tfhe/concept/tfhe.hpp"
 #include "tfhe/structure/ciphertext/trgsw.hpp"
 #include "tfhe/structure/ciphertext/trlwe.hpp"
+#include "tfhe/structure/gadget/gadget_matrix.hpp"
 
 // PolyMul is the polynomial multiplication the external product multiplies
 // this TRGSW with (see algebra/poly_mul.hpp). The rows hold Poly<Torus, N>
@@ -109,6 +114,24 @@ inline TRGSW<To, N, l> convert_to(const TRGSW<From, N, l>& src) {
     dst[i] = convert_to<To>(src[i]);
   }
   return dst;
+}
+
+// ct += mu * gadget::matrix<B>: mu / B^(j + 1) on the torus is added to row
+// j's a()[0] and to row l + j's b()[0], which makes a TRGSW of 0 one of mu.
+template <torus_concept Torus, uint32_t N, uint32_t l, uint32_t B,
+          std::unsigned_integral Word>
+TRGSW<Torus, N, l>& operator+=(TRGSW<Torus, N, l>& ct,
+                               const gadget::Multiple<B, Word>& g) {
+  constexpr uint32_t Bbit = std::bit_width(B - 1);
+  static_assert(Torus::qbit >= Bbit * l,
+                "Torus qbit must be greater than or equal to Bbit * l");
+
+  for (size_t j = 0; j < l; ++j) {
+    const Torus m = uint_for_t<Torus>(g.mu) * gadget::entry<Torus, B>(j);
+    ct[j].a()[0] = static_cast<Torus>(ct[j].a()[0]) + m;
+    ct[l + j].b()[0] = static_cast<Torus>(ct[l + j].b()[0]) + m;
+  }
+  return ct;
 }
 
 #endif  // TFHE_TRGSW_HPP

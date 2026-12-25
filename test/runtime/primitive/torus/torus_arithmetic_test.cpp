@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include <cmath>
+#include <cstdint>
 #include <vector>
 
 #include "primitive/torus.hpp"
@@ -122,4 +123,12 @@ TYPED_TEST(ModTorusArithmeticTest, InfinityNormResolvesOneStep) {
   EXPECT_EQ(step, infinity_norm(Torus(0) - Torus(1)));
   EXPECT_EQ(2 * step, infinity_norm(Torus(Torus::raw_max() - 1)));
   EXPECT_EQ(0.5, infinity_norm(Torus(Raw{1} << (Torus::qbit - 1))));
+}
+
+// With a word narrower than int, Word * Word would be promoted to int, where
+// 0xFFFF * 0xFFFF overflows; the product is 1 modulo 2^16.
+TEST(ModTorusMultiplicationTest, UIntTimesModTorusNarrowWord) {
+  using Torus = ModTorus<16, uint16_t>;
+  EXPECT_EQ(1U,
+            (BasicUInt<uint16_t>(uint16_t{0xFFFF}) * Torus(0xFFFF)).value());
 }

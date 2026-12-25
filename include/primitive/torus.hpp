@@ -10,6 +10,7 @@
 #include <cstdint>
 #include <iostream>
 #include <limits>
+#include <type_traits>
 
 #include "primitive/uint.hpp"
 #include "primitive/word.hpp"
@@ -139,11 +140,15 @@ inline constexpr DstModTorus mod_switch(const SrcModTorus& t) {
 }
 
 // lhs is a residue modulo 2^w of the same word as rhs, so the product is
-// exact modulo 2^QBit; a BasicUInt of another word does not match.
+// exact modulo 2^QBit; a BasicUInt of another word does not match. The
+// product is taken in at least unsigned int, so a word narrower than int is
+// not promoted to int, where it could overflow.
 template <uint32_t QBit, typename Word>
 inline constexpr ModTorus<QBit, Word> operator*(
     BasicUInt<Word> lhs, const ModTorus<QBit, Word>& rhs) noexcept {
-  return ModTorus<QBit, Word>(static_cast<Word>(lhs) * rhs.value());
+  using Wide = std::common_type_t<Word, unsigned int>;
+  return ModTorus<QBit, Word>(static_cast<Wide>(static_cast<Word>(lhs)) *
+                              static_cast<Wide>(rhs.value()));
 }
 
 template <uint32_t QBit, typename Word>

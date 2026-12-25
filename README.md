@@ -265,7 +265,9 @@ following:
   ([`cryptor/detail/trgsw_cryptor.hpp`](include/tfhe/cryptor/detail/trgsw_cryptor.hpp))
   give a TRGSW of `μ` whose row `j` has phase its noise minus `μ / B^(j + 1)`
   times the secret, and whose row `l + j` has phase its noise plus
-  `μ / B^(j + 1)`.
+  `μ / B^(j + 1)`. `bootstrap_key::generate`
+  ([`key/bootstrap_key.hpp`](include/tfhe/structure/key/bootstrap_key.hpp))
+  gives, for each coefficient of the LWE secret, the same TRGSW of it.
 - `ExternalProduct`
   ([`primitives/external_product.hpp`](include/tfhe/operation/bootstrap/primitives/external_product.hpp)),
   for any polynomial multiplication that meets the contract in
@@ -277,6 +279,10 @@ following:
   With rows' noise at most `β` on the torus and a secret with coefficients
   in `[-1, 1]`, the error is at most
   `2 * l * N * (B / 2) * β + μ * (1 + N) / (2 * B^l)` in each coefficient.
+- `CMux` ([`primitives/cmux.hpp`](include/tfhe/operation/bootstrap/primitives/cmux.hpp)),
+  with a TRGSW of `μ`, `0` or `1`, gives a TRLWE whose phase is that of
+  `cand0` if `μ = 0` and of `cand1` if `μ = 1`, plus the external product's
+  error.
 
 The proofs are about
 Lean models of the C++, which review compares with the code; nothing else in
