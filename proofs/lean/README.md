@@ -1,0 +1,185 @@
+# torqus proofs
+
+This directory holds Lean 4 proofs, on top of Mathlib, about the algorithms
+torqus's headers implement. Each C++ routine is restated as a Lean
+definition, and theorems state what it computes. `TorqusProofs/Examples.lean`
+checks the definitions on small cases by evaluation. The proofs are built on
+their own and do not affect the C++ build; CI builds them in
+[`lean.yml`](../../.github/workflows/lean.yml) when `proofs/lean/` changes.
+
+- [What is proved](#what-is-proved)
+- [Reviewing a proof](#reviewing-a-proof)
+- [What the proofs assume](#what-the-proofs-assume)
+- [Building](#building)
+- [Writing proofs](#writing-proofs)
+
+## What is proved
+
+Each box is a group of results about one C++ routine, with the Lean file
+that holds them. An arrow from one box to another means the second's proofs
+use the first. Solid boxes are proved; dashed boxes are planned in
+[#104](https://github.com/rysolis/torqus/issues/104) and
+[#108](https://github.com/rysolis/torqus/issues/108).
+
+```mermaid
+flowchart LR
+  negacyclic["R[X] / (X^N + 1)<br/>Negacyclic.lean"]
+  schoolbook["SchoolbookPolyMul<br/>Schoolbook.lean"]
+  rotate["rotate<br/>Rotate.lean"]
+  gadget["GadgetRepr and KeySwitch digits<br/>Gadget.lean"]
+  phase["decrypt, Add, Sub, rotate of a ciphertext<br/>Phase.lean"]
+  extract["SampleExtract<br/>SampleExtract.lean"]
+  modswitch["mod_switch<br/>ModSwitch.lean"]
+
+  trgsw["4. TRGSW encryption"]
+  contract["PolyMul contract (#108)"]
+  ep["5. ExternalProduct"]
+  cmux["6. CMux"]
+  br["7. BlindRotate"]
+  gb["8. GateBootstrap"]
+  ks["9. KeySwitch key and KeySwitch"]
+  gates["10. Gates"]
+  variance["11. Variance bounds"]
+  policy["12. VarianceNoisePolicy"]
+
+  negacyclic --> schoolbook
+  negacyclic --> rotate
+  schoolbook --> phase
+  rotate --> phase
+  phase --> extract
+
+  schoolbook --> contract
+  contract --> ep
+  gadget --> ep
+  phase --> ep
+  trgsw --> ep
+  ep --> cmux
+  cmux --> br
+  rotate --> br
+  br --> gb
+  modswitch --> gb
+  extract --> gb
+  gadget --> ks
+  modswitch --> ks
+  gb --> gates
+  ks --> gates
+  ep --> variance
+  br --> variance
+  ks --> variance
+  variance --> policy
+
+  classDef proved fill:#dcefdc,stroke:#2e7d32,color:#1b1b1b
+  classDef planned fill:#f4f4f4,stroke:#8a8a8a,stroke-dasharray:5 5,color:#555555
+  class negacyclic,schoolbook,rotate,gadget,phase,extract,modswitch proved
+  class trgsw,contract,ep,cmux,br,gb,ks,gates,variance,policy planned
+```
+
+The proved results, with the C++ each model mirrors:
+
+| Lean file | C++ | Results |
+| --- | --- | --- |
+| [`Negacyclic.lean`](TorqusProofs/Negacyclic.lean) | none | No results: `toPoly` and `negacyclicIdeal`, the ring `R[X] / (X^N + 1)` the other results are stated in |
+| [`Schoolbook.lean`](TorqusProofs/Schoolbook.lean) | [`schoolbook_poly_mul.hpp`](../../include/algebra/detail/schoolbook_poly_mul.hpp), [`poly.hpp`](../../include/algebra/poly.hpp) | `schoolbookAddAssign_spec`, `schoolbookSubAssign_spec`: `out ± a * b` in `R[X] / (X^N + 1)` |
+| [`Rotate.lean`](TorqusProofs/Rotate.lean) | [`rotate.hpp`](../../include/algebra/rotate.hpp) | `rotate_spec`: `X^m * p` in `R[X] / (X^N + 1)` |
+| [`Gadget.lean`](TorqusProofs/Gadget.lean) | [`gadget_repr.hpp`](../../include/tfhe/structure/gadget/gadget_repr.hpp), [`key_switch.hpp`](../../include/tfhe/operation/leveled/key_switch.hpp) | `gadgetDigit_mem`, `keySwitchDigit_mem`: each digit is in `[-B/2, B/2)`; `gadgetDigit_reconstruct`, `keySwitchDigit_reconstruct`: the weighted digits give the input up to `1 / (2 * B^l)` |
+| [`Phase.lean`](TorqusProofs/Phase.lean) | [`tlwe_cryptor.hpp`](../../include/tfhe/cryptor/detail/tlwe_cryptor.hpp), [`trlwe_cryptor.hpp`](../../include/tfhe/cryptor/detail/trlwe_cryptor.hpp), [`add.hpp`](../../include/tfhe/operation/leveled/add.hpp), [`sub.hpp`](../../include/tfhe/operation/leveled/sub.hpp) | `tlweDecrypt_eq`, `trlweDecrypt_spec`: decrypt returns the phase; `tlwePhase_add`, `tlwePhase_sub`, `trlwePhase_add`, `trlwePhase_sub`: Add and Sub add and subtract phases; `trlwePhase_rotate`: rotating a TRLWE multiplies its phase by `X^m` |
+| [`SampleExtract.lean`](TorqusProofs/SampleExtract.lean) | [`sample_extract.hpp`](../../include/tfhe/operation/leveled/sample_extract.hpp) | `tlwePhase_sampleExtract`: the extracted TLWE's phase is coefficient `p` of the TRLWE's phase |
+| [`ModSwitch.lean`](TorqusProofs/ModSwitch.lean) | [`modswitch.hpp`](../../include/tfhe/math/modswitch.hpp), [`gate_bootstrap.hpp`](../../include/tfhe/operation/bootstrap/gate_bootstrap.hpp), [`torus.hpp`](../../include/primitive/torus.hpp) | `modSwitchTorus_widen`, `modSwitchTorusTorus_widen`: widening is exact; `modSwitchTorus_round`, `modSwitchTorusTorus_round`: narrowing is off by at most half a step |
+
+## Reviewing a proof
+
+Each file is split by banners into what a reviewer reads and what only Lean
+needs to check:
+
+- **REVIEW: model of the C++ code**: the Lean definitions of a C++ routine.
+  Each docstring quotes the C++ it mirrors; check them line by line against
+  it and against the header the banner names.
+- **REVIEW: specification**: the mathematical objects the results are stated
+  in. Each docstring says what to check.
+- **NOT FOR REVIEW: proof steps**: the definitions and lemmas the proofs use.
+  Lean checks them; they need not be read.
+- **REVIEW: results**: the theorems. Read each statement up to `:= by`; the
+  proof after it need not be read.
+
+A result's statement mentions only definitions under a REVIEW banner, so a
+review that checks those definitions and the statements covers everything.
+
+A proof Lean accepts is correct, however hard it is to follow, as long as it
+does not use `sorry`. What a review has to settle is whether the model
+matches the C++ and whether the statements say what is wanted.
+
+## What the proofs assume
+
+The proofs hold for the Lean models. That they say something about the C++
+rests on the following, which Lean does not check. The last column says
+what in the C++ makes each one hold: a concept or `requires` clause, a
+`static_assert`, an exception, or nothing, in which case it rests on review.
+
+| Assumption | Models | Checked in the C++ by |
+| --- | --- | --- |
+| Each model matches the C++ it mirrors. | all | nothing: review against the C++ quoted in each model's docstring, and the values in `Examples.lean`, taken from the C++ where it can be called |
+| A `ModTorus<QBit, Word>` is `ZMod (2^QBit)`, as every operation masks its result to `QBit` bits. A `BasicUInt<Word>` operand (the schoolbook product's left operand, and the secret key coefficient `tlwe::decrypt` multiplies by) is taken modulo `2^QBit` too: it is a residue modulo `2^w`, `w` the width of `Word` and at least `QBit`, and `BasicUInt * ModTorus` masks the product to `QBit` bits. | those over a ring `R`, in `Schoolbook.lean`, `Rotate.lean`, `Phase.lean` and `SampleExtract.lean` | nothing: review |
+| `Vector` and `Poly` add and subtract coefficient by coefficient. The models follow the scalar loop of `simd_ops::add_assign` and `sub_assign` ([`simd_ops.hpp`](../../include/algebra/detail/simd_ops.hpp)); the NEON lanes used in its place are not proved to compute the same. | `schoolbookAddAssign`, `schoolbookSubAssign`, `trlweDecrypt`, `tlweAdd`, `tlweSub`, `trlweAdd`, `trlweSub` | nothing: review |
+| A gadget base is a power of two, at least 2. | `gadgetDigit`, `keySwitchDigit` | concept: `decompose_concept` and `kst_concept` ([`concept/tfhe.hpp`](../../include/tfhe/concept/tfhe.hpp)) |
+| A gadget's digits fit in the Torus (`Bbit * l <= QBit`). | `gadgetDigit`, `keySwitchDigit` | `static_assert` in `GadgetRepr` and in `KeySwitch` |
+| A `GadgetRepr` or `KeySwitch` digit `d` is the `uint_for_t<Torus>` holding `d mod 2^w` ([`uint.hpp`](../../include/primitive/uint.hpp)); the model returns `d`. | `gadgetDigit`, `keySwitchDigit` | nothing: review |
+| `mod_switch`'s modulus `M` is `2^m`, with `m < 64`. | `modSwitch`, `modSwitchTorus` | `requires` (a power of two); `M` is a `uint64_t` and `ModInt<0>` does not compile, so `m < 64` |
+| `mod_switch`'s Torus widths are at most 64, as it computes in `uint64_t`. | `modSwitch`, `modSwitchTorus`, `modSwitchTorusTorus` | `static_assert` in each `mod_switch` |
+| `SampleExtract`'s `p` is below `N`; the model takes `p` in `Fin N`. | `sampleExtract` | exception: `std::out_of_range` |
+| Index arithmetic does not overflow `size_t`: `i + j` in the schoolbook product, `i + 2N - m'` in `rotate` and `N + p - i` in `SampleExtract`, with `N` a ring dimension. | `schoolbookAccumulate`, `rotate`, `sampleExtract` | nothing: review |
+| `rotate`'s `uint32_t m` and the model's natural number `m` agree, as only `m % (2N)` is used. | `rotate`, `trlweRotate` | nothing: review |
+| Lean's kernel and Mathlib are sound, at the versions pinned in [`lean-toolchain`](lean-toolchain) and [`lake-manifest.json`](lake-manifest.json). | all | not a C++ matter |
+
+## Building
+
+Install elan, which installs the Lean version pinned in
+[`lean-toolchain`](lean-toolchain) on first use:
+
+```bash
+brew install elan-init     # macOS
+curl -sSf https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh   # Linux
+```
+
+Then fetch Mathlib's prebuilt files (about 8 GB, under `proofs/lean/.lake/`;
+without them Mathlib itself is compiled, which takes hours) and build:
+
+```bash
+cd proofs/lean
+lake exe cache get
+lake build
+```
+
+A theorem not yet proved ends in `sorry` and shows up as a `declaration uses
+'sorry'` warning. CI builds with `--wfail`, which fails on any warning, so a
+`sorry` (or any other warning) does not pass CI. To check the same locally:
+
+```bash
+lake build --wfail
+```
+
+## Writing proofs
+
+- **Model the C++ as it is written.** Keep its structure, so each Lean
+  definition can be compared with the code it mirrors: one definition per
+  loop body, the same index arithmetic, the same order of loops, and the
+  same operations passed in as parameters (`add_op` and `sub_op`). A
+  `ModTorus<QBit>` is `ZMod (2^QBit)`. Bit operations on a word stay bit
+  operations (`>>>`, `<<<`, `&&&`) on a natural number, reduced modulo
+  `2^w` wherever the C++ can wrap. Lean's `>>>` and `<<<` bind tighter than
+  `%`, so write `(x % 2 ^ 64) >>> d`, not `x % 2 ^ 64 >>> d`.
+- **Check each model on small cases** in `TorqusProofs/Examples.lean` with
+  `decide`, before proving anything about it. Choose a modulus large enough
+  that a wrong value is not equal to the right one by accident. Where the
+  C++ can be called on the same input, take the expected values from it.
+- **Put each declaration under its banner.** State each result in terms of
+  REVIEW definitions only; anything else it needs goes under NOT FOR REVIEW,
+  `private` unless another file's proofs use it.
+- **Leave soundness to the kernel.** Do not declare an `axiom`, and do not use
+  `native_decide`, which trusts compiled code instead of the kernel. `#print
+  axioms` on a result should list only `propext`, `Classical.choice` and
+  `Quot.sound`.
+- **Keep this README current.** A PR that proves something adds its box to
+  the graph (or makes a dashed one solid), its row to the table of results,
+  and any new assumption to the table of assumptions.
+- Follow [Mathlib's style](https://leanprover-community.github.io/contribute/style.html):
+  its file header, naming and 100-column lines.

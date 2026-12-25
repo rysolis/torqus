@@ -265,7 +265,7 @@ following:
 The proofs are about
 Lean models of the C++, which review compares with the code; nothing else in
 torqus is formally verified. What the proofs assume is listed in
-[DEVELOPING.md](DEVELOPING.md#what-the-proofs-assume).
+[`proofs/lean/README.md`](proofs/lean/README.md#what-the-proofs-assume).
 
 ## Package managers
 

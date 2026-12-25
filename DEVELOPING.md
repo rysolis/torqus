@@ -129,124 +129,11 @@ These apply to both ways above; pass them at configure time, e.g.
 ## Proofs
 
 [`proofs/lean/`](proofs/lean) holds Lean 4 proofs, on top of Mathlib, about
-the algorithms the headers implement: each C++ routine is restated as a Lean
-definition, and theorems state what it computes. `TorqusProofs/Examples.lean`
-checks the definitions on small cases by evaluation. The proofs are built on
-their own and do not affect the C++ build; CI builds them in
-[`lean.yml`](.github/workflows/lean.yml) when `proofs/lean/` changes.
-
-Each file is split by banners into what a reviewer reads and what only Lean
-needs to check:
-
-- **REVIEW: model of the C++ code** -- the Lean definitions of a C++
-  routine. Each docstring quotes the C++ it mirrors; check them line by line
-  against it and against the header the banner names.
-- **REVIEW: specification** -- the mathematical objects the results are
-  stated in. Each docstring says what to check.
-- **NOT FOR REVIEW: proof steps** -- the definitions and lemmas the proofs
-  use. Lean checks them; they need not be read.
-- **REVIEW: results** -- the theorems. Read each statement up to `:= by`;
-  the proof after it need not be read.
-
-A result's statement mentions only definitions under a REVIEW banner, so a
-review that checks those definitions and the statements covers everything.
-
-A proof Lean accepts is correct, however hard it is to follow, as long as
-it does not use `sorry`. What a review has to settle is whether the model
-matches the C++ and whether the statements say what is wanted.
-
-### What the proofs assume
-
-The proofs hold for the Lean models. That they say something about the C++
-rests on the following, which Lean does not check:
-
-- **Each model matches the C++ it mirrors.** This is checked by review,
-  against the C++ quoted in each model's docstring.
-- **A `ModTorus<QBit, Word>` is `ZMod (2^QBit)`**, as every operation masks
-  its result to `QBit` bits. The schoolbook product's left operand and the
-  secret key coefficient `tlwe::decrypt` multiplies by, each a
-  `BasicUInt<Word>`, are residues modulo `2^w` (`w` the width of `Word`, at
-  least `QBit`), and `BasicUInt * ModTorus` masks the product to `QBit` bits.
-  As `2^QBit` divides `2^w`, that is the product of the `BasicUInt`'s residue
-  modulo `2^QBit`, so both operands are taken in `ZMod (2^QBit)`.
-- **`Vector` and `Poly` add and subtract coefficient by coefficient.** The
-  models follow the scalar loop of `simd_ops::add_assign` and `sub_assign`
-  ([`simd_ops.hpp`](include/algebra/detail/simd_ops.hpp)); that the NEON
-  lanes used in its place compute the same is not proved.
-- **A gadget base is a power of two, at least 2, and its digits fit in the
-  Torus** (`Bbit * l <= QBit`). The decomposition theorems take both as
-  hypotheses. The C++ checks the first in `decompose_concept` and
-  `kst_concept` ([`concept/tfhe.hpp`](include/tfhe/concept/tfhe.hpp)), and the
-  second with a `static_assert` in `GadgetRepr` and in `KeySwitch`.
-- **`mod_switch`'s modulus `M` is `2^m`, with `m < 64`, and its Torus widths
-  are at most 64.** The theorems take both. The C++ requires `M` to be a power
-  of two, and `ModInt<M>`, which holds the result in a `uint32_t` or
-  `uint64_t`, does not compile for `M = 0`. Each `mod_switch` computes in
-  `uint64_t` and checks with a `static_assert` that its widths fit.
-- **A `GadgetRepr` or `KeySwitch` digit `d` is the `uint_for_t<Torus>`
-  holding `d mod 2^w`** ([`uint.hpp`](include/primitive/uint.hpp)); the model
-  returns `d`.
-- **Index arithmetic does not overflow** in `size_t`: `i + j` in the
-  schoolbook product, `i + 2N - m'` in `rotate` and `N + p - i` in
-  `SampleExtract`, with `N` a ring dimension.
-- **`SampleExtract`'s `p` is below `N`.** The model takes `p` in `Fin N`; the
-  C++ throws `std::out_of_range` for any other `p`.
-- **`rotate`'s `uint32_t m` and the model's natural number `m` agree**, as
-  only `m % (2N)` is used.
-- **Lean's kernel and Mathlib are sound**, at the versions pinned in
-  [`lean-toolchain`](proofs/lean/lean-toolchain) and
-  [`lake-manifest.json`](proofs/lean/lake-manifest.json).
-
-### Building
-
-Install elan, which installs the Lean version pinned in
-[`lean-toolchain`](proofs/lean/lean-toolchain) on first use:
-
-```bash
-brew install elan-init     # macOS
-curl -sSf https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh   # Linux
-```
-
-Then fetch Mathlib's prebuilt files (about 8 GB, under `proofs/lean/.lake/`;
-without them Mathlib itself is compiled, which takes hours) and build:
-
-```bash
-cd proofs/lean
-lake exe cache get
-lake build
-```
-
-A theorem not yet proved ends in `sorry` and shows up as a `declaration uses
-'sorry'` warning. CI builds with `--wfail`, which fails on any warning, so a
-`sorry` (or any other warning) does not pass CI. To check the same locally:
-
-```bash
-lake build --wfail
-```
-
-### Writing proofs
-
-- **Model the C++ as it is written.** Keep its structure, so each Lean
-  definition can be compared with the code it mirrors: one definition per
-  loop body, the same index arithmetic, the same order of loops, and the
-  same operations passed in as parameters (`add_op` and `sub_op`). A
-  `ModTorus<QBit>` is `ZMod (2^QBit)`. Bit operations on a word stay bit
-  operations (`>>>`, `<<<`, `&&&`) on a natural number, reduced modulo
-  `2^w` wherever the C++ can wrap. Lean's `>>>` and `<<<` bind tighter than
-  `%`, so write `(x % 2 ^ 64) >>> d`, not `x % 2 ^ 64 >>> d`.
-- **Check each model on small cases** in `TorqusProofs/Examples.lean` with
-  `decide`, before proving anything about it. Choose a modulus large enough
-  that a wrong value is not equal to the right one by accident. Where the
-  C++ can be called on the same input, take the expected values from it.
-- **Put each declaration under its banner.** State each result in terms of
-  REVIEW definitions only; anything else it needs goes under NOT FOR REVIEW,
-  `private` unless another file's proofs use it.
-- **Leave soundness to the kernel.** Do not declare an `axiom`, and do not use
-  `native_decide`, which trusts compiled code instead of the kernel. `#print
-  axioms` on a result should list only `propext`, `Classical.choice` and
-  `Quot.sound`.
-- Follow [Mathlib's style](https://leanprover-community.github.io/contribute/style.html):
-  its file header, naming and 100-column lines.
+the algorithms the headers implement. They are built on their own and do not
+affect the C++ build; CI builds them in
+[`lean.yml`](.github/workflows/lean.yml) when `proofs/lean/` changes. What is
+proved, what the proofs assume, and how to build, review and write them is in
+[`proofs/lean/README.md`](proofs/lean/README.md).
 
 ## Performance & Concurrency
 
@@ -330,7 +217,7 @@ torqus/
 │       ├── concept/            # tlwe_concept/trlwe_concept/... constraints on Params types
 │       └── utility/            # noise tracking, secret holder, random generator, ...
 ├── proofs/
-│   └── lean/             # Lean 4 proofs of the algorithms (see Proofs)
+│   └── lean/             # Lean 4 proofs of the algorithms (see proofs/lean/README.md)
 ├── test/
 │   ├── compile/          # compile-only interface/contract tests
 │   ├── runtime/          # GoogleTest runtime tests
