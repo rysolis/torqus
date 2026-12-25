@@ -145,4 +145,17 @@ example : trlweDecrypt trgswS extC = ![51352, 2344, 36654, 57305] := by decide
 set_option maxRecDepth 100000 in
 example : trlweDecrypt trgswS extOut = ![22528, 6144, 45056, 40960] := by decide
 
+-- The error of `extOut`: its decryption minus `μ = 3` times that of `extC`, at
+-- most `2 * l * N * (B / 2) * β + μ * (1 + N) * (2^(q - b * l) / 2) = 3 * 5 * 512`
+-- with no noise (`β = 0`), as `trlwePhase_externalProduct_bound` says. The errors
+-- are -456, -888, 630 and 117.
+set_option maxRecDepth 100000 in
+example : ∀ j, |(trlweDecrypt trgswS extOut j - 3 * trlweDecrypt trgswS extC j).valMinAbs| ≤
+    3 * (1 + 4) * 512 := by
+  decide
+set_option maxRecDepth 100000 in
+example : (fun j => (trlweDecrypt trgswS extOut j - 3 * trlweDecrypt trgswS extC j).valMinAbs) =
+    ![-456, -888, 630, 117] := by
+  decide
+
 end Torqus
