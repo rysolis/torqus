@@ -10,6 +10,8 @@ import TorqusProofs.Phase
 import TorqusProofs.SampleExtract
 import TorqusProofs.ModSwitch
 import TorqusProofs.Trgsw
+import TorqusProofs.PolyMul
+import TorqusProofs.ExternalProduct
 
 /-!
 # Small cases checked by evaluation
@@ -129,5 +131,18 @@ example : (trgswCt 4).a = ![28232, 53593, 61806, 64042] ∧
     (trgswCt 4).b = ![56193, 58817, 25996, 14795] := by decide
 example : (trgswCt 5).a = ![1092, 50608, 55167, 57735] ∧
     (trgswCt 5).b = ![29461, 3242, 64060, 43899] := by decide
+
+-- Values that the C++ `ExternalProduct::exec_impl<SchoolbookPolyMul>` returns for
+-- `trgswCt` and the TRLWE `extC`, and `trlwe::decrypt` for them under `trgswS`.
+def extC : Trlwe (ZMod (2 ^ 16)) 4 := ⟨![1000, 40000, 12345, 65535], ![7, 30000, 50000, 32768]⟩
+def extOut : Trlwe (ZMod (2 ^ 16)) 4 :=
+  externalProduct 16 (schoolbookPolyMul _ 4) 32 4 3 trgswCt extC
+
+set_option maxRecDepth 100000 in
+example : extOut.a = ![48008, 50924, 956, 27983] ∧ extOut.b = ![18656, 28129, 501, 36803] := by
+  decide
+example : trlweDecrypt trgswS extC = ![51352, 2344, 36654, 57305] := by decide
+set_option maxRecDepth 100000 in
+example : trlweDecrypt trgswS extOut = ![22528, 6144, 45056, 40960] := by decide
 
 end Torqus

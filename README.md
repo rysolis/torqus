@@ -266,6 +266,14 @@ following:
   give a TRGSW of `μ` whose row `j` has phase its noise minus `μ / B^(j + 1)`
   times the secret, and whose row `l + j` has phase its noise plus
   `μ / B^(j + 1)`.
+- `ExternalProduct`
+  ([`primitives/external_product.hpp`](include/tfhe/operation/bootstrap/primitives/external_product.hpp)),
+  for any polynomial multiplication that meets the contract in
+  [`PolyMul.lean`](proofs/lean/TorqusProofs/PolyMul.lean) (which
+  `SchoolbookPolyMul` does), gives a TRLWE whose phase is the sum of the
+  TRGSW rows' phases weighted by the input's digits: with a TRGSW of `μ`, `μ`
+  times the input's phase, plus the rows' noise weighted by the digits, plus
+  `μ` times a rounding error of at most `1 / (2 * B^l)` in each coefficient.
 
 The proofs are about
 Lean models of the C++, which review compares with the code; nothing else in

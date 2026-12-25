@@ -8,3 +8,5 @@ public import TorqusProofs.Phase
 public import TorqusProofs.SampleExtract
 public import TorqusProofs.ModSwitch
 public import TorqusProofs.Trgsw
+public import TorqusProofs.PolyMul
+public import TorqusProofs.ExternalProduct
