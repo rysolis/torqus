@@ -148,7 +148,9 @@ example : trlweDecrypt trgswS extOut = ![22528, 6144, 45056, 40960] := by decide
 -- The error of `extOut`: its decryption minus `μ = 3` times that of `extC`, at
 -- most `2 * l * N * (B / 2) * β + μ * (1 + N) * (2^(q - b * l) / 2) = 3 * 5 * 512`
 -- with no noise (`β = 0`), as `trlwePhase_externalProduct_bound` says. The errors
--- are -456, -888, 630 and 117.
+-- are -456, -888, 630 and 117. Like every value here, they are in units of
+-- `2^-16`, the step of `ModTorus<16>`: on the torus, about -0.0070, -0.0135,
+-- 0.0096 and 0.0018, against a bound of 7680 / 2^16, about 0.117.
 set_option maxRecDepth 100000 in
 example : ∀ j, |(trlweDecrypt trgswS extOut j - 3 * trlweDecrypt trgswS extC j).valMinAbs| ≤
     3 * (1 + 4) * 512 := by
