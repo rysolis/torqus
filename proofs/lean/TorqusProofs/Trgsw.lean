@@ -88,9 +88,9 @@ def addGadgetMultiple [NeZero N] (word wide q b : ℕ) (ct : Trgsw (ZMod (2 ^ q)
     else ⟨(ct r).a, addAtZero (ct r).b ((mu : ZMod (2 ^ q)) * gadgetEntry word wide q b (r - l))⟩
 
 /-- `trlwe::encrypt<Params>(secret, eng, pt)`: `a` is `ct.a()` as `randomize`
-filled it, and `e i` the `gaussian_noise` added to `b()[i]`. `Poly(const Expr&)`
-starts from `0`, adds `pt` and then `secret_poly * a`, which is
-`schoolbookAddAssign s a pt`.
+filled it, and `e i` the `gaussian_noise` added to `b()[i]`. `pt + expr` is
+`operator+(Poly lhs, const Expr&)`, which adds `secret_poly * a` with `+=` to a
+copy of `pt`: `schoolbookAddAssign s a pt`.
 
 ```cpp
 TRLWE<Torus, N> ct;
