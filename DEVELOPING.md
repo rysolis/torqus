@@ -182,8 +182,10 @@ rests on the following, which Lean does not check:
   holding `d mod 2^w`** ([`uint.hpp`](include/primitive/uint.hpp)); the model
   returns `d`.
 - **Index arithmetic does not overflow** in `size_t`: `i + j` in the
-  schoolbook product and `i + 2N - m'` in `rotate`, with `N` a ring
-  dimension.
+  schoolbook product, `i + 2N - m'` in `rotate` and `N + p - i` in
+  `SampleExtract`, with `N` a ring dimension.
+- **`SampleExtract`'s `p` is below `N`.** The model takes `p` in `Fin N`; the
+  C++ throws `std::out_of_range` for any other `p`.
 - **`rotate`'s `uint32_t m` and the model's natural number `m` agree**, as
   only `m % (2N)` is used.
 - **Lean's kernel and Mathlib are sound**, at the versions pinned in

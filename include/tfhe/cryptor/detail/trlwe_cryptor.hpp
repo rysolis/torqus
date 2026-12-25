@@ -18,6 +18,7 @@
 
 #include "tfhe/concept/tfhe.hpp"
 #include "tfhe/params.hpp"
+#include "tfhe/structure/ciphertext/tlwe.hpp"
 #include "tfhe/structure/ciphertext/trgsw.hpp"
 #include "tfhe/structure/ciphertext/trlwe.hpp"
 

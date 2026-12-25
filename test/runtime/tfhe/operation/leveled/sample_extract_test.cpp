@@ -3,6 +3,7 @@
 
 #include <memory>
 #include <optional>
+#include <stdexcept>
 
 #include "algebra/utility/utility.hpp"
 
@@ -141,4 +142,15 @@ TYPED_TEST(SampleExtractCorrectnessTest, VerifyCorrectness) {
 
     EXPECT_LE(norm, 0);
   }
+}
+
+TYPED_TEST(SampleExtractCorrectnessTest, ThrowsForIndexNotBelowN) {
+  using Lwe = typename TypeParam::context::lwe_params;
+  using Rlwe = typename TypeParam::context::rlwe_params;
+  using rTorus = typename Rlwe::torus_type;
+  constexpr uint32_t N = Rlwe::N;
+
+  const TRLWE<rTorus, N> ct;
+  EXPECT_THROW((tfhe::leveled::SampleExtract<Lwe, Rlwe>::exec_impl(ct, N)),
+               std::out_of_range);
 }

@@ -252,6 +252,10 @@ following:
   `leveled::Add` and `leveled::Sub`
   ([`operation/leveled/`](include/tfhe/operation/leveled)) add and subtract
   phases, and `rotate` multiplies the phase of a TRLWE by `X^m`.
+- `leveled::SampleExtract`
+  ([`leveled/sample_extract.hpp`](include/tfhe/operation/leveled/sample_extract.hpp))
+  gives a TLWE, under the TRLWE's secret, whose phase is coefficient `p` of
+  the TRLWE's phase.
 
 The proofs are about
 Lean models of the C++, which review compares with the code; nothing else in
