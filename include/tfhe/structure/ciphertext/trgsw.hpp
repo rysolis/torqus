@@ -13,6 +13,7 @@
 
 #include "primitive/concept/primitive.hpp"
 #include "primitive/torus.hpp"
+#include "primitive/uint.hpp"
 
 #include "algebra/poly.hpp"
 #include "algebra/poly_mul.hpp"
@@ -126,8 +127,7 @@ TRGSW<Torus, N, l>& operator+=(TRGSW<Torus, N, l>& ct,
                 "Torus qbit must be greater than or equal to Bbit * l");
 
   for (size_t j = 0; j < l; ++j) {
-    const Torus m = gadget::entry_multiple<Torus, Bbit>(
-        static_cast<typename Torus::raw_value_type>(g.mu), j);
+    const Torus m = uint_for_t<Torus>(g.mu) * gadget::entry<Torus, B>(j);
     ct[j].a()[0] = static_cast<Torus>(ct[j].a()[0]) + m;
     ct[l + j].b()[0] = static_cast<Torus>(ct[l + j].b()[0]) + m;
   }

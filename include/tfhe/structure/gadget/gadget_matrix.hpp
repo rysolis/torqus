@@ -4,6 +4,7 @@
 #ifndef TFHE_GADGET_MATRIX_HPP
 #define TFHE_GADGET_MATRIX_HPP
 
+#include <bit>
 #include <concepts>
 #include <cstddef>
 #include <cstdint>
@@ -13,14 +14,15 @@
 
 namespace gadget {
 
-// mu / B^(j + 1) on the torus, B = 2^Bbit: entry j of the gadget vector
-// times mu, mu shifted left by qbit - Bbit * (j + 1). The caller checks that
+// 1 / B^(j + 1) on the torus, entry j of the gadget vector of base B: 1
+// shifted left by qbit - Bbit * (j + 1), B = 2^Bbit. The caller checks that
 // Bbit * (j + 1) <= qbit, which makes the shift exact. The shift is done in
 // at least unsigned int, so a word narrower than int is not promoted to int.
-template <torus_concept Torus, uint32_t Bbit>
-Torus entry_multiple(typename Torus::raw_value_type mu, size_t j) {
+template <torus_concept Torus, uint32_t B>
+Torus entry(size_t j) {
+  constexpr uint32_t Bbit = std::bit_width(B - 1);
   using Wide = std::common_type_t<typename Torus::raw_value_type, unsigned int>;
-  return Torus(static_cast<Wide>(mu) << (Torus::qbit - Bbit * (j + 1)));
+  return Torus(Wide{1} << (Torus::qbit - Bbit * (j + 1)));
 }
 
 // G, the gadget matrix of base B, for ct += mu * gadget::matrix<B> on a

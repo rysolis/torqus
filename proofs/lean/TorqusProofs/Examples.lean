@@ -102,14 +102,14 @@ example : modSwitchTorusTorus 32 32 16 0xABCD = 2882338816 := by decide
 example : modSwitchTorusTorus 32 16 32 0x12348000 = 4661 := by decide
 example : modSwitchTorusTorus 32 16 32 0x12347FFF = 4660 := by decide
 
--- Values that the C++ `gadget_message` returns. `ModTorus<32>` with `Bbit = 8`
+-- Values that the C++ `gadget::entry` returns. `ModTorus<32>` with `Bbit = 8`
 -- and `ModTorus<64>` with `Bbit = 16` reach `Bbit * (j + 1) = qbit` at `j = 3`.
-example : gadgetEntryMultiple 32 32 32 8 3 3 = 3 := by decide
-example : gadgetEntryMultiple 32 32 32 8 3 0 = 50331648 := by decide
-example : gadgetEntryMultiple 64 64 64 16 0xFFFFFFFFFFFFFFFF 3 = 18446744073709551615 := by decide
-example : gadgetEntryMultiple 64 64 64 16 0xFFFFFFFFFFFFFFFF 0 = 18446462598732840960 := by decide
-example : gadgetEntryMultiple 32 32 16 2 0xFFFFFFFF 1 = 61440 := by decide
-example : gadgetEntryMultiple 32 32 10 2 0x3FF 0 = 768 := by decide
+example : gadgetEntry 32 32 32 8 3 = 1 := by decide
+example : gadgetEntry 32 32 32 8 0 = 16777216 := by decide
+example : gadgetEntry 64 64 64 16 3 = 1 := by decide
+example : gadgetEntry 64 64 64 16 0 = 281474976710656 := by decide
+example : gadgetEntry 32 32 16 2 1 = 4096 := by decide
+example : gadgetEntry 32 32 10 2 0 = 256 := by decide
 
 -- Rows that the C++ `trgsw::encrypt` returns for `ModTorus<16>`, `N = 4`,
 -- `B = 4`, `l = 3`, `pt[0] = 3`, no noise, the secret `s₄`, and the `a()`s

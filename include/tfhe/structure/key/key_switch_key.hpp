@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "primitive/concept/torus.hpp"
+#include "primitive/uint.hpp"
 
 #include "tfhe/structure/ciphertext/tlwe.hpp"
 #include "tfhe/structure/gadget/gadget_matrix.hpp"
@@ -54,8 +55,8 @@ KeySwitchKey<typename DstLwe::torus_type, DstLwe::n, Kst::t,
   KeySwitchKey<Torus, n, t, SrcLwe::n> ksk;
   for (uint32_t i = 0; i < SrcLwe::n; ++i) {
     for (size_t j = 0; j < t; ++j) {
-      ksk[i][j] = cryptor.encrypt(gadget::entry_multiple<Torus, Kbit>(
-          static_cast<typename Torus::raw_value_type>(secret[i]), j));
+      ksk[i][j] = cryptor.encrypt(uint_for_t<Torus>(secret[i]) *
+                                  gadget::entry<Torus, K>(j));
     }
   }
 

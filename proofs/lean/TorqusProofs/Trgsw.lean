@@ -31,8 +31,8 @@ variable {R : Type*} [CommRing R] {N l : ℕ}
 Compare each definition with `include/tfhe/cryptor/detail/trgsw_cryptor.hpp`,
 `include/tfhe/cryptor/detail/trlwe_cryptor.hpp`,
 `include/tfhe/structure/ciphertext/trgsw.hpp`,
-`include/tfhe/structure/gadget/gadget_matrix.hpp` and
-`include/primitive/torus.hpp`.
+`include/tfhe/structure/gadget/gadget_matrix.hpp`,
+`include/primitive/torus.hpp` and `include/primitive/uint.hpp`.
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ -/
 
 /-- A `TRGSW<Torus, N, l>`: row `r` is `ct[r]`. -/
@@ -44,14 +44,14 @@ def Trgsw.rowA (j : Fin l) : Fin (2 * l) := ⟨j, by omega⟩
 /-- Row `ct[l + j]`, whose `b()` gets the message. -/
 def Trgsw.rowB (j : Fin l) : Fin (2 * l) := ⟨l + j, by omega⟩
 
-/-- `gadget::entry_multiple<Torus, Bbit>(mu, j)`, `μ / B^(j + 1)` with `B = 2^b`,
-for a `ModTorus<q, Word>`: `word` is the width of `Word` and `wide` that of
-`Wide`. The shift wraps at `wide` bits, the cast to `Word` at
-`word` bits, and `ModTorus`'s constructor masks the result to `q` bits.
+/-- `gadget::entry<Torus, B>(j)`, `1 / B^(j + 1)` with `B = 2^b`, for a
+`ModTorus<q, Word>`: `word` is the width of `Word` and `wide` that of `Wide`.
+The shift wraps at `wide` bits, the cast to `Word` at `word` bits, and
+`ModTorus`'s constructor masks the result to `q` bits.
 
 ```cpp
 using Wide = std::common_type_t<typename Torus::raw_value_type, unsigned int>;
-return Torus(static_cast<Wide>(mu) << (Torus::qbit - Bbit * (j + 1)));
+return Torus(Wide{1} << (Torus::qbit - Bbit * (j + 1)));
 
 constexpr explicit ModTorus(Raw raw = 0) noexcept
     : value_(static_cast<raw_value_type>(raw) & mask()) {}
@@ -61,8 +61,8 @@ static constexpr raw_value_type mask() noexcept {
          (std::numeric_limits<raw_value_type>::digits - qbit);
 }
 ``` -/
-def gadgetEntryMultiple (word wide q b mu j : ℕ) : ℕ :=
-  ((mu <<< (q - b * (j + 1))) % 2 ^ wide % 2 ^ word) &&& ((2 ^ word - 1) >>> (word - q))
+def gadgetEntry (word wide q b j : ℕ) : ℕ :=
+  ((1 <<< (q - b * (j + 1))) % 2 ^ wide % 2 ^ word) &&& ((2 ^ word - 1) >>> (word - q))
 
 /-- `p[0] = p[0] + m`. -/
 def addAtZero [NeZero N] (p : Fin N → R) (m : R) : Fin N → R :=
@@ -70,12 +70,12 @@ def addAtZero [NeZero N] (p : Fin N → R) (m : R) : Fin N → R :=
 
 /-- `ct += mu * gadget::matrix<B>`, `B = 2^b`, for a `ModTorus<q, Word>` and `mu`
 already a `raw_value_type`: written row by row, row `r < l` is `ct[j]` with
-`j = r`, and row `r ≥ l` is `ct[l + j]` with `j = r - l`.
+`j = r`, and row `r ≥ l` is `ct[l + j]` with `j = r - l`. `uint_for_t<Torus>(mu)`
+times a `ModTorus` is their product in `ZMod (2^q)`.
 
 ```cpp
 for (size_t j = 0; j < l; ++j) {
-  const Torus m = gadget::entry_multiple<Torus, Bbit>(
-      static_cast<typename Torus::raw_value_type>(g.mu), j);
+  const Torus m = uint_for_t<Torus>(g.mu) * gadget::entry<Torus, B>(j);
   ct[j].a()[0] = static_cast<Torus>(ct[j].a()[0]) + m;
   ct[l + j].b()[0] = static_cast<Torus>(ct[l + j].b()[0]) + m;
 }
@@ -84,9 +84,8 @@ def addGadgetMultiple [NeZero N] (word wide q b : ℕ) (ct : Trgsw (ZMod (2 ^ q)
     Trgsw (ZMod (2 ^ q)) N l :=
   fun r =>
     if (r : ℕ) < l then
-      ⟨addAtZero (ct r).a (gadgetEntryMultiple word wide q b mu r : ZMod (2 ^ q)), (ct r).b⟩
-    else
-      ⟨(ct r).a, addAtZero (ct r).b (gadgetEntryMultiple word wide q b mu (r - l) : ZMod (2 ^ q))⟩
+      ⟨addAtZero (ct r).a ((mu : ZMod (2 ^ q)) * gadgetEntry word wide q b r), (ct r).b⟩
+    else ⟨(ct r).a, addAtZero (ct r).b ((mu : ZMod (2 ^ q)) * gadgetEntry word wide q b (r - l))⟩
 
 /-- `trlwe::encrypt<Params>(secret, eng, pt)`: `a` is `ct.a()` as `randomize`
 filled it, and `e i` the `gaussian_noise` added to `b()[i]`. `Poly(const Expr&)`
@@ -248,15 +247,15 @@ Read each statement up to `:= by`. The proof after it is checked by Lean
 and need not be read.
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ -/
 
-/-- `gadgetEntryMultiple` is `pt0 / B^(j + 1)` on the torus, `B = 2^b`: as a
-numerator over `2^q`, `pt0 * 2^(q - b * (j + 1))` modulo `2^q`. That this is
-`pt0 / B^(j + 1)` needs `b * (j + 1) ≤ q`, which the C++ checks for every row
+/-- `gadgetEntry` is `1 / B^(j + 1)` on the torus, `B = 2^b`: as a numerator
+over `2^q`, `2^(q - b * (j + 1))` modulo `2^q`. That this is `1 / B^(j + 1)`
+needs `b * (j + 1) ≤ q`, which the C++ checks for every row
 with the `static_assert(Torus::qbit >= Bbit * l)` in the TRGSW's `+=`. -/
-theorem gadgetEntryMultiple_eq {word wide q b pt0 j : ℕ} (hq : q ≤ word) (hw : word ≤ wide) :
-    gadgetEntryMultiple word wide q b pt0 j = pt0 * 2 ^ (q - b * (j + 1)) % 2 ^ q := by
-  rw [gadgetEntryMultiple, torusMask_eq hq, Nat.and_two_pow_sub_one_eq_mod,
+theorem gadgetEntry_eq {word wide q b j : ℕ} (hq : q ≤ word) (hw : word ≤ wide) :
+    gadgetEntry word wide q b j = 2 ^ (q - b * (j + 1)) % 2 ^ q := by
+  rw [gadgetEntry, torusMask_eq hq, Nat.and_two_pow_sub_one_eq_mod,
     Nat.mod_mod_of_dvd _ (Nat.pow_dvd_pow 2 hq),
-    Nat.mod_mod_of_dvd _ (Nat.pow_dvd_pow 2 (hq.trans hw)), Nat.shiftLeft_eq]
+    Nat.mod_mod_of_dvd _ (Nat.pow_dvd_pow 2 (hq.trans hw)), Nat.shiftLeft_eq, one_mul]
 
 /-- Under the secret `s`, row `j` of `trgswEncrypt` has phase `e_j - m * s`,
 with `e_j` its noise and `m = pt0 * 2^(q - b * (j + 1))`, `pt0 / B^(j + 1)` on
@@ -269,9 +268,9 @@ theorem trlwePhase_trgswEncrypt_rowA [NeZero N] {word wide q b : ℕ} (hq : q �
         (toPoly (e (Trgsw.rowA j)) -
           C ((pt0 * 2 ^ (q - b * (j + 1)) : ℕ) : ZMod (2 ^ q)) * toPoly s) := by
   have h : ((Trgsw.rowA j : Fin (2 * l)) : ℕ) < l := by simp [Trgsw.rowA]
-  have hm : (gadgetEntryMultiple word wide q b pt0 j : ZMod (2 ^ q)) =
+  have hm : (pt0 : ZMod (2 ^ q)) * (gadgetEntry word wide q b j : ZMod (2 ^ q)) =
       ((pt0 * 2 ^ (q - b * (j + 1)) : ℕ) : ZMod (2 ^ q)) := by
-    rw [gadgetEntryMultiple_eq hq hw, ZMod.natCast_mod]
+    rw [gadgetEntry_eq hq hw, ZMod.natCast_mod, Nat.cast_mul]
   simp only [trgswEncrypt, addGadgetMultiple, h, ↓reduceIte]
   rw [← addAtZero_zero (trlweEncrypt s _ _ 0).b, trlwePhase_row]
   simp only [Trgsw.rowA, hm, map_zero, add_zero]
@@ -287,9 +286,9 @@ theorem trlwePhase_trgswEncrypt_rowB [NeZero N] {word wide q b : ℕ} (hq : q �
         (toPoly (e (Trgsw.rowB j)) + C ((pt0 * 2 ^ (q - b * (j + 1)) : ℕ) : ZMod (2 ^ q))) := by
   have h : ¬((Trgsw.rowB j : Fin (2 * l)) : ℕ) < l := by simp [Trgsw.rowB]
   have hj : ((Trgsw.rowB j : Fin (2 * l)) : ℕ) - l = j := by simp [Trgsw.rowB]
-  have hm : (gadgetEntryMultiple word wide q b pt0 j : ZMod (2 ^ q)) =
+  have hm : (pt0 : ZMod (2 ^ q)) * (gadgetEntry word wide q b j : ZMod (2 ^ q)) =
       ((pt0 * 2 ^ (q - b * (j + 1)) : ℕ) : ZMod (2 ^ q)) := by
-    rw [gadgetEntryMultiple_eq hq hw, ZMod.natCast_mod]
+    rw [gadgetEntry_eq hq hw, ZMod.natCast_mod, Nat.cast_mul]
   simp only [trgswEncrypt, addGadgetMultiple, h, ↓reduceIte, hj]
   rw [← addAtZero_zero (trlweEncrypt s _ _ 0).a, trlwePhase_row]
   simp only [hm, C_0, zero_mul, sub_zero]
@@ -305,9 +304,9 @@ theorem trlwePhase_trgswPublicEncrypt_rowA [NeZero N] {K word wide q b : ℕ} (h
         Ideal.Quotient.mk (negacyclicIdeal (ZMod (2 ^ q)) N)
           (C ((pt0 * 2 ^ (q - b * (j + 1)) : ℕ) : ZMod (2 ^ q)) * toPoly s) := by
   have h : ((Trgsw.rowA j : Fin (2 * l)) : ℕ) < l := by simp [Trgsw.rowA]
-  have hm : (gadgetEntryMultiple word wide q b pt0 j : ZMod (2 ^ q)) =
+  have hm : (pt0 : ZMod (2 ^ q)) * (gadgetEntry word wide q b j : ZMod (2 ^ q)) =
       ((pt0 * 2 ^ (q - b * (j + 1)) : ℕ) : ZMod (2 ^ q)) := by
-    rw [gadgetEntryMultiple_eq hq hw, ZMod.natCast_mod]
+    rw [gadgetEntry_eq hq hw, ZMod.natCast_mod, Nat.cast_mul]
   simp only [trgswPublicEncrypt, addGadgetMultiple, h, ↓reduceIte]
   rw [← addAtZero_zero (Trlwe.b _), trlwePhase_addMessage, trlwePhase_picked]
   simp only [Trgsw.rowA, hm, map_zero, sub_eq_add_neg]
@@ -325,9 +324,9 @@ theorem trlwePhase_trgswPublicEncrypt_rowB [NeZero N] {K word wide q b : ℕ} (h
           (C ((pt0 * 2 ^ (q - b * (j + 1)) : ℕ) : ZMod (2 ^ q))) := by
   have h : ¬((Trgsw.rowB j : Fin (2 * l)) : ℕ) < l := by simp [Trgsw.rowB]
   have hj : ((Trgsw.rowB j : Fin (2 * l)) : ℕ) - l = j := by simp [Trgsw.rowB]
-  have hm : (gadgetEntryMultiple word wide q b pt0 j : ZMod (2 ^ q)) =
+  have hm : (pt0 : ZMod (2 ^ q)) * (gadgetEntry word wide q b j : ZMod (2 ^ q)) =
       ((pt0 * 2 ^ (q - b * (j + 1)) : ℕ) : ZMod (2 ^ q)) := by
-    rw [gadgetEntryMultiple_eq hq hw, ZMod.natCast_mod]
+    rw [gadgetEntry_eq hq hw, ZMod.natCast_mod, Nat.cast_mul]
   simp only [trgswPublicEncrypt, addGadgetMultiple, h, ↓reduceIte, hj]
   rw [← addAtZero_zero (Trlwe.a _), trlwePhase_addMessage, trlwePhase_picked]
   simp only [hm, map_zero, zero_mul, sub_zero]
