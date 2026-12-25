@@ -28,16 +28,13 @@ template <uint64_t M, uint64_t N, typename Word>
   requires modswitch_detail::power_of_two_concept<N> &&
            modswitch_detail::power_of_two_concept<M>
 constexpr ModInt<M> mod_switch(const ModInt<N, Word>& t) {
-  using DstWord = typename ModInt<M>::raw_value_type;
-
-  // N == 0 / M == 0 mean "no reduction", i.e. that side's true modulus is
-  // 2^(its own Word's width) -- see ModInt's own mod == 0 convention.
+  // N == 0 means "no reduction", i.e. the true modulus is 2^(Word's width)
+  // -- see ModInt's own mod == 0 convention.
   constexpr uint64_t n_bits =
       N == 0 ? static_cast<uint64_t>(std::numeric_limits<Word>::digits)
              : std::bit_width(N - 1);
-  constexpr uint64_t m_bits =
-      M == 0 ? static_cast<uint64_t>(std::numeric_limits<DstWord>::digits)
-             : std::bit_width(M - 1);
+  // M is not 0: ModInt<M> names no Word, which ModInt<0> needs.
+  constexpr uint64_t m_bits = std::bit_width(M - 1);
 
   const uint64_t raw = static_cast<uint64_t>(t.value());
 

@@ -8,6 +8,7 @@ import TorqusProofs.Rotate
 import TorqusProofs.Gadget
 import TorqusProofs.Phase
 import TorqusProofs.SampleExtract
+import TorqusProofs.ModSwitch
 
 /-!
 # Small cases checked by evaluation
@@ -73,5 +74,27 @@ example : (sampleExtract r 3).a = ![4, 3, 2, 1] ∧ (sampleExtract r 3).b = 8 :=
 example : tlweDecrypt s₄ (sampleExtract r 0) = 9 := by decide
 example : tlweDecrypt s₄ (sampleExtract r 2) = 7 := by decide
 example : tlweDecrypt s₄ (sampleExtract r 3) = 1 := by decide
+
+-- Values that the C++ `mod_switch` returns: from `ModTorus<32>`, `ModTorus<64>`,
+-- `ModTorus<16>` and `ModTorus<10>` to `ModInt<M>`, and between `ModTorus`es.
+-- `0xFFFFFFFFFFFFFFFF` overflows `raw + half`; `0xFFFFF` and `0x100000` sit on
+-- either side of half a step.
+example : modSwitchTorus 32 32 2048 0 = 0 := by decide
+example : modSwitchTorus 32 32 2048 0x80000000 = 1024 := by decide
+example : modSwitchTorus 32 32 2048 0xFFFFFFFF = 0 := by decide
+example : modSwitchTorus 32 32 2048 0x12345678 = 146 := by decide
+example : modSwitchTorus 32 32 2048 0xFFFFF = 0 := by decide
+example : modSwitchTorus 32 32 2048 0x100000 = 1 := by decide
+example : modSwitchTorus 64 64 2048 0xFFFFFFFFFFFFFFFF = 0 := by decide
+example : modSwitchTorus 64 64 2048 0x8000000000000000 = 1024 := by decide
+example : modSwitchTorus 64 64 2048 0x123456789ABCDEF0 = 146 := by decide
+example : modSwitchTorus 32 16 64 0xABCD = 43 := by decide
+example : modSwitchTorus 32 16 64 0xFFFF = 0 := by decide
+example : modSwitchTorus 32 10 2048 1000 = 2000 := by decide
+example : modSwitchTorusTorus 32 32 64 0xFFFFFFFFFFFFFFFF = 0 := by decide
+example : modSwitchTorusTorus 32 32 64 0x123456789ABCDEF0 = 305419897 := by decide
+example : modSwitchTorusTorus 32 32 16 0xABCD = 2882338816 := by decide
+example : modSwitchTorusTorus 32 16 32 0x12348000 = 4661 := by decide
+example : modSwitchTorusTorus 32 16 32 0x12347FFF = 4660 := by decide
 
 end Torqus
