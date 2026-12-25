@@ -9,6 +9,7 @@ import TorqusProofs.Gadget
 import TorqusProofs.Phase
 import TorqusProofs.SampleExtract
 import TorqusProofs.ModSwitch
+import TorqusProofs.Trgsw
 
 /-!
 # Small cases checked by evaluation
@@ -96,5 +97,37 @@ example : modSwitchTorusTorus 32 32 64 0x123456789ABCDEF0 = 305419897 := by deci
 example : modSwitchTorusTorus 32 32 16 0xABCD = 2882338816 := by decide
 example : modSwitchTorusTorus 32 16 32 0x12348000 = 4661 := by decide
 example : modSwitchTorusTorus 32 16 32 0x12347FFF = 4660 := by decide
+
+-- Values that the C++ `gadget_message` returns. `ModTorus<32>` with `Bbit = 8`
+-- and `ModTorus<64>` with `Bbit = 16` reach `Bbit * (j + 1) = qbit` at `j = 3`.
+example : gadgetMessage 32 32 32 8 3 3 = 3 := by decide
+example : gadgetMessage 32 32 32 8 3 0 = 50331648 := by decide
+example : gadgetMessage 64 64 64 16 0xFFFFFFFFFFFFFFFF 3 = 18446744073709551615 := by decide
+example : gadgetMessage 64 64 64 16 0xFFFFFFFFFFFFFFFF 0 = 18446462598732840960 := by decide
+example : gadgetMessage 32 32 16 2 0xFFFFFFFF 1 = 61440 := by decide
+example : gadgetMessage 32 32 10 2 0x3FF 0 = 768 := by decide
+
+-- Rows that the C++ `trgsw::encrypt` returns for `ModTorus<16>`, `N = 4`,
+-- `B = 4`, `l = 3`, `pt[0] = 3`, no noise, the secret `s₄`, and the `a()`s
+-- `randomize` filled, replayed from the same engine.
+def trgswA : Fin 6 → Fin 4 → ZMod (2 ^ 16) :=
+  ![![61615, 58564, 49689, 10742], ![34140, 60601, 56718, 2583],
+    ![27354, 45960, 19623, 38886], ![38467, 53459, 919, 13927],
+    ![28232, 53593, 61806, 64042], ![1092, 50608, 55167, 57735]]
+def trgswS : Fin 4 → ZMod (2 ^ 16) := ![1, 0, 1, 1]
+def trgswCt : Trgsw (ZMod (2 ^ 16)) 4 3 := trgswEncrypt 32 32 16 2 trgswS trgswA 0 3
+
+example : (trgswCt 0).a = ![45231, 58564, 49689, 10742] ∧
+    (trgswCt 0).b = ![18898, 63669, 35026, 65385] := by decide
+example : (trgswCt 1).a = ![46428, 60601, 56718, 2583] ∧
+    (trgswCt 1).b = ![47893, 1300, 22739, 31788] := by decide
+example : (trgswCt 2).a = ![30426, 45960, 19623, 38886] ∧
+    (trgswCt 2).b = ![27307, 52987, 8091, 46664] := by decide
+example : (trgswCt 3).a = ![38467, 53459, 919, 13927] ∧
+    (trgswCt 3).b = ![33241, 38613, 25459, 40317] := by decide
+example : (trgswCt 4).a = ![28232, 53593, 61806, 64042] ∧
+    (trgswCt 4).b = ![56193, 58817, 25996, 14795] := by decide
+example : (trgswCt 5).a = ![1092, 50608, 55167, 57735] ∧
+    (trgswCt 5).b = ![29461, 3242, 64060, 43899] := by decide
 
 end Torqus

@@ -1,0 +1,319 @@
+/-
+Copyright (c) 2026 Ryuhei Morita. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Ryuhei Morita
+-/
+module
+
+public import TorqusProofs.Phase
+
+/-!
+# TRGSW encryption
+
+`trgsw::encrypt` and `trgsw::public_encrypt`: a TRGSW of `μ` adds `μ / B^(j + 1)`
+on the torus to the constant coefficient of `a()` of row `j` and of `b()` of
+row `l + j`, so the phase of row `j` is its noise minus `μ / B^(j + 1)` times
+the secret, and that of row `l + j` is its noise plus `μ / B^(j + 1)`.
+-/
+
+@[expose] public section
+
+namespace Torqus
+
+open Polynomial
+
+variable {R : Type*} [CommRing R] {N l : ℕ}
+
+/-! ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+## REVIEW: model of the C++ code
+
+Compare each definition with `include/tfhe/cryptor/detail/trgsw_cryptor.hpp`,
+`include/tfhe/structure/ciphertext/trgsw.hpp` and
+`include/primitive/torus.hpp`.
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ -/
+
+/-- A `TRGSW<Torus, N, l>`: row `r` is `ct[r]`. -/
+abbrev Trgsw (R : Type*) (N l : ℕ) := Fin (2 * l) → Trlwe R N
+
+/-- Row `ct[j]`, whose `a()` gets the message. -/
+def Trgsw.rowA (j : Fin l) : Fin (2 * l) := ⟨j, by omega⟩
+
+/-- Row `ct[l + j]`, whose `b()` gets the message. -/
+def Trgsw.rowB (j : Fin l) : Fin (2 * l) := ⟨l + j, by omega⟩
+
+/-- `trgsw_cryptor_detail::gadget_message<Torus, Bbit>(pt0, j)` for a
+`ModTorus<q, Word>`: `word` is the width of `Word` and `wide` that of `Wide`.
+The shift wraps at `wide` bits, the cast to `Word` at `word` bits, and
+`ModTorus`'s constructor masks the result to `q` bits.
+
+```cpp
+using Wide = std::common_type_t<typename Torus::raw_value_type, unsigned int>;
+return Torus(static_cast<Wide>(pt0) << (Torus::qbit - Bbit * (j + 1)));
+
+constexpr explicit ModTorus(Raw raw = 0) noexcept
+    : value_(static_cast<raw_value_type>(raw) & mask()) {}
+
+static constexpr raw_value_type mask() noexcept {
+  return std::numeric_limits<raw_value_type>::max() >>
+         (std::numeric_limits<raw_value_type>::digits - qbit);
+}
+``` -/
+def gadgetMessage (word wide q b pt0 j : ℕ) : ℕ :=
+  ((pt0 <<< (q - b * (j + 1))) % 2 ^ wide % 2 ^ word) &&& ((2 ^ word - 1) >>> (word - q))
+
+/-- `p[0] = p[0] + m`. -/
+def addAtZero [NeZero N] (p : Fin N → R) (m : R) : Fin N → R :=
+  Function.update p 0 (p 0 + m)
+
+/-- A row of `trgsw::encrypt` before the message is added: `a` is its `a()`
+as `randomize` filled it, and `e i` the `gaussian_noise` added to `b()[i]`.
+`Poly(const Expr&)` sets `b()` to `0 + secret_poly * a`, which is
+`schoolbookAddAssign s a 0`.
+
+```cpp
+randomize(ct[j].a(), eng.get());
+ct[j].b() = SchoolbookPolyMul::multiply(secret_poly, ct[j].a());
+for (uint32_t i = 0; i < N; ++i) {
+  ct[j].b()[i] = static_cast<Torus>(ct[j].b()[i]) +
+                 gaussian_noise<Torus>(eng.get(), alpha_of<Params>::value);
+}
+``` -/
+def trgswRow (s a e : Fin N → R) : Trlwe R N :=
+  ⟨a, fun i => schoolbookAddAssign s a 0 i + e i⟩
+
+/-- The loop adding `m j` to `ct[j].a()[0]` and to `ct[l + j].b()[0]`, written
+row by row: row `r < l` is `ct[j]` with `j = r`, and row `r ≥ l` is
+`ct[l + j]` with `j = r - l`.
+
+```cpp
+for (size_t j = 0; j < l; ++j) {
+  const Torus m = trgsw_cryptor_detail::gadget_message<Torus, Bbit>(
+      static_cast<TorusWord>(pt[0]), j);
+  ct[j].a()[0] = static_cast<Torus>(ct[j].a()[0]) + m;
+  ct[l + j].b()[0] = static_cast<Torus>(ct[l + j].b()[0]) + m;
+}
+``` -/
+def trgswAddMessage [NeZero N] (ct : Trgsw R N l) (m : Fin l → R) : Trgsw R N l :=
+  fun r =>
+    if h : (r : ℕ) < l then ⟨addAtZero (ct r).a (m ⟨r, h⟩), (ct r).b⟩
+    else ⟨(ct r).a, addAtZero (ct r).b (m ⟨r - l, by omega⟩)⟩
+
+/-- `trgsw::encrypt<Params>(secret, eng, pt)` for a `ModTorus<q, Word>` and a
+base `B = 2^b`: `s i` is `secret[i]`, row `r`'s `a()` as `randomize` filled
+it is `a r`, the noise added to its `b()[i]` is `e r i`, and `pt0` is
+`static_cast<TorusWord>(pt[0])`. Each row is `trgswRow`; the message is
+added after all of them, as `trgswAddMessage` does, which the C++ does row
+`j` and `l + j` at a time, as the rows do not depend on one another. -/
+def trgswEncrypt [NeZero N] (word wide q b : ℕ) (s : Fin N → ZMod (2 ^ q))
+    (a e : Fin (2 * l) → Fin N → ZMod (2 ^ q)) (pt0 : ℕ) : Trgsw (ZMod (2 ^ q)) N l :=
+  trgswAddMessage (fun r => trgswRow s (a r) (e r))
+    (fun j => (gadgetMessage word wide q b pt0 j : ZMod (2 ^ q)))
+
+/-- `ct += pk[i]` on a `TRGSW`: `trlweAdd` on each row.
+
+```cpp
+TRGSW& operator+=(const TRGSW& other) {
+  for (size_t i = 0; i < trlwe_rows_.size(); ++i) {
+    trlwe_rows_[i] += other.trlwe_rows_[i];
+  }
+  return *this;
+}
+``` -/
+def trgswAdd (lhs rhs : Trgsw R N l) : Trgsw R N l :=
+  fun r => trlweAdd (lhs r) (rhs r)
+
+/-- `trgsw::public_encrypt<Params, K>(pk, eng, pt)`: `pick i` is what
+`dist(eng)` returned for sample `i`, and `pt0` is
+`static_cast<TorusWord>(pt[0])`. A default `TRGSW` has every coefficient 0.
+
+```cpp
+TRGSW<Torus, Params::N, l> ct;
+for (uint32_t i = 0; i < PkSamples; ++i) {
+  if (dist(eng)) {
+    ct += pk[i];
+  }
+}
+```
+followed by the loop `trgswAddMessage` models. -/
+def trgswPublicEncrypt [NeZero N] {K : ℕ} (word wide q b : ℕ)
+    (pk : Fin K → Trgsw (ZMod (2 ^ q)) N l) (pick : Fin K → Bool) (pt0 : ℕ) :
+    Trgsw (ZMod (2 ^ q)) N l :=
+  trgswAddMessage
+    ((List.finRange K).foldl (fun ct i => if pick i then trgswAdd ct (pk i) else ct)
+      (fun _ => ⟨0, 0⟩))
+    (fun j => (gadgetMessage word wide q b pt0 j : ZMod (2 ^ q)))
+
+/-! ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+## NOT FOR REVIEW: proof steps
+
+Definitions and lemmas the proofs use. No result's statement mentions
+them, so they need not be read; Lean checks them.
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ -/
+
+/-- `mask()` is `2^q - 1`. -/
+private theorem torusMask_eq {w q : ℕ} (hq : q ≤ w) : (2 ^ w - 1) >>> (w - q) = 2 ^ q - 1 := by
+  rw [Nat.shiftRight_eq_div_pow]
+  have hw : 2 ^ w = 2 ^ q * 2 ^ (w - q) := by rw [← pow_add]; congr 1; omega
+  have h1 := Nat.one_le_two_pow (n := q)
+  have h2 := Nat.one_le_two_pow (n := w - q)
+  apply Nat.div_eq_of_lt_le
+  · rw [Nat.sub_mul, one_mul, ← hw]; exact Nat.sub_le_sub_left h2 _
+  · rw [Nat.sub_add_cancel h1, ← hw]; exact Nat.sub_lt (Nat.two_pow_pos w) Nat.one_pos
+
+private theorem toPoly_addAtZero [NeZero N] (p : Fin N → R) (m : R) :
+    toPoly (addAtZero p m) = toPoly p + C m := by
+  have h : addAtZero p m = p + Pi.single 0 m := by
+    funext i
+    by_cases hi : i = 0
+    · subst hi; simp [addAtZero]
+    · simp [addAtZero, hi]
+  rw [h, toPoly_add]
+  congr 1
+  rw [toPoly, Finset.sum_eq_single (0 : Fin N)]
+  · simp
+  · intro i _ hi; simp [hi]
+  · simp
+
+private theorem trlwePhase_row [NeZero N] (s a e : Fin N → R) (ma mb : R) :
+    trlwePhase s ⟨addAtZero (trgswRow s a e).a ma, addAtZero (trgswRow s a e).b mb⟩ =
+      Ideal.Quotient.mk (negacyclicIdeal R N) (toPoly e + C mb - C ma * toPoly s) := by
+  have hb : Ideal.Quotient.mk (negacyclicIdeal R N) (toPoly (trgswRow s a e).b) =
+      Ideal.Quotient.mk (negacyclicIdeal R N) (toPoly s * toPoly a + toPoly e) := by
+    have h := schoolbookAddAssign_spec s a 0
+    rw [trgswRow, show (fun i => schoolbookAddAssign s a 0 i + e i) =
+      schoolbookAddAssign s a 0 + e from rfl, toPoly_add, map_add, h, map_add, map_add]
+    simp [toPoly]
+  simp only [trlwePhase, toPoly_addAtZero, map_sub, map_add, map_mul, hb]
+  simp only [trgswRow]
+  ring
+
+private theorem addAtZero_zero [NeZero N] (p : Fin N → R) : addAtZero p 0 = p := by
+  simp [addAtZero]
+
+private theorem trlwePhase_addMessage [NeZero N] (s : Fin N → R) (c : Trlwe R N)
+    (ma mb : R) :
+    trlwePhase s ⟨addAtZero c.a ma, addAtZero c.b mb⟩ =
+      trlwePhase s c + Ideal.Quotient.mk (negacyclicIdeal R N) (C mb - C ma * toPoly s) := by
+  simp only [trlwePhase, toPoly_addAtZero, ← map_add]
+  congr 1
+  ring
+
+private theorem trlwePhase_foldl (s : Fin N → R) {K : ℕ} (pk : Fin K → Trgsw R N l)
+    (pick : Fin K → Bool) (r : Fin (2 * l)) (xs : List (Fin K)) (ct : Trgsw R N l) :
+    trlwePhase s ((xs.foldl (fun ct i => if pick i then trgswAdd ct (pk i) else ct) ct) r) =
+      trlwePhase s (ct r) +
+        (xs.map (fun i => if pick i then trlwePhase s (pk i r) else 0)).sum := by
+  induction xs generalizing ct with
+  | nil => simp
+  | cons i xs ih =>
+    rw [List.foldl_cons, ih, List.map_cons, List.sum_cons]
+    by_cases hp : pick i
+    · simp only [hp, ↓reduceIte, trgswAdd, trlwePhase_add]
+      ring
+    · simp [hp]
+
+private theorem trlwePhase_picked (s : Fin N → R) {K : ℕ} (pk : Fin K → Trgsw R N l)
+    (pick : Fin K → Bool) (r : Fin (2 * l)) :
+    trlwePhase s (((List.finRange K).foldl
+        (fun ct i => if pick i then trgswAdd ct (pk i) else ct) (fun _ => ⟨0, 0⟩)) r) =
+      ∑ i ∈ Finset.univ.filter (fun i => pick i), trlwePhase s (pk i r) := by
+  rw [trlwePhase_foldl, Finset.sum_filter, Fin.sum_univ_def]
+  simp [trlwePhase, toPoly]
+
+private theorem trlwePhase_zero (s : Fin N → R) : trlwePhase s ⟨0, 0⟩ = 0 := by
+  simp [trlwePhase, toPoly]
+
+/-! ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+## REVIEW: results
+
+Read each statement up to `:= by`. The proof after it is checked by Lean
+and need not be read.
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ -/
+
+/-- `gadget_message` is `pt0 / B^(j + 1)` on the torus, `B = 2^b`: as a
+numerator over `2^q`, `pt0 * 2^(q - b * (j + 1))` modulo `2^q`. That this is
+`pt0 / B^(j + 1)` needs `b * (j + 1) ≤ q`, which the C++ checks for every row
+with `static_assert(Torus::qbit >= Bbit * l)`. -/
+theorem gadgetMessage_eq {word wide q b pt0 j : ℕ} (hq : q ≤ word) (hw : word ≤ wide) :
+    gadgetMessage word wide q b pt0 j = pt0 * 2 ^ (q - b * (j + 1)) % 2 ^ q := by
+  rw [gadgetMessage, torusMask_eq hq, Nat.and_two_pow_sub_one_eq_mod,
+    Nat.mod_mod_of_dvd _ (Nat.pow_dvd_pow 2 hq),
+    Nat.mod_mod_of_dvd _ (Nat.pow_dvd_pow 2 (hq.trans hw)), Nat.shiftLeft_eq]
+
+/-- Under the secret `s`, row `j` of `trgswEncrypt` has phase `e_j - m * s`,
+with `e_j` its noise and `m = pt0 * 2^(q - b * (j + 1))`, `pt0 / B^(j + 1)` on
+the torus. -/
+theorem trlwePhase_trgswEncrypt_rowA [NeZero N] {word wide q b : ℕ} (hq : q ≤ word)
+    (hw : word ≤ wide) (s : Fin N → ZMod (2 ^ q)) (a e : Fin (2 * l) → Fin N → ZMod (2 ^ q))
+    (pt0 : ℕ) (j : Fin l) :
+    trlwePhase s (trgswEncrypt word wide q b s a e pt0 (Trgsw.rowA j)) =
+      Ideal.Quotient.mk (negacyclicIdeal (ZMod (2 ^ q)) N)
+        (toPoly (e (Trgsw.rowA j)) -
+          C ((pt0 * 2 ^ (q - b * (j + 1)) : ℕ) : ZMod (2 ^ q)) * toPoly s) := by
+  have h : ((Trgsw.rowA j : Fin (2 * l)) : ℕ) < l := by simp [Trgsw.rowA]
+  have hm : (gadgetMessage word wide q b pt0 j : ZMod (2 ^ q)) =
+      ((pt0 * 2 ^ (q - b * (j + 1)) : ℕ) : ZMod (2 ^ q)) := by
+    rw [gadgetMessage_eq hq hw, ZMod.natCast_mod]
+  simp only [trgswEncrypt, trgswAddMessage, h, ↓reduceDIte]
+  rw [← addAtZero_zero (trgswRow s _ _).b, trlwePhase_row]
+  simp only [Trgsw.rowA, hm, map_zero, add_zero]
+
+/-- Under the secret `s`, row `l + j` of `trgswEncrypt` has phase `e_(l + j) + m`,
+with `e_(l + j)` its noise and `m = pt0 * 2^(q - b * (j + 1))`,
+`pt0 / B^(j + 1)` on the torus. -/
+theorem trlwePhase_trgswEncrypt_rowB [NeZero N] {word wide q b : ℕ} (hq : q ≤ word)
+    (hw : word ≤ wide) (s : Fin N → ZMod (2 ^ q)) (a e : Fin (2 * l) → Fin N → ZMod (2 ^ q))
+    (pt0 : ℕ) (j : Fin l) :
+    trlwePhase s (trgswEncrypt word wide q b s a e pt0 (Trgsw.rowB j)) =
+      Ideal.Quotient.mk (negacyclicIdeal (ZMod (2 ^ q)) N)
+        (toPoly (e (Trgsw.rowB j)) + C ((pt0 * 2 ^ (q - b * (j + 1)) : ℕ) : ZMod (2 ^ q))) := by
+  have h : ¬((Trgsw.rowB j : Fin (2 * l)) : ℕ) < l := by simp [Trgsw.rowB]
+  have hj : ((Trgsw.rowB j : Fin (2 * l)) : ℕ) - l = j := by simp [Trgsw.rowB]
+  have hm : (gadgetMessage word wide q b pt0 j : ZMod (2 ^ q)) =
+      ((pt0 * 2 ^ (q - b * (j + 1)) : ℕ) : ZMod (2 ^ q)) := by
+    rw [gadgetMessage_eq hq hw, ZMod.natCast_mod]
+  simp only [trgswEncrypt, trgswAddMessage, h, ↓reduceDIte, hj]
+  rw [← addAtZero_zero (trgswRow s _ _).a, trlwePhase_row]
+  simp only [hm, C_0, zero_mul, sub_zero]
+
+/-- Under the secret `s`, row `j` of `trgswPublicEncrypt` has phase the sum of
+the phases of row `j` of the picked samples, minus `m * s`, with
+`m = pt0 * 2^(q - b * (j + 1))`, `pt0 / B^(j + 1)` on the torus. -/
+theorem trlwePhase_trgswPublicEncrypt_rowA [NeZero N] {K word wide q b : ℕ} (hq : q ≤ word)
+    (hw : word ≤ wide) (s : Fin N → ZMod (2 ^ q)) (pk : Fin K → Trgsw (ZMod (2 ^ q)) N l)
+    (pick : Fin K → Bool) (pt0 : ℕ) (j : Fin l) :
+    trlwePhase s (trgswPublicEncrypt word wide q b pk pick pt0 (Trgsw.rowA j)) =
+      ∑ i ∈ Finset.univ.filter (fun i => pick i), trlwePhase s (pk i (Trgsw.rowA j)) -
+        Ideal.Quotient.mk (negacyclicIdeal (ZMod (2 ^ q)) N)
+          (C ((pt0 * 2 ^ (q - b * (j + 1)) : ℕ) : ZMod (2 ^ q)) * toPoly s) := by
+  have h : ((Trgsw.rowA j : Fin (2 * l)) : ℕ) < l := by simp [Trgsw.rowA]
+  have hm : (gadgetMessage word wide q b pt0 j : ZMod (2 ^ q)) =
+      ((pt0 * 2 ^ (q - b * (j + 1)) : ℕ) : ZMod (2 ^ q)) := by
+    rw [gadgetMessage_eq hq hw, ZMod.natCast_mod]
+  simp only [trgswPublicEncrypt, trgswAddMessage, h, ↓reduceDIte]
+  rw [← addAtZero_zero (Trlwe.b _), trlwePhase_addMessage, trlwePhase_picked]
+  simp only [Trgsw.rowA, hm, map_zero, sub_eq_add_neg]
+  rw [zero_add, map_neg]
+
+/-- Under the secret `s`, row `l + j` of `trgswPublicEncrypt` has phase the sum
+of the phases of row `l + j` of the picked samples, plus `m`, with
+`m = pt0 * 2^(q - b * (j + 1))`, `pt0 / B^(j + 1)` on the torus. -/
+theorem trlwePhase_trgswPublicEncrypt_rowB [NeZero N] {K word wide q b : ℕ} (hq : q ≤ word)
+    (hw : word ≤ wide) (s : Fin N → ZMod (2 ^ q)) (pk : Fin K → Trgsw (ZMod (2 ^ q)) N l)
+    (pick : Fin K → Bool) (pt0 : ℕ) (j : Fin l) :
+    trlwePhase s (trgswPublicEncrypt word wide q b pk pick pt0 (Trgsw.rowB j)) =
+      ∑ i ∈ Finset.univ.filter (fun i => pick i), trlwePhase s (pk i (Trgsw.rowB j)) +
+        Ideal.Quotient.mk (negacyclicIdeal (ZMod (2 ^ q)) N)
+          (C ((pt0 * 2 ^ (q - b * (j + 1)) : ℕ) : ZMod (2 ^ q))) := by
+  have h : ¬((Trgsw.rowB j : Fin (2 * l)) : ℕ) < l := by simp [Trgsw.rowB]
+  have hj : ((Trgsw.rowB j : Fin (2 * l)) : ℕ) - l = j := by simp [Trgsw.rowB]
+  have hm : (gadgetMessage word wide q b pt0 j : ZMod (2 ^ q)) =
+      ((pt0 * 2 ^ (q - b * (j + 1)) : ℕ) : ZMod (2 ^ q)) := by
+    rw [gadgetMessage_eq hq hw, ZMod.natCast_mod]
+  simp only [trgswPublicEncrypt, trgswAddMessage, h, ↓reduceDIte, hj]
+  rw [← addAtZero_zero (Trlwe.a _), trlwePhase_addMessage, trlwePhase_picked]
+  simp only [hm, map_zero, zero_mul, sub_zero]
+
+end Torqus
+
+end

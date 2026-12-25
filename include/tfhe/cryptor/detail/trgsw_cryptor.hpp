@@ -4,8 +4,11 @@
 #ifndef TFHE_TRGSW_CRYPTOR_HPP
 #define TFHE_TRGSW_CRYPTOR_HPP
 
+#include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <random>
+#include <type_traits>
 
 #include "primitive/concept/torus.hpp"
 #include "primitive/uint.hpp"
@@ -17,6 +20,19 @@
 #include "tfhe/params.hpp"
 #include "tfhe/structure/ciphertext/trgsw.hpp"
 #include "tfhe/structure/key/public_key.hpp"
+
+namespace trgsw_cryptor_detail {
+
+// pt0 / B^(j + 1) on the torus, B = 2^Bbit: pt0 shifted left by
+// qbit - Bbit * (j + 1), exact as Bbit * l <= qbit. The shift is done in at
+// least unsigned int, so a word narrower than int is not promoted to int.
+template <typename Torus, uint32_t Bbit>
+Torus gadget_message(typename Torus::raw_value_type pt0, size_t j) {
+  using Wide = std::common_type_t<typename Torus::raw_value_type, unsigned int>;
+  return Torus(static_cast<Wide>(pt0) << (Torus::qbit - Bbit * (j + 1)));
+}
+
+}  // namespace trgsw_cryptor_detail
 
 namespace trgsw {
 
@@ -31,6 +47,8 @@ TRGSW<typename Params::torus_type, Params::N, Params::l> encrypt(
   constexpr uint32_t B = Params::B;
   constexpr uint32_t Bbit = std::bit_width(B - 1);
   constexpr uint32_t l = Params::l;
+  static_assert(Torus::qbit >= Bbit * l,
+                "Torus qbit must be greater than or equal to Bbit * l");
 
   TRGSW<Torus, N, l> ct;
   const Poly<uint_for_t<Torus>, N> secret_poly(secret.get(), secret.get() + N);
@@ -49,7 +67,8 @@ TRGSW<typename Params::torus_type, Params::N, Params::l> encrypt(
           gaussian_noise<Torus>(eng.get(), alpha_of<Params>::value);
     }
 
-    Torus m(static_cast<TorusWord>(pt[0]), TorusWord{1} << (Bbit * (j + 1)));
+    const Torus m = trgsw_cryptor_detail::gadget_message<Torus, Bbit>(
+        static_cast<TorusWord>(pt[0]), j);
 
     ct[j].a()[0] = static_cast<Torus>(ct[j].a()[0]) + m;
     ct[l + j].b()[0] = static_cast<Torus>(ct[l + j].b()[0]) + m;
@@ -75,6 +94,8 @@ TRGSW<typename Params::torus_type, Params::N, Params::l> public_encrypt(
   constexpr uint32_t B = Params::B;
   constexpr uint32_t Bbit = std::bit_width(B - 1);
   constexpr uint32_t l = Params::l;
+  static_assert(Torus::qbit >= Bbit * l,
+                "Torus qbit must be greater than or equal to Bbit * l");
 
   std::bernoulli_distribution dist(0.5);
   TRGSW<Torus, Params::N, l> ct;
@@ -85,7 +106,8 @@ TRGSW<typename Params::torus_type, Params::N, Params::l> public_encrypt(
   }
 
   for (size_t j = 0; j < l; ++j) {
-    Torus m(static_cast<TorusWord>(pt[0]), TorusWord{1} << (Bbit * (j + 1)));
+    const Torus m = trgsw_cryptor_detail::gadget_message<Torus, Bbit>(
+        static_cast<TorusWord>(pt[0]), j);
 
     ct[j].a()[0] = static_cast<Torus>(ct[j].a()[0]) + m;
     ct[l + j].b()[0] = static_cast<Torus>(ct[l + j].b()[0]) + m;

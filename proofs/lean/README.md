@@ -30,8 +30,8 @@ flowchart LR
   phase["decrypt, Add, Sub, rotate of a ciphertext<br/>Phase.lean"]
   extract["SampleExtract<br/>SampleExtract.lean"]
   modswitch["mod_switch<br/>ModSwitch.lean"]
+  trgsw["trgsw::encrypt and public_encrypt<br/>Trgsw.lean"]
 
-  trgsw["4. TRGSW encryption"]
   contract["PolyMul contract (#108)"]
   ep["5. ExternalProduct"]
   cmux["6. CMux"]
@@ -47,6 +47,8 @@ flowchart LR
   schoolbook --> phase
   rotate --> phase
   phase --> extract
+  schoolbook --> trgsw
+  phase --> trgsw
 
   schoolbook --> contract
   contract --> ep
@@ -70,8 +72,8 @@ flowchart LR
 
   classDef proved fill:#dcefdc,stroke:#2e7d32,color:#1b1b1b
   classDef planned fill:#f4f4f4,stroke:#8a8a8a,stroke-dasharray:5 5,color:#555555
-  class negacyclic,schoolbook,rotate,gadget,phase,extract,modswitch proved
-  class trgsw,contract,ep,cmux,br,gb,ks,gates,variance,policy planned
+  class negacyclic,schoolbook,rotate,gadget,phase,extract,modswitch,trgsw proved
+  class contract,ep,cmux,br,gb,ks,gates,variance,policy planned
 ```
 
 The proved results, with the C++ each model mirrors:
@@ -85,6 +87,7 @@ The proved results, with the C++ each model mirrors:
 | [`Phase.lean`](TorqusProofs/Phase.lean) | [`tlwe_cryptor.hpp`](../../include/tfhe/cryptor/detail/tlwe_cryptor.hpp), [`trlwe_cryptor.hpp`](../../include/tfhe/cryptor/detail/trlwe_cryptor.hpp), [`add.hpp`](../../include/tfhe/operation/leveled/add.hpp), [`sub.hpp`](../../include/tfhe/operation/leveled/sub.hpp) | `tlweDecrypt_eq`, `trlweDecrypt_spec`: decrypt returns the phase; `tlwePhase_add`, `tlwePhase_sub`, `trlwePhase_add`, `trlwePhase_sub`: Add and Sub add and subtract phases; `trlwePhase_rotate`: rotating a TRLWE multiplies its phase by `X^m` |
 | [`SampleExtract.lean`](TorqusProofs/SampleExtract.lean) | [`sample_extract.hpp`](../../include/tfhe/operation/leveled/sample_extract.hpp) | `tlwePhase_sampleExtract`: the extracted TLWE's phase is coefficient `p` of the TRLWE's phase |
 | [`ModSwitch.lean`](TorqusProofs/ModSwitch.lean) | [`modswitch.hpp`](../../include/tfhe/math/modswitch.hpp), [`gate_bootstrap.hpp`](../../include/tfhe/operation/bootstrap/gate_bootstrap.hpp), [`torus.hpp`](../../include/primitive/torus.hpp) | `modSwitchTorus_widen`, `modSwitchTorusTorus_widen`: widening is exact; `modSwitchTorus_round`, `modSwitchTorusTorus_round`: narrowing is off by at most half a step |
+| [`Trgsw.lean`](TorqusProofs/Trgsw.lean) | [`trgsw_cryptor.hpp`](../../include/tfhe/cryptor/detail/trgsw_cryptor.hpp), [`trgsw.hpp`](../../include/tfhe/structure/ciphertext/trgsw.hpp) | `gadgetMessage_eq`: the message added to rows `j` and `l + j` is `μ / B^(j + 1)`; `trlwePhase_trgswEncrypt_rowA`, `trlwePhase_trgswEncrypt_rowB`: row `j`'s phase is its noise minus `μ / B^(j + 1)` times the secret, row `l + j`'s its noise plus `μ / B^(j + 1)`; `trlwePhase_trgswPublicEncrypt_rowA`, `trlwePhase_trgswPublicEncrypt_rowB`: the same with the picked samples' phases for the noise |
 
 ## Reviewing a proof
 
@@ -118,13 +121,14 @@ what in the C++ makes each one hold: a concept or `requires` clause, a
 | Assumption | Models | Checked in the C++ by |
 | --- | --- | --- |
 | Each model matches the C++ it mirrors. | all | nothing: review against the C++ quoted in each model's docstring, and the values in `Examples.lean`, taken from the C++ where it can be called |
-| A `ModTorus<QBit, Word>` is `ZMod (2^QBit)`, as every operation masks its result to `QBit` bits. A `BasicUInt<Word>` operand (the schoolbook product's left operand, and the secret key coefficient `tlwe::decrypt` multiplies by) is taken modulo `2^QBit` too: it is a residue modulo `2^w`, `w` the width of `Word` and at least `QBit`, and `BasicUInt * ModTorus` masks the product to `QBit` bits. | those over a ring `R`, in `Schoolbook.lean`, `Rotate.lean`, `Phase.lean` and `SampleExtract.lean` | nothing: review |
-| `Vector` and `Poly` add and subtract coefficient by coefficient. The models follow the scalar loop of `simd_ops::add_assign` and `sub_assign` ([`simd_ops.hpp`](../../include/algebra/detail/simd_ops.hpp)); the NEON lanes used in its place are not proved to compute the same. | `schoolbookAddAssign`, `schoolbookSubAssign`, `trlweDecrypt`, `tlweAdd`, `tlweSub`, `trlweAdd`, `trlweSub` | nothing: review |
+| A `ModTorus<QBit, Word>` is `ZMod (2^QBit)`, as every operation masks its result to `QBit` bits. A `BasicUInt<Word>` operand (the schoolbook product's left operand, and the secret key coefficient `tlwe::decrypt` multiplies by) is taken modulo `2^QBit` too: it is a residue modulo `2^w`, `w` the width of `Word` and at least `QBit`, and `BasicUInt * ModTorus` masks the product to `QBit` bits. | those over a ring `R`, in `Schoolbook.lean`, `Rotate.lean`, `Phase.lean`, `SampleExtract.lean` and `Trgsw.lean` | nothing: review |
+| `Vector` and `Poly` add and subtract coefficient by coefficient. The models follow the scalar loop of `simd_ops::add_assign` and `sub_assign` ([`simd_ops.hpp`](../../include/algebra/detail/simd_ops.hpp)); the NEON lanes used in its place are not proved to compute the same. | `schoolbookAddAssign`, `schoolbookSubAssign`, `trlweDecrypt`, `tlweAdd`, `tlweSub`, `trlweAdd`, `trlweSub`, `trgswAdd` | nothing: review |
 | A gadget base is a power of two, at least 2. | `gadgetDigit`, `keySwitchDigit` | concept: `decompose_concept` and `kst_concept` ([`concept/tfhe.hpp`](../../include/tfhe/concept/tfhe.hpp)) |
-| A gadget's digits fit in the Torus (`Bbit * l <= QBit`). | `gadgetDigit`, `keySwitchDigit` | `static_assert` in `GadgetRepr` and in `KeySwitch` |
+| A gadget's digits fit in the Torus (`Bbit * l <= QBit`). | `gadgetDigit`, `keySwitchDigit`, `gadgetMessage` | `static_assert` in `GadgetRepr`, `KeySwitch`, `trgsw::encrypt` and `trgsw::public_encrypt` |
 | A `GadgetRepr` or `KeySwitch` digit `d` is the `uint_for_t<Torus>` holding `d mod 2^w` ([`uint.hpp`](../../include/primitive/uint.hpp)); the model returns `d`. | `gadgetDigit`, `keySwitchDigit` | nothing: review |
 | `mod_switch`'s modulus `M` is `2^m`, with `m < 64`. | `modSwitch`, `modSwitchTorus` | `requires` (a power of two); `M` is a `uint64_t` and `ModInt<0>` does not compile, so `m < 64` |
 | `mod_switch`'s Torus widths are at most 64, as it computes in `uint64_t`. | `modSwitch`, `modSwitchTorus`, `modSwitchTorusTorus` | `static_assert` in each `mod_switch` |
+| A default `Poly`, and so a default `TRLWE` and `TRGSW`, has every coefficient 0, as `Container` allocates with `make_unique<raw_value_type[]>(Size)`. | `trgswPublicEncrypt` | nothing: review |
 | `SampleExtract`'s `p` is below `N`; the model takes `p` in `Fin N`. | `sampleExtract` | exception: `std::out_of_range` |
 | Index arithmetic does not overflow `size_t`: `i + j` in the schoolbook product, `i + 2N - m'` in `rotate` and `N + p - i` in `SampleExtract`, with `N` a ring dimension. | `schoolbookAccumulate`, `rotate`, `sampleExtract` | nothing: review |
 | `rotate`'s `uint32_t m` and the model's natural number `m` agree, as only `m % (2N)` is used. | `rotate`, `trlweRotate` | nothing: review |
