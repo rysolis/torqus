@@ -24,6 +24,17 @@ int64_t signed_error(const Torus& t) {
 
 }  // namespace
 
+// alpha 0, as a parameter set without noise_params has, gives no error and
+// draws nothing from the engine.
+TEST(GaussianNoiseTest, ZeroAlphaGivesZero) {
+  using Torus = ModTorus<32>;
+  std::mt19937 eng(0);  // NOLINT(bugprone-random-generator-seed)
+  std::mt19937 untouched = eng;
+
+  EXPECT_EQ(gaussian_noise<Torus>(eng, 0.0), Torus{});
+  EXPECT_EQ(eng, untouched);
+}
+
 // With QBit filling the word, an error closer to 0 than 2^-qbit must still
 // come out next to 0, not at 1/2.
 TEST(GaussianNoiseTest, FullWordTorusStaysNearZero) {

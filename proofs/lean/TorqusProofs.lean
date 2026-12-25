@@ -7,3 +7,4 @@ public import TorqusProofs.Gadget
 public import TorqusProofs.Phase
 public import TorqusProofs.SampleExtract
 public import TorqusProofs.ModSwitch
+public import TorqusProofs.Trgsw

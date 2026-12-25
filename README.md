@@ -261,6 +261,11 @@ following:
   one `ModTorus` to another as `KeySwitch` calls it, rescales `v / 2^q` on the
   torus to a multiple of `1 / 2^m`: exactly when it widens, and to within
   `1 / (2 * 2^m)` when it narrows.
+- `trgsw::encrypt` and `trgsw::public_encrypt`
+  ([`cryptor/detail/trgsw_cryptor.hpp`](include/tfhe/cryptor/detail/trgsw_cryptor.hpp))
+  give a TRGSW of `μ` whose row `j` has phase its noise minus `μ / B^(j + 1)`
+  times the secret, and whose row `l + j` has phase its noise plus
+  `μ / B^(j + 1)`.
 
 The proofs are about
 Lean models of the C++, which review compares with the code; nothing else in

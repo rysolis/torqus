@@ -57,6 +57,10 @@ inline Container randomize(Engine& eng) {
 template <torus_concept Torus, typename Engine>
   requires requires { Torus::qbit; }
 inline Torus gaussian_noise(Engine& eng, double alpha) {
+  // std::normal_distribution needs a positive standard deviation.
+  if (alpha == 0.0) {
+    return Torus{};
+  }
   std::normal_distribution<double> dist(0.0, alpha);
   const double x = dist(eng);
   double r = x - std::round(x);
