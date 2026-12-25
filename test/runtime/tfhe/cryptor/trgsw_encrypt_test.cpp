@@ -111,3 +111,18 @@ TYPED_TEST(TrgswEncryptionTest, PublicRowsHoldGadgetScaledMessage) {
         trgsw::public_encrypt<Params, kPkSamples>(pk, this->eng_, pt), mu);
   }
 }
+
+// The bootstrap key is TRGSWs of the LWE secret's bits, each made by adding
+// the gadget-scaled bit to TRGSWs of 0.
+TYPED_TEST(TrgswEncryptionTest, BootstrapKeyRowsHoldGadgetScaledSecret) {
+  using Lwe = lwe_params<tlwe_core_params<void, 16>>;
+  using Rlwe = typename TestFixture::Rlwe;
+  using Decomp = typename TestFixture::Decomp;
+
+  const SecretKey<Lwe> lwe_key(this->eng_);
+  const auto bk = generate_bootstrap_key<Lwe, Rlwe, Decomp>(lwe_key, this->key_,
+                                                            this->eng_);
+  for (uint32_t i = 0; i < Lwe::n; ++i) {
+    this->expect_rows(bk[i], static_cast<uint32_t>(lwe_key.secret()[i]));
+  }
+}

@@ -9,6 +9,7 @@
 #include "primitive/concept/torus.hpp"
 
 #include "tfhe/structure/ciphertext/tlwe.hpp"
+#include "tfhe/structure/gadget/gadget_matrix.hpp"
 
 // `m` is the number of rows, i.e. the source LWE dimension being switched
 // away from (SrcLwe::n) -- deliberately not named `N`, which elsewhere in
@@ -47,13 +48,14 @@ KeySwitchKey<typename DstLwe::torus_type, DstLwe::n, Kst::t,
   static constexpr uint32_t K = Kst::K;
   static constexpr uint32_t Kbit = std::bit_width(K - 1);
 
+  static_assert(Torus::qbit >= Kbit * t,
+                "Torus qbit must be greater than or equal to Kbit * t");
+
   KeySwitchKey<Torus, n, t, SrcLwe::n> ksk;
   for (uint32_t i = 0; i < SrcLwe::n; ++i) {
     for (size_t j = 0; j < t; ++j) {
-      using TorusWord = typename Torus::raw_value_type;
-      TorusWord v = static_cast<TorusWord>(secret[i])
-                    << (Torus::qbit - Kbit * (j + 1));
-      ksk[i][j] = cryptor.encrypt(Torus(v));
+      ksk[i][j] = cryptor.encrypt(gadget::entry_multiple<Torus, Kbit>(
+          static_cast<typename Torus::raw_value_type>(secret[i]), j));
     }
   }
 

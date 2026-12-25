@@ -54,10 +54,7 @@ BootstrapKey<typename Rlwe::torus_type, Rlwe::N, Decomp::l,
              Lwe::n> static generate(Cryptor& cryptor,
                                      const UInt::raw_value_type* secret) {
   using rTorus = Rlwe::torus_type;
-  using rWord = typename rTorus::raw_value_type;
   static constexpr uint32_t N = Rlwe::N;
-  static constexpr uint32_t B = Decomp::B;
-  static constexpr uint32_t Bbit = std::bit_width(B - 1);
   static constexpr uint32_t l = Decomp::l;
   static constexpr uint32_t n = Lwe::n;
 
@@ -66,12 +63,9 @@ BootstrapKey<typename Rlwe::torus_type, Rlwe::N, Decomp::l,
     for (size_t j = 0; j < l; ++j) {
       bk[i][j] = cryptor.encrypt(Poly<rTorus, N>());
       bk[i][l + j] = cryptor.encrypt(Poly<rTorus, N>());
-
-      rTorus v(static_cast<rWord>(secret[i]), rWord{1} << (Bbit * (j + 1)));
-
-      bk[i][j].a()[0] = static_cast<rTorus>(bk[i][j].a()[0]) + v;
-      bk[i][l + j].b()[0] = static_cast<rTorus>(bk[i][l + j].b()[0]) + v;
     }
+    bk[i] += static_cast<typename rTorus::raw_value_type>(secret[i]) *
+             gadget::matrix<Decomp::B>;
   }
 
   return bk;
