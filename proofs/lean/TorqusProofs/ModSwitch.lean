@@ -225,7 +225,7 @@ theorem modSwitchTorus_round {word q m v : ℕ} (hq : q ≤ word) (hw : word ≤
 /-- Widening a `ModTorus<srcQ>` value `v` to a `ModTorus<dstQ>` is exact:
 `mod_switch` returns `v * 2^(dstQ - srcQ)`. -/
 theorem modSwitchTorusTorus_widen {dstWord dstQ srcQ v : ℕ} (hd : dstQ ≤ dstWord)
-    (hw : dstWord ≤ 64) (h : srcQ ≤ dstQ) (hv : v < 2 ^ srcQ) :
+    (hq : dstQ ≤ 64) (h : srcQ ≤ dstQ) (hv : v < 2 ^ srcQ) :
     modSwitchTorusTorus dstWord dstQ srcQ v = v * 2 ^ (dstQ - srcQ) := by
   rw [modSwitchTorusTorus_eq hd, ite_eq_left_of_eq_true _ _ (eq_true h), widen_core (by omega) h hv]
 

@@ -35,6 +35,7 @@ constexpr ModInt<M> mod_switch(const ModInt<N, Word>& t) {
              : std::bit_width(N - 1);
   // M is not 0: ModInt<M> names no Word, which ModInt<0> needs.
   constexpr uint64_t m_bits = std::bit_width(M - 1);
+  static_assert(n_bits <= 64, "mod_switch computes in uint64_t");
 
   const uint64_t raw = static_cast<uint64_t>(t.value());
 
