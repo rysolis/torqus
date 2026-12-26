@@ -40,7 +40,7 @@ flowchart LR
   br["BlindRotate<br/>BlindRotate.lean"]
   gb["GateBootstrap<br/>GateBootstrap.lean"]
   ks["key_switch_key::generate and KeySwitch<br/>KeySwitch.lean"]
-  gates["10. Gates"]
+  gates["HomAnd, HomOr, HomAndNot, HomXor and Dial<4><br/>Gates.lean"]
   variance["11. Variance bounds"]
   policy["12. VarianceNoisePolicy"]
 
@@ -70,6 +70,7 @@ flowchart LR
   modswitch --> ks
   phase --> ks
   trgsw --> ks
+  phase --> gates
   gb --> gates
   ks --> gates
   ep --> variance
@@ -79,8 +80,8 @@ flowchart LR
 
   classDef proved fill:#dcefdc,stroke:#2e7d32,color:#1b1b1b
   classDef planned fill:#f4f4f4,stroke:#8a8a8a,stroke-dasharray:5 5,color:#555555
-  class negacyclic,schoolbook,rotate,gadget,phase,extract,modswitch,trgsw,bk,contract,ep,epbound,cmux,br,gb,ks proved
-  class gates,variance,policy planned
+  class negacyclic,schoolbook,rotate,gadget,phase,extract,modswitch,trgsw,bk,contract,ep,epbound,cmux,br,gb,ks,gates proved
+  class variance,policy planned
 ```
 
 The proved results, with the C++ each model mirrors:
@@ -103,6 +104,7 @@ The proved results, with the C++ each model mirrors:
 | [`BlindRotate.lean`](TorqusProofs/BlindRotate.lean) | [`blindrotate.hpp`](../../include/tfhe/operation/bootstrap/blindrotate.hpp) | `trlwePhase_blindRotate`: with `bk i` a TRGSW of the LWE secret's coefficient `z i`, `0` or `1`, as in `trlwePhase_cmux`, the output's phase is `X^(-b + ∑ i, a_i * z i)` times the phase of `tv`, plus an error of at most `n * 2 * l * N * (B / 2) * β + (∑ i, z i) * (1 + N) * ε` in each coefficient |
 | [`GateBootstrap.lean`](TorqusProofs/GateBootstrap.lean) | [`gate_bootstrap.hpp`](../../include/tfhe/operation/bootstrap/gate_bootstrap.hpp), [`testvector.hpp`](../../include/tfhe/utility/testvector.hpp) | `tlwePhase_gateBootstrap`: with `bk` as in `trlwePhase_blindRotate` and the test vector `testvector::generate(c)`, the input's phase rounded to a multiple of `1 / (2N)` is the phase up to `(1 + ∑ i, z i) / (4N)`; the output's phase is `mu / 2 + c` if the rounded phase is in `[1/4, 3/4)` and `mu / 2 - c` otherwise, plus `BlindRotate`'s error |
 | [`KeySwitch.lean`](TorqusProofs/KeySwitch.lean) | [`tlwe_cryptor.hpp`](../../include/tfhe/cryptor/detail/tlwe_cryptor.hpp), [`tlwe.hpp`](../../include/tfhe/structure/ciphertext/tlwe.hpp), [`key_switch_key.hpp`](../../include/tfhe/structure/key/key_switch_key.hpp), [`key_switch.hpp`](../../include/tfhe/operation/leveled/key_switch.hpp) | `tlwePhase_tlweEncrypt`: `tlwe::encrypt` of `m` has phase `m` plus its noise; `tlwePhase_keySwitchKeyGenerate`: entry `[i][j]` of the key has phase `z i / K^(j + 1)` plus its noise; `tlwePhase_keySwitch`: with the entries' noise at most `β`, `KeySwitch`'s output has phase `b' - ∑ i, z i * a'_i`, the source's `b` and `a` switched to the destination Torus, plus an error of at most `m * t * (K / 2) * β + (∑ i, z i) * ε`, `ε = 2^(q - b * t) / 2`; `tlwePhase_keySwitch_widen`, `tlwePhase_keySwitch_round`: that is the source's phase, exactly when `mod_switch` widens and rounded to `2^-q` steps, to within `(1 + ∑ i, z i) / 2^(q + 1)`, when it narrows |
+| [`Gates.lean`](TorqusProofs/Gates.lean) | [`hom_and.hpp`](../../include/tfhe/gate/hom_and.hpp), [`hom_or.hpp`](../../include/tfhe/gate/hom_or.hpp), [`hom_and_not.hpp`](../../include/tfhe/gate/hom_and_not.hpp), [`hom_xor.hpp`](../../include/tfhe/gate/hom_xor.hpp), [`cipher.hpp`](../../include/tfhe/cipher/cipher.hpp), [`dial.hpp`](../../include/tfhe/cipher/dial.hpp) | `tlwePhase_homAnd`, `tlwePhase_homOr`, `tlwePhase_homAndNot`, `tlwePhase_homXor`: with the bootstrap and key-switching keys of `GateKeys` and inputs of phase `x1 / 4 + e1` and `x2 / 4 + e2`, if the inputs' errors and the rounding to multiples of `1 / (2N)` stay within the margin, each gate's `exec` (combine, `GateBootstrap`, `key_switch`) outputs phase `(x1 && x2) / 4`, `(x1 \|\| x2) / 4`, `(x1 && !x2) / 4` or `(x1 ^^ x2) / 4` plus an error of at most `gateErr`, `BlindRotate`'s bound plus `KeySwitch`'s; `dialIndex_tlweDecrypt`: a TLWE of phase `x / 4 + err` with `\|err\| < 1/8` reads as `x` through `Dial<4>`, so a gate's output reads as its bit while `gateErr < 1/8` |
 
 ## Reviewing a proof
 
@@ -136,7 +138,7 @@ what in the C++ makes each one hold: a concept or `requires` clause, a
 | Assumption | Models | Checked in the C++ by |
 | --- | --- | --- |
 | Each model matches the C++ it mirrors. | all | nothing: review against the C++ quoted in each model's docstring, and the values in `Examples.lean`, taken from the C++ where it can be called |
-| A `ModTorus<QBit, Word>` is `ZMod (2^QBit)`, as every operation masks its result to `QBit` bits. A `BasicUInt<Word>` operand (the schoolbook product's left operand, and the secret key coefficient `tlwe::decrypt` multiplies by) is taken modulo `2^QBit` too: it is a residue modulo `2^w`, `w` the width of `Word` and at least `QBit`, and `BasicUInt * ModTorus` masks the product to `QBit` bits. | those over a ring `R`, in `Schoolbook.lean`, `Rotate.lean`, `Phase.lean`, `SampleExtract.lean`, `Trgsw.lean`, `PolyMul.lean`, `ExternalProduct.lean`, `ExternalProductBound.lean`, `CMux.lean`, `BootstrapKey.lean`, `BlindRotate.lean`, `GateBootstrap.lean` and `KeySwitch.lean` | nothing: review |
+| A `ModTorus<QBit, Word>` is `ZMod (2^QBit)`, as every operation masks its result to `QBit` bits. A `BasicUInt<Word>` operand (the schoolbook product's left operand, and the secret key coefficient `tlwe::decrypt` multiplies by) is taken modulo `2^QBit` too: it is a residue modulo `2^w`, `w` the width of `Word` and at least `QBit`, and `BasicUInt * ModTorus` masks the product to `QBit` bits. | those over a ring `R`, in `Schoolbook.lean`, `Rotate.lean`, `Phase.lean`, `SampleExtract.lean`, `Trgsw.lean`, `PolyMul.lean`, `ExternalProduct.lean`, `ExternalProductBound.lean`, `CMux.lean`, `BootstrapKey.lean`, `BlindRotate.lean`, `GateBootstrap.lean`, `KeySwitch.lean` and `Gates.lean` | nothing: review |
 | `Vector` and `Poly` add and subtract coefficient by coefficient. The models follow the scalar loop of `simd_ops::add_assign` and `sub_assign` ([`simd_ops.hpp`](../../include/algebra/detail/simd_ops.hpp)); the NEON lanes used in its place are not proved to compute the same. | `schoolbookAddAssign`, `schoolbookSubAssign`, `trlweDecrypt`, `tlweAdd`, `tlweSub`, `trlweAdd`, `trlweSub`, `trgswAdd` | nothing: review |
 | A gadget base is a power of two, at least 2. | `gadgetDigit`, `keySwitchDigit` | concept: `decompose_concept` and `kst_concept` ([`concept/tfhe.hpp`](../../include/tfhe/concept/tfhe.hpp)) |
 | A gadget's digits fit in the Torus (`Bbit * l <= QBit`). | `gadgetDigit`, `keySwitchDigit`, `gadgetEntry` | `static_assert` in `GadgetRepr`, `KeySwitch`, the TRGSW's `+= mu * gadget::matrix<B>` and `key_switch_key::generate` |
@@ -145,9 +147,12 @@ what in the C++ makes each one hold: a concept or `requires` clause, a
 | `mod_switch`'s Torus widths are at most 64, as it computes in `uint64_t`. | `modSwitch`, `modSwitchTorus`, `modSwitchTorusTorus` | `static_assert` in each `mod_switch` |
 | A `PolyMul` other than `SchoolbookPolyMul` meets `PolyMul.Sums` for the `2 * l` products of each sum and digits at most `B / 2`, which is what its `can_accumulate` claims. | `externalProduct` | `static_assert` on `can_accumulate` checks the scheme's claim; the claim itself is the scheme's to prove |
 | A `TRGSW<Torus, N, l, PolyMul>` holds `PolyMul::forward` of each row of the TRGSW it was made from (`bootstrap_key::prepare`). | `externalProduct` | nothing: review |
-| A default `Poly` or `Vector`, and so a default `TRLWE`, `TRGSW` and a default `TLWE`'s `a()`, has every coefficient 0, as `Container` allocates with `make_unique<raw_value_type[]>(Size)`. | `trgswEncrypt`, `trgswPublicEncrypt`, `bootstrapKeyGenerate` (the `Poly<Torus, N>()` each row encrypts), `gateBootstrap` (`offset`'s `a()`), `keySwitch` (`dst`'s `a()`) | nothing: review |
+| A default `Poly` or `Vector`, and so a default `TRLWE`, `TRGSW` and a default `TLWE`'s `a()`, has every coefficient 0, as `Container` allocates with `make_unique<raw_value_type[]>(Size)`. | `trgswEncrypt`, `trgswPublicEncrypt`, `bootstrapKeyGenerate` (the `Poly<Torus, N>()` each row encrypts), `gateBootstrap` (`offset`'s `a()`), `keySwitch` (`dst`'s `a()`), `gateTail` (`tv`'s `a()`), `homAnd`, `homOr`, `homAndNot` (`offset`'s `a()`) | nothing: review |
 | A default `ModTorus`, and so a default `TLWE`'s `b()`, is 0, as `ModTorus` initializes `value_ = 0` ([`torus.hpp`](../../include/primitive/torus.hpp)). | `tlweEncrypt` (`ct.b()` before the loop) | nothing: review |
 | A `ModInt<M>` holds its value below `M`, as its operations reduce it, and `M = 2 * N` fits in `uint32_t`. `blindRotate` takes `amount[i].value()` as is, where the C++ casts it to `uint32_t`, and `(-b).value()` as `(M - b) % M`. | `blindRotateAcc` | nothing: review |
+| `ModTorus<q, Word>(raw, resolution)` is `floor(raw * 2^q / resolution) mod 2^q`, as its comment says; its long division is not modeled. | `torusOf`: the gates' `mu` and `1/8`, and `Dial`'s `value_` | nothing: review |
+| A gate's `Torus` and `rTorus` are the same `ModTorus<q, Word>`. | `gateTail`, `homAnd`, `homOr`, `homAndNot`, `homXor` | compile error: `GateBootstrap::exec_impl` takes the gate's `mu` as an `rTorus`, and a `ModTorus` of another width does not convert to it |
+| A Torus a `Dial` reads is at most 64 bits wide, and `Resolution` is below `2^32`. | `dialIndex`, `nearestTick` | `static_assert` in `Dial::widen`; `Resolution` is a `uint32_t` |
 | `SampleExtract`'s `p` is below `N`; the model takes `p` in `Fin N`. | `sampleExtract` | exception: `std::out_of_range` |
 | Index arithmetic does not overflow `size_t`: `i + j` in the schoolbook product, `i + 2N - m'` in `rotate` and `N + p - i` in `SampleExtract`, with `N` a ring dimension. | `schoolbookAccumulate`, `rotate`, `sampleExtract` | nothing: review |
 | `rotate`'s `uint32_t m` and the model's natural number `m` agree, as only `m % (2N)` is used. | `rotate`, `trlweRotate` | nothing: review |
