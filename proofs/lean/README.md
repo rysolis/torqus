@@ -42,6 +42,7 @@ flowchart LR
   ks["key_switch_key::generate and KeySwitch<br/>KeySwitch.lean"]
   gates["HomAnd, HomOr, HomAndNot, HomXor and Dial<4><br/>Gates.lean"]
   variance["Variance bounds<br/>Variance.lean"]
+  failure["Gate failure probability<br/>GateFailure.lean"]
   policy["12. VarianceNoisePolicy"]
 
   negacyclic --> schoolbook
@@ -78,11 +79,15 @@ flowchart LR
   ks --> variance
   gb --> variance
   gates --> variance
+  variance --> failure
+  gates --> failure
+  modswitch --> failure
   variance --> policy
+  failure --> policy
 
   classDef proved fill:#dcefdc,stroke:#2e7d32,color:#1b1b1b
   classDef planned fill:#f4f4f4,stroke:#8a8a8a,stroke-dasharray:5 5,color:#555555
-  class negacyclic,schoolbook,rotate,gadget,phase,extract,modswitch,trgsw,bk,contract,ep,epbound,cmux,br,gb,ks,gates,variance proved
+  class negacyclic,schoolbook,rotate,gadget,phase,extract,modswitch,trgsw,bk,contract,ep,epbound,cmux,br,gb,ks,gates,variance,failure proved
   class policy planned
 ```
 
@@ -138,6 +143,7 @@ the bootstrap key's and the key-switching key's noise.
 | Lean file | Mentions | Results |
 | --- | --- | --- |
 | [`Variance.lean`](TorqusProofs/Variance.lean) | `blindRotateDiff`: the TRLWE round `k` decomposes; `trlweDigitRound`: the decomposition's rounding error of each of its coefficients; `roundsBefore`: the TRGSWs and noise of the rounds before `k`; `gateTestVector`, `gateAmount`: what `gateTail` blind-rotates; `gateKeySwitchRound`: the key switch's rounding error of each `a()[i]` | `integral_blindRotateErr_sq_le`: each coefficient of `blindRotateErr` has second moment at most `n * (2 * l * N * (B / 2)^2 * V + (1 + N) * ε^2)`, `ε = 2^(q - b * l) / 2`, `BlindRotate`'s `n * cmux_vartheta`; `integral_gateTailErr_sq_le`: `gateTailErr` at most that plus `N * t * (K / 2)^2 * V' + N * ε'^2`, `ε' = 2^(q - kb * t) / 2`, `gate_output_variance` |
+| [`GateFailure.lean`](TorqusProofs/GateFailure.lean) | `gateInputRound`: `mod_switch<2N>`'s rounding error of each coefficient of the TLWE `GateBootstrap` takes | `integral_gateInput_sq_le`: with inputs' errors `e1`, `e2` of second moment at most `v1`, `v2`, the error `GateBootstrap` rotates by, `a1 * e1 + a2 * e2 + gateBootstrapRound`, has second moment at most `a1^2 * v1 + a2^2 * v2 + (1 + n) * ε^2`, `ε = 2^(q - m) / 2`, `2N = 2^m`, `gate_bootstrap_input_variance`; `measureReal_homAnd_fail_le`, `_homOr_fail_le`, `_homAndNot_fail_le`, `_homXor_fail_le`: the gate's output fails to be its bit `/ 4` plus `gateTailErr` with probability at most that over the margin squared, `(2^q / 8)^2` (`(2^q / 4)^2` for `HomXor`), Chebyshev's inequality in place of `gate_log2_failure_probability`'s Gaussian |
 
 ## Reviewing a proof
 
@@ -191,6 +197,7 @@ what in the C++ makes each one hold: a concept or `requires` clause, a
 | `rotate`'s `uint32_t m` and the model's natural number `m` agree, as only `m % (2N)` is used. | `rotate`, `trlweRotate` | nothing: review |
 | Each round's bootstrap-key noise is independent of the rounds before it, the key-switching key's of the bootstrap key's, and each key's noise coefficients have mean 0, are pairwise uncorrelated and have second moment at most `V` (or `V'`). `gaussian_noise` ([`randomize.hpp`](../../include/algebra/utility/randomize.hpp)) draws each coefficient afresh and rounds it to `2^-q`; `VarianceNoisePolicy` takes `V` as `alpha^2`, leaving out that rounding's at most `2^-2q / 4`. | `integral_blindRotateErr_sq_le`, `integral_gateTailErr_sq_le`: `hind`, `hE0`, `hEE`, `hE2`, `hind'`, `hE'0`, `hE'E`, `hE'2` | nothing: review; the samples' independence rests on the random engine |
 | The Independence Heuristic (Chillotti et al., Assumption 3.11): the rounding errors of each round's gadget decomposition are pairwise uncorrelated and uncorrelated with the error so far, and so are the key switch's with `GateBootstrap`'s error. They are determined by the noise before them, so this is not proved. | `integral_blindRotateErr_sq_le`, `integral_gateTailErr_sq_le`: `hρρ`, `hρe`, `hκκ`, `hκe` | nothing: a heuristic, as in the paper |
+| A gate's two inputs' errors are uncorrelated, and `mod_switch<2N>`'s rounding errors of the gate's sum of them are pairwise uncorrelated and uncorrelated with both inputs' errors. The inputs are earlier gates' outputs, often under the same keys, and the rounding errors are determined by them, so this is not proved; `gate_bootstrap_input_variance` adds the variances as if it held. | `integral_gateInput_sq_le`, `measureReal_homAnd_fail_le`, `_homOr_fail_le`, `_homAndNot_fail_le`, `_homXor_fail_le`: `he12`, `hρρ`, `hρe1`, `hρe2` | nothing: a heuristic, as in the paper |
 | Lean's kernel and Mathlib are sound, at the versions pinned in [`lean-toolchain`](lean-toolchain) and [`lake-manifest.json`](lake-manifest.json). | all | not a C++ matter |
 
 ## Building

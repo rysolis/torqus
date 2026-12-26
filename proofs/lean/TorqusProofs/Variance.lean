@@ -113,7 +113,7 @@ Definitions and lemmas the proofs use. No result's statement mentions
 them, so they need not be read; Lean checks them.
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ -/
 
-private theorem integral_sq_add_of_integral_mul_eq_zero {X Y : Ω → ℝ} (hX : MemLp X 2 μ)
+theorem integral_sq_add_of_integral_mul_eq_zero {X Y : Ω → ℝ} (hX : MemLp X 2 μ)
     (hY : MemLp Y 2 μ) (h : ∫ ω, X ω * Y ω ∂μ = 0) :
     ∫ ω, (X ω + Y ω) ^ 2 ∂μ = ∫ ω, X ω ^ 2 ∂μ + ∫ ω, Y ω ^ 2 ∂μ := by
   have hXY : Integrable (fun ω => X ω * Y ω) μ := hX.integrable_mul hY
@@ -126,7 +126,7 @@ private theorem integral_sq_add_of_integral_mul_eq_zero {X Y : Ω → ℝ} (hX :
       hX.integrable_sq (hXY.const_mul 2), integral_const_mul, h]
   ring
 
-private theorem integral_sq_sum_of_uncorrelated {ι : Type*} (s : Finset ι) (X : ι → Ω → ℝ)
+theorem integral_sq_sum_of_uncorrelated {ι : Type*} (s : Finset ι) (X : ι → Ω → ℝ)
     (hX : ∀ i, MemLp (X i) 2 μ)
     (h : ∀ i ∈ s, ∀ j ∈ s, i ≠ j → ∫ ω, X i ω * X j ω ∂μ = 0) :
     ∫ ω, (∑ i ∈ s, X i ω) ^ 2 ∂μ = ∑ i ∈ s, ∫ ω, X i ω ^ 2 ∂μ := by
@@ -256,11 +256,11 @@ section RoundVar
 
 variable {N : ℕ} [IsProbabilityMeasure μ]
 
-private theorem memLp_of_abs_le {f : Ω → ℝ} (hf : AEStronglyMeasurable f μ) {C : ℝ}
+theorem memLp_of_abs_le {f : Ω → ℝ} (hf : AEStronglyMeasurable f μ) {C : ℝ}
     (h : ∀ ω, |f ω| ≤ C) (p : ENNReal) : MemLp f p μ :=
   MemLp.of_bound hf C (Filter.Eventually.of_forall fun ω => by simpa [Real.norm_eq_abs] using h ω)
 
-private theorem integral_sq_le_of_abs_le {f : Ω → ℝ} {C : ℝ} (h : ∀ ω, |f ω| ≤ C) :
+theorem integral_sq_le_of_abs_le {f : Ω → ℝ} {C : ℝ} (h : ∀ ω, |f ω| ≤ C) :
     ∫ ω, f ω ^ 2 ∂μ ≤ C ^ 2 := by
   calc ∫ ω, f ω ^ 2 ∂μ ≤ ∫ _ω, C ^ 2 ∂μ := by
         refine integral_mono_of_nonneg (Filter.Eventually.of_forall fun ω => by positivity)
