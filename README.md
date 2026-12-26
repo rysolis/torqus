@@ -309,6 +309,9 @@ following:
   the rounding to multiples of `1 / (2N)` stay within the margin. While that
   error is below `1 / 8`, `Dial<4>` ([`cipher/dial.hpp`](include/tfhe/cipher/dial.hpp))
   reads the decrypted output as the gate's bit.
+- Each of these errors is also written out as an expression, for the
+  variance analysis: the keys' noise weighted by the digits, plus each
+  rounding error of the gadget decomposition and of `mod_switch`.
 
 The proofs are about
 Lean models of the C++, which review compares with the code; nothing else in

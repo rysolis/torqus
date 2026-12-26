@@ -81,6 +81,31 @@ def gateBootstrap [NeZero N] {n : ℕ} (q : ℕ) (P : PolyMul (ZMod (2 ^ q)) N)
   tlweAdd ⟨0, ((mu.val / 2 : ℕ) : ZMod (2 ^ q))⟩ (sampleExtract rot 0)
 
 /-! ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+## REVIEW: the error, written out
+
+Not C++ code: the two errors of `gateBootstrap`, for the variance analysis.
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ -/
+
+/-- `mod_switch<2N>`'s rounding of the input's phase under the LWE secret `z`,
+`2N = 2^m`: the rounding error of `b()` minus `z i` times that of `a()[i]`. -/
+def gateBootstrapRound {n : ℕ} (lweWord lweQ m : ℕ) (tlwe : Tlwe (ZMod (2 ^ lweQ)) n)
+    (z : Fin n → ℕ) : ℤ :=
+  modSwitchTorusRound lweWord lweQ (2 * N) m tlwe.b.val -
+    ∑ i, (z i : ℤ) * modSwitchTorusRound lweWord lweQ (2 * N) m (tlwe.a i).val
+
+/-- The error of `gateBootstrap`'s output: coefficient `0` of `blindRotateErr`,
+with the `amount` `gateBootstrap` computes and the test vector
+`testvector::generate(c)`. -/
+def gateBootstrapErr [NeZero N] {n : ℕ} (q : ℕ) (P : PolyMul (ZMod (2 ^ q)) N)
+    (word B b l lweWord lweQ : ℕ) (s : Fin N → ℤ) (c : ZMod (2 ^ q))
+    (tlwe : Tlwe (ZMod (2 ^ lweQ)) n) (z : Fin n → ℕ) (bk : Fin n → Trgsw (ZMod (2 ^ q)) N l)
+    (E : Fin n → Fin (2 * l) → Fin N → ℤ) : ℤ :=
+  let amount : Fin (n + 1) → ℕ := fun i =>
+    if h : (i : ℕ) < n then modSwitchTorus lweWord lweQ (2 * N) (tlwe.a ⟨i, h⟩).val
+    else modSwitchTorus lweWord lweQ (2 * N) tlwe.b.val
+  blindRotateErr q P word B b l s ⟨0, testVector c⟩ amount z bk E n ⟨0, NeZero.pos N⟩
+
+/-! ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 ## NOT FOR REVIEW: proof steps
 
 Definitions and lemmas the proofs use. No result's statement mentions
@@ -160,22 +185,51 @@ Read each statement up to `:= by`. The proof after it is checked by Lean
 and need not be read.
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ -/
 
-/-- With `bk` as in `trlwePhase_blindRotate`, `M = 2 * N = 2^m` narrower than
-the input's Torus (`m < lweQ`) and the test vector `testvector::generate(c)`,
-there is a `φ < 2N`, the input's phase under the LWE secret `z` rounded to a
-multiple of `1 / (2N)`: `φ * 2^(lweQ - m)` is the phase plus an `e` with
-`2 * |e| ≤ (1 + ∑ i, z i) * 2^(lweQ - m)`. The output's phase under the TRLWE
-secret `s` is `mu / 2 + c` if `φ / (2N)` is in `[1/4, 3/4)` and `mu / 2 - c`
-otherwise, plus an integer error `err` with
-`|err| ≤ n * 2 * l * N * (B / 2) * β + (∑ i, z i) * (1 + N) * (2^(q - b * l) / 2)`. -/
-theorem tlwePhase_gateBootstrap [NeZero N] {n word q B b β lweWord lweQ m : ℕ}
+/-- `M = 2 * N = 2^m` narrower than the input's Torus,
+`2 * |gateBootstrapRound| ≤ (1 + ∑ i, z i) * 2^(lweQ - m)`. -/
+theorem abs_gateBootstrapRound_le {n lweWord lweQ m : ℕ} (hM : 2 * N = 2 ^ m)
+    (hlq : lweQ ≤ lweWord) (hlw : lweWord ≤ 64) (hmq : m < lweQ)
+    (tlwe : Tlwe (ZMod (2 ^ lweQ)) n) (z : Fin n → ℕ) :
+    2 * |gateBootstrapRound (N := N) lweWord lweQ m tlwe z| ≤
+      (1 + ∑ i, (z i : ℤ)) * 2 ^ (lweQ - m) := by
+  have hab := fun v (hv : v < 2 ^ lweQ) =>
+    modSwitchTorusRound_abs (word := lweWord) (M := 2 * N) hM hlq hlw hmq hv
+  set ea : Fin n → ℤ := fun i => modSwitchTorusRound lweWord lweQ (2 * N) m (tlwe.a i).val
+  set eb : ℤ := modSwitchTorusRound lweWord lweQ (2 * N) m tlwe.b.val
+  have hea : ∀ i, 2 * |ea i| ≤ 2 ^ (lweQ - m) := fun i => hab _ (ZMod.val_lt _)
+  have heb : 2 * |eb| ≤ 2 ^ (lweQ - m) := hab _ (ZMod.val_lt _)
+  change 2 * |eb - ∑ i, (z i : ℤ) * ea i| ≤ _
+  have h1 : |eb - ∑ i, (z i : ℤ) * ea i| ≤ |eb| + ∑ i, (z i : ℤ) * |ea i| := by
+    calc |eb - ∑ i, (z i : ℤ) * ea i| ≤ |eb| + |∑ i, (z i : ℤ) * ea i| := abs_sub _ _
+      _ ≤ |eb| + ∑ i, |(z i : ℤ) * ea i| := by
+        gcongr
+        exact Finset.abs_sum_le_sum_abs _ _
+      _ = |eb| + ∑ i, (z i : ℤ) * |ea i| := by simp [abs_mul]
+  have h2 : ∑ i, (z i : ℤ) * (2 * |ea i|) ≤ ∑ i, (z i : ℤ) * 2 ^ (lweQ - m) :=
+    Finset.sum_le_sum fun i _ => mul_le_mul_of_nonneg_left (hea i) (by positivity)
+  have h3 : ∑ i, (z i : ℤ) * (2 * |ea i|) = 2 * ∑ i, (z i : ℤ) * |ea i| := by
+    rw [Finset.mul_sum]
+    exact Finset.sum_congr rfl fun i _ => by ring
+  have h4 : (1 + ∑ i, (z i : ℤ)) * 2 ^ (lweQ - m) =
+      2 ^ (lweQ - m) + ∑ i, (z i : ℤ) * 2 ^ (lweQ - m) := by
+    rw [add_mul, one_mul, Finset.sum_mul]
+  linarith
+
+/-- With `bk` as in `trlwePhase_blindRotate_err`, `M = 2 * N = 2^m` narrower
+than the input's Torus (`m < lweQ`) and the test vector
+`testvector::generate(c)`, there is a `φ < 2N` with `φ * 2^(lweQ - m)` the
+input's phase under the LWE secret `z` plus `gateBootstrapRound`: the phase
+rounded to a multiple of `1 / (2N)`. The output's phase under the TRLWE secret
+`s` is `mu / 2 + c` if `φ / (2N)` is in `[1/4, 3/4)` and `mu / 2 - c`
+otherwise, plus `gateBootstrapErr`. -/
+theorem tlwePhase_gateBootstrap_err [NeZero N] {n word q B b lweWord lweQ m : ℕ}
     (hB : B = 2 ^ b) (hb : 1 ≤ b) (hl : b * l ≤ q) (hq : q ≤ word)
     (P : PolyMul (ZMod (2 ^ q)) N) (hP : P.Sums (2 * l) (B / 2))
-    (s : Fin N → ℤ) (hs : ∀ j, |s j| ≤ 1)
-    (hM : 2 * N = 2 ^ m) (hm : 2 ≤ m) (hmq : m < lweQ) (hlq : lweQ ≤ lweWord)
-    (hlw : lweWord ≤ 64) (mu c : ZMod (2 ^ q)) (tlwe : Tlwe (ZMod (2 ^ lweQ)) n)
+    (s : Fin N → ℤ)
+    (hM : 2 * N = 2 ^ m) (hm : 2 ≤ m) (hmq : m < lweQ) (mu c : ZMod (2 ^ q))
+    (tlwe : Tlwe (ZMod (2 ^ lweQ)) n)
     (z : Fin n → ℕ) (hz : ∀ i, z i ≤ 1) (bk : Fin n → Trgsw (ZMod (2 ^ q)) N l)
-    (E : Fin n → Fin (2 * l) → Fin N → ℤ) (hE : ∀ i r j, |E i r j| ≤ β)
+    (E : Fin n → Fin (2 * l) → Fin N → ℤ)
     (hA : ∀ (i : Fin n) (r : Fin l),
       trlwePhase (fun j => (s j : ZMod (2 ^ q))) (bk i (Trgsw.rowA r)) =
         Ideal.Quotient.mk (negacyclicIdeal (ZMod (2 ^ q)) N)
@@ -188,16 +242,14 @@ theorem tlwePhase_gateBootstrap [NeZero N] {n word q B b β lweWord lweQ m : ℕ
           (toPoly (fun j => (E i (Trgsw.rowB r) j : ZMod (2 ^ q))) +
             C ((z i * 2 ^ (q - b * (r + 1)) : ℕ) : ZMod (2 ^ q)))) :
     ∃ φ : ℕ, φ < 2 * N ∧
-      (∃ e : ℤ, 2 * |e| ≤ (1 + ∑ i, (z i : ℤ)) * 2 ^ (lweQ - m) ∧
-        ((φ * 2 ^ (lweQ - m) : ℕ) : ZMod (2 ^ lweQ)) =
-          tlwePhase (fun i => (z i : ZMod (2 ^ lweQ))) tlwe + (e : ZMod (2 ^ lweQ))) ∧
-      ∃ err : ℤ,
-        |err| ≤ n * (2 * l * N * ((B / 2 : ℕ) : ℤ) * β) +
-          (∑ i, (z i : ℤ)) * (1 + N) * ((2 ^ (q - b * l) / 2 : ℕ) : ℤ) ∧
-        tlwePhase (fun j => (s j : ZMod (2 ^ q)))
-            (gateBootstrap q P word B l lweWord lweQ mu ⟨0, testVector c⟩ tlwe bk) =
-          ((mu.val / 2 : ℕ) : ZMod (2 ^ q)) +
-            (if N / 2 ≤ φ ∧ φ < 3 * N / 2 then c else -c) + (err : ZMod (2 ^ q)) := by
+      ((φ * 2 ^ (lweQ - m) : ℕ) : ZMod (2 ^ lweQ)) =
+        tlwePhase (fun i => (z i : ZMod (2 ^ lweQ))) tlwe +
+          (gateBootstrapRound (N := N) lweWord lweQ m tlwe z : ZMod (2 ^ lweQ)) ∧
+      tlwePhase (fun j => (s j : ZMod (2 ^ q)))
+          (gateBootstrap q P word B l lweWord lweQ mu ⟨0, testVector c⟩ tlwe bk) =
+        ((mu.val / 2 : ℕ) : ZMod (2 ^ q)) +
+          (if N / 2 ≤ φ ∧ φ < 3 * N / 2 then c else -c) +
+          (gateBootstrapErr q P word B b l lweWord lweQ s c tlwe z bk E : ZMod (2 ^ q)) := by
   have hNpos := NeZero.pos N
   have hN0 : N ≠ 0 := hNpos.ne'
   have h2N : 0 < 2 * N := by omega
@@ -216,35 +268,17 @@ theorem tlwePhase_gateBootstrap [NeZero N] {n word q B b β lweWord lweQ m : ℕ
   have hAlt : A (Fin.last n) < 2 * N := by
     rw [hAlast]
     exact modSwitchTorus_lt h2N
-  -- `mod_switch` rounds each coefficient.
-  have hround : ∀ v : ℕ, v < 2 ^ lweQ → ∃ e : ℤ, 2 * |e| ≤ 2 ^ (lweQ - m) ∧
-      (modSwitchTorus lweWord lweQ (2 * N) v : ℤ) * 2 ^ (lweQ - m) ≡ v + e [ZMOD 2 ^ lweQ] := by
-    intro v hv
-    rw [hM]
-    exact modSwitchTorus_round hlq hlw hmq hv
-  choose ea hea hcA using fun i => hround _ (ZMod.val_lt (tlwe.a i))
-  obtain ⟨eb, heb, hcB⟩ := hround _ (ZMod.val_lt tlwe.b)
+  set ea : Fin n → ℤ := fun i => modSwitchTorusRound lweWord lweQ (2 * N) m (tlwe.a i).val
+  set eb : ℤ := modSwitchTorusRound lweWord lweQ (2 * N) m tlwe.b.val
+  have hcA : ∀ i, (modSwitchTorus lweWord lweQ (2 * N) (tlwe.a i).val : ℤ) * 2 ^ (lweQ - m) ≡
+      (tlwe.a i).val + ea i [ZMOD 2 ^ lweQ] := fun i => modSwitchTorusRound_spec _ _ _ _ _
+  have hcB : (modSwitchTorus lweWord lweQ (2 * N) tlwe.b.val : ℤ) * 2 ^ (lweQ - m) ≡
+      tlwe.b.val + eb [ZMOD 2 ^ lweQ] := modSwitchTorusRound_spec _ _ _ _ _
   set S : ℤ := ∑ i : Fin n, (A i.castSucc : ℤ) * z i with hS
   set φz : ℤ := ((A (Fin.last n) : ℤ) - S) % (2 * N) with hφz
   have hφ0 : 0 ≤ φz := Int.emod_nonneg _ (by omega)
   have hφlt : φz < 2 * N := Int.emod_lt_of_pos _ (by omega)
-  refine ⟨φz.toNat, by omega, ⟨eb - ∑ i, (z i : ℤ) * ea i, ?_, ?_⟩, ?_⟩
-  · -- The rounding error.
-    have h1 : |eb - ∑ i, (z i : ℤ) * ea i| ≤ |eb| + ∑ i, (z i : ℤ) * |ea i| := by
-      calc |eb - ∑ i, (z i : ℤ) * ea i| ≤ |eb| + |∑ i, (z i : ℤ) * ea i| := abs_sub _ _
-        _ ≤ |eb| + ∑ i, |(z i : ℤ) * ea i| := by
-          gcongr
-          exact Finset.abs_sum_le_sum_abs _ _
-        _ = |eb| + ∑ i, (z i : ℤ) * |ea i| := by simp [abs_mul]
-    have h2 : ∑ i, (z i : ℤ) * (2 * |ea i|) ≤ ∑ i, (z i : ℤ) * 2 ^ (lweQ - m) :=
-      Finset.sum_le_sum fun i _ => mul_le_mul_of_nonneg_left (hea i) (by positivity)
-    have h3 : ∑ i, (z i : ℤ) * (2 * |ea i|) = 2 * ∑ i, (z i : ℤ) * |ea i| := by
-      rw [Finset.mul_sum]
-      exact Finset.sum_congr rfl fun i _ => by ring
-    have h4 : (1 + ∑ i, (z i : ℤ)) * 2 ^ (lweQ - m) =
-        2 ^ (lweQ - m) + ∑ i, (z i : ℤ) * 2 ^ (lweQ - m) := by
-      rw [add_mul, one_mul, Finset.sum_mul]
-    linarith
+  refine ⟨φz.toNat, by omega, ?_, ?_⟩
   · -- `φ * 2^(lweQ - m)` is the phase plus the rounding error.
     have hcast : ∀ {x y : ℤ}, x ≡ y [ZMOD 2 ^ lweQ] → (x : ZMod (2 ^ lweQ)) = y := by
       intro x y h
@@ -276,11 +310,16 @@ theorem tlwePhase_gateBootstrap [NeZero N] {n word q B b β lweWord lweQ m : ℕ
     rw [← hAlast] at hB'
     push_cast at hB' hsum hq0 ⊢
     rw [ZMod.natCast_zmod_val] at hB'
+    simp only [gateBootstrapRound]
+    push_cast
     linear_combination hB' - hsum - (((A (Fin.last n) : ℤ) - S) / (2 * N) : ℤ) * hq0
   · -- The output.
-    obtain ⟨err, hbound, heq⟩ := trlwePhase_blindRotate hB hb hl hq P hP s hs
-      (⟨0, testVector c⟩ : Trlwe (ZMod (2 ^ q)) N) A z hz bk E hE hA hR
-    refine ⟨err ⟨0, hNpos⟩, hbound _, ?_⟩
+    have heq := trlwePhase_blindRotate_err hB hb hl hq P hP s
+      (⟨0, testVector c⟩ : Trlwe (ZMod (2 ^ q)) N) A z hz bk E hA hR
+    set err := blindRotateErr q P word B b l s ⟨0, testVector c⟩ A z bk E n
+    have herr : gateBootstrapErr q P word B b l lweWord lweQ s c tlwe z bk E = err ⟨0, hNpos⟩ :=
+      rfl
+    rw [herr]
     set k := (2 * N - A (Fin.last n)) % (2 * N) + ∑ i : Fin n, A i.castSucc * z i with hk
     have htv : trlwePhase (fun j => (s j : ZMod (2 ^ q))) ⟨0, testVector c⟩ =
         Ideal.Quotient.mk (negacyclicIdeal (ZMod (2 ^ q)) N) (toPoly (testVector (N := N) c)) := by
@@ -326,6 +365,52 @@ theorem tlwePhase_gateBootstrap [NeZero N] {n word q B b β lweWord lweQ m : ℕ
       rotate_testVector hNeven c (Nat.mod_lt _ h2N)]
     simp only [hsel]
     ring
+
+
+/-- With `bk` as in `trlwePhase_blindRotate`, `M = 2 * N = 2^m` narrower than
+the input's Torus (`m < lweQ`) and the test vector `testvector::generate(c)`,
+there is a `φ < 2N`, the input's phase under the LWE secret `z` rounded to a
+multiple of `1 / (2N)`: `φ * 2^(lweQ - m)` is the phase plus an `e` with
+`2 * |e| ≤ (1 + ∑ i, z i) * 2^(lweQ - m)`. The output's phase under the TRLWE
+secret `s` is `mu / 2 + c` if `φ / (2N)` is in `[1/4, 3/4)` and `mu / 2 - c`
+otherwise, plus an integer error `err` with
+`|err| ≤ n * 2 * l * N * (B / 2) * β + (∑ i, z i) * (1 + N) * (2^(q - b * l) / 2)`. -/
+theorem tlwePhase_gateBootstrap [NeZero N] {n word q B b β lweWord lweQ m : ℕ}
+    (hB : B = 2 ^ b) (hb : 1 ≤ b) (hl : b * l ≤ q) (hq : q ≤ word)
+    (P : PolyMul (ZMod (2 ^ q)) N) (hP : P.Sums (2 * l) (B / 2))
+    (s : Fin N → ℤ) (hs : ∀ j, |s j| ≤ 1)
+    (hM : 2 * N = 2 ^ m) (hm : 2 ≤ m) (hmq : m < lweQ) (hlq : lweQ ≤ lweWord)
+    (hlw : lweWord ≤ 64) (mu c : ZMod (2 ^ q)) (tlwe : Tlwe (ZMod (2 ^ lweQ)) n)
+    (z : Fin n → ℕ) (hz : ∀ i, z i ≤ 1) (bk : Fin n → Trgsw (ZMod (2 ^ q)) N l)
+    (E : Fin n → Fin (2 * l) → Fin N → ℤ) (hE : ∀ i r j, |E i r j| ≤ β)
+    (hA : ∀ (i : Fin n) (r : Fin l),
+      trlwePhase (fun j => (s j : ZMod (2 ^ q))) (bk i (Trgsw.rowA r)) =
+        Ideal.Quotient.mk (negacyclicIdeal (ZMod (2 ^ q)) N)
+          (toPoly (fun j => (E i (Trgsw.rowA r) j : ZMod (2 ^ q))) -
+            C ((z i * 2 ^ (q - b * (r + 1)) : ℕ) : ZMod (2 ^ q)) *
+              toPoly (fun j => (s j : ZMod (2 ^ q)))))
+    (hR : ∀ (i : Fin n) (r : Fin l),
+      trlwePhase (fun j => (s j : ZMod (2 ^ q))) (bk i (Trgsw.rowB r)) =
+        Ideal.Quotient.mk (negacyclicIdeal (ZMod (2 ^ q)) N)
+          (toPoly (fun j => (E i (Trgsw.rowB r) j : ZMod (2 ^ q))) +
+            C ((z i * 2 ^ (q - b * (r + 1)) : ℕ) : ZMod (2 ^ q)))) :
+    ∃ φ : ℕ, φ < 2 * N ∧
+      (∃ e : ℤ, 2 * |e| ≤ (1 + ∑ i, (z i : ℤ)) * 2 ^ (lweQ - m) ∧
+        ((φ * 2 ^ (lweQ - m) : ℕ) : ZMod (2 ^ lweQ)) =
+          tlwePhase (fun i => (z i : ZMod (2 ^ lweQ))) tlwe + (e : ZMod (2 ^ lweQ))) ∧
+      ∃ err : ℤ,
+        |err| ≤ n * (2 * l * N * ((B / 2 : ℕ) : ℤ) * β) +
+          (∑ i, (z i : ℤ)) * (1 + N) * ((2 ^ (q - b * l) / 2 : ℕ) : ℤ) ∧
+        tlwePhase (fun j => (s j : ZMod (2 ^ q)))
+            (gateBootstrap q P word B l lweWord lweQ mu ⟨0, testVector c⟩ tlwe bk) =
+          ((mu.val / 2 : ℕ) : ZMod (2 ^ q)) +
+            (if N / 2 ≤ φ ∧ φ < 3 * N / 2 then c else -c) + (err : ZMod (2 ^ q)) := by
+  obtain ⟨φ, hφ, hround, hout⟩ := tlwePhase_gateBootstrap_err hB hb hl hq P hP s hM hm hmq mu c
+    tlwe z hz bk E hA hR
+  refine ⟨φ, hφ, ⟨gateBootstrapRound (N := N) lweWord lweQ m tlwe z, ?_, hround⟩,
+    gateBootstrapErr q P word B b l lweWord lweQ s c tlwe z bk E,
+    abs_blindRotateErr_le hB hb hl hq P s hs _ _ z bk E hE _, hout⟩
+  exact abs_gateBootstrapRound_le hM hlq hlw hmq tlwe z
 
 end Torqus
 

@@ -191,7 +191,10 @@ struct NoisePolicy<
 // The paper decomposes in binary; here the base is Kst::K with balanced
 // digits in [-K/2, K/2) (key_switch.hpp), so each digit's magnitude is
 // bounded by K/2 -- the same role Lemma 3.7's beta = Bg/2 plays for the
-// gadget -- and the rounding precision is eps = 1/(2*K^t).
+// gadget -- and the rounding precision is eps = 1/(2*K^t). When DstTorus is
+// narrower than SrcTorus, mod_switch rounds b() and each a()[i] to
+// 2^-DstTorus::qbit, adding (N+1)*2^-(qbit+1)
+// (proofs/lean/TorqusProofs/KeySwitch.lean, abs_keySwitchModRound_le).
 template <typename Src, typename Dst, typename Kst>
   requires tlwe_concept<Src> && tlwe_concept<Dst> && kst_concept<Kst>
 struct NoisePolicy<tfhe::leveled::KeySwitch<Src, Dst, Kst>> {
@@ -208,13 +211,23 @@ struct NoisePolicy<tfhe::leveled::KeySwitch<Src, Dst, Kst>> {
     return ExactBound(1, boost::multiprecision::cpp_int(1) << (Kbit * t + 1));
   }
 
+  // mod_switch's rounding to DstTorus, 0 unless it narrows.
+  static ExactBound mod_switch_bound() {
+    if constexpr (DstTorus::qbit < SrcTorus::qbit) {
+      return ExactBound(N + 1, boost::multiprecision::cpp_int(1)
+                                   << (DstTorus::qbit + 1));
+    } else {
+      return ExactBound(0);
+    }
+  }
+
   template <typename Tracker>
   static double compute(const Tracker* tracker, const TLWE<SrcTorus, N>& src,
                         const KeySwitchKey<DstTorus, n, t, N>& ksk) {
     ExactBound bound = to_exact(tracker->get(src)) +
                        (ExactBound(N * t * (K / 2)) *
                         to_exact(get_key_noise_tracker_if()->get(ksk[0][0]))) +
-                       (ExactBound(N) * eps());
+                       (ExactBound(N) * eps()) + mod_switch_bound();
     return to_round_up(bound);
   }
 };

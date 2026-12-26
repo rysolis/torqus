@@ -180,7 +180,10 @@ struct VarianceNoisePolicy<
 // N_out=1):
 //   Var(Err(c)) <= Var(Err(src)) + n*t*beta_KS^2*vartheta_KS + n*eps^2
 // with balanced digits in [-K/2, K/2) (beta_KS = K/2; the paper's binary
-// decomposition is the K=2 case) and eps = 1/(2*K^t).
+// decomposition is the K=2 case) and eps = 1/(2*K^t). When DstTorus is
+// narrower than SrcTorus, mod_switch rounds b() and each a()[i] to
+// 2^-DstTorus::qbit, adding (n+1)*eps_ms^2 with eps_ms = 2^-(qbit+1)
+// (proofs/lean/TorqusProofs/KeySwitch.lean, keySwitch_modRound).
 template <typename Src, typename Dst, typename Kst>
   requires tlwe_concept<Src> && tlwe_concept<Dst> && kst_concept<Kst>
 struct VarianceNoisePolicy<tfhe::leveled::KeySwitch<Src, Dst, Kst>> {
@@ -197,10 +200,21 @@ struct VarianceNoisePolicy<tfhe::leveled::KeySwitch<Src, Dst, Kst>> {
     return std::ldexp(1.0, -static_cast<int>(Kbit * t + 1));
   }
 
+  // mod_switch's rounding to DstTorus, 0 unless it narrows.
+  static double mod_switch_variance() {
+    if constexpr (DstTorus::qbit < SrcTorus::qbit) {
+      double eps_ms = std::ldexp(1.0, -static_cast<int>(DstTorus::qbit + 1));
+      return (N + 1.0) * eps_ms * eps_ms;
+    } else {
+      return 0.0;
+    }
+  }
+
   // The variance this KeySwitch adds on top of its input's.
   static double from_key_variance(double ksk_variance) {
     double beta = static_cast<double>(K) / 2.0;
-    return N * t * (beta * beta) * ksk_variance + N * eps() * eps();
+    return N * t * (beta * beta) * ksk_variance + N * eps() * eps() +
+           mod_switch_variance();
   }
 
   template <typename Tracker>

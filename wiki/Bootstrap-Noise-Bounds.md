@@ -54,7 +54,7 @@ implements one formula per operation; with the `Tracking` feature,
 | Modulus switch to Z/2N | (n+1) · (1/(4N))² | Section 6.1 |
 
 Var(BK) = (Rlwe alpha)², Var(KSK) = (Lwe alpha)², β = Bg/2,
-ε = 1/(2·Bg^l) and ε_KS = 1/(2·K^t). Two differences from the paper:
+ε = 1/(2·Bg^l) and ε_KS = 1/(2·K^t). Three differences from the paper:
 
 - **KeySwitch base.** The paper decomposes in binary; torqus takes any
   base K with balanced digits in [-K/2, K/2). Binary is K=2.
@@ -62,6 +62,10 @@ Var(BK) = (Rlwe alpha)², Var(KSK) = (Lwe alpha)², β = Bg/2,
   its squared magnitude bound (β², (K/2)²) and a rounding error's by ε².
   A uniform digit actually has about B²/12 and a uniform rounding error
   ε²/3, so the predictions are upper bounds.
+- **KeySwitch to a narrower Torus.** When the destination Torus has fewer
+  bits q than the source, `mod_switch` rounds `b()` and each `a()[i]` to
+  2^-q, and the KeySwitch row gains (N+1)·(2^-(q+1))². The gates switch
+  between Tori of the same width, so this term is 0 for them.
 
 For this set:
 

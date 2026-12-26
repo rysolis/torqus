@@ -166,6 +166,13 @@ example : (fun j => (trlweDecrypt trgswS extOut j - 3 * trlweDecrypt trgswS extC
     ![-456, -888, 630, 117] := by
   decide
 
+-- With no noise the error is all rounding: `μ = 3` times `extProdRound`, as
+-- `trlwePhase_externalProduct_err` says.
+set_option maxRecDepth 100000 in
+example : (fun j => 3 * extProdRound 32 16 4 2 3 ![1, 0, 1, 1] extC j) =
+    ![-456, -888, 630, 117] := by
+  decide
+
 -- `CMux::exec_impl` for `ModTorus<16>`, `N = 4`, `B = 4`, `l = 3`, with the
 -- TRGSWs of `μ = 0` and `μ = 1` that `trgsw::encrypt` returns for the rows of
 -- `trgswA` (the same engine, seed 7), `cand0 = extC` and `cand1 = cmuxC1`, and
@@ -307,6 +314,12 @@ example : ksOut.a = ![4708, 29416] ∧ ksOut.b = 50054 := by decide
 -- `(∑ i, z i) * 2^(16 - 2 * 3) / 2 = 1024`, about `0.016`.
 example : tlweDecrypt ![1, 1] ksOut = 15930 := by decide
 
+-- Written out (`tlwePhase_keySwitch_err` and `keySwitch_modRound`): the error `-454`
+-- is `keySwitchRound`, and `mod_switch` rounds the phase `2^30 + 12345` to
+-- `16384 * 2^16 = 2^30` by `keySwitchModRound = -12345` (2^-32 units).
+example : keySwitchRound 32 16 32 4 2 3 ksIn ![1, 0, 1] = -454 := by decide
+example : keySwitchModRound 32 16 32 ksIn ![1, 0, 1] = -12345 := by decide
+
 -- `key_switch_key::generate<ExtractedLwe<Rlwe>, Lwe, kst_params<4, 3>>` for the
 -- gates: from the bootstrap's output, a `TLWE<ModTorus<16>, 4>` under `trgswS`, back to
 -- the LWE secret `![0, 1]` of `bk`, with no noise and `std::mt19937(5)`.
@@ -382,6 +395,17 @@ example : gateErr 2 4 3 4 2 16 0 4 2 3 0 ![1, 0, 1, 1] ![0, 1] = 4096 := by deci
 set_option maxRecDepth 100000 in
 example : tlweDecrypt ![0, 1] (gateAndNot false true) = 1146 ∧
     tlweDecrypt ![0, 1] (gateAnd true true) = 16384 - 418 := by
+  decide
+
+-- With no noise in the keys, these errors are `gateTailErr`, as
+-- `tlwePhase_homAndNot_err` and `tlwePhase_homAnd_err` say.
+set_option maxRecDepth 100000 in
+example : gateTailErr 16 (schoolbookPolyMul _ 4) 32 4 2 3 4 2 3 ![1, 0, 1, 1] ![0, 1]
+      (tlweAdd ⟨0, torusOf 16 1 8⟩ (tlweSub (gateIn1 false) (gateIn2 true))) bk
+      (fun _ _ _ => 0) (fun _ _ => 0) = 1146 ∧
+    gateTailErr 16 (schoolbookPolyMul _ 4) 32 4 2 3 4 2 3 ![1, 0, 1, 1] ![0, 1]
+      (tlweAdd ⟨0, -torusOf 16 1 8⟩ (tlweAdd (gateIn1 true) (gateIn2 true))) bk
+      (fun _ _ _ => 0) (fun _ _ => 0) = -418 := by
   decide
 set_option maxRecDepth 100000 in
 example : ∀ x1 x2, dialIndex 4 16 (tlweDecrypt ![0, 1] (gateAnd x1 x2)).val = (x1 && x2).toNat ∧

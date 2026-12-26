@@ -298,3 +298,35 @@ TEST(NoiseFormulaTest, KeySwitchCombinesSrcBoundAndKeyNoise) {
                     srcN * Eps(Kbit, t);
   EXPECT_DOUBLE_EQ(bound, ExpectedBound(expected));
 }
+
+TEST(NoiseFormulaTest, KeySwitchAddsModSwitchRoundingWhenNarrowing) {
+  // From ModTorus<32> to ModTorus<16>, mod_switch rounds b() and the srcN
+  // a()[i] to 2^-16 each: the bound gains (srcN + 1) * 2^-17.
+  constexpr uint32_t srcN = 5, dstN = 3, K = 4, t = 2;
+  constexpr uint32_t Kbit = std::bit_width(K - 1);
+  using SrcTorus = ModTorus<32>;
+  using DstTorus = ModTorus<16>;
+  using Src = tlwe_core_params<SrcTorus, srcN>;
+  using Dst = tlwe_core_params<DstTorus, dstN>;
+  using Kst = kst_params<K, t>;
+
+  const double e_src = 0.5;
+  const double e_ksk = 0.25;
+
+  TLWE<SrcTorus, srcN> src;
+  KeySwitchKey<DstTorus, dstN, t, srcN> ksk;
+
+  NoiseTracker tracker;
+  tracker.update(src, e_src);
+
+  ScopedKeyNoiseTracker key_tracker;
+  key_tracker.set(ksk[0][0], e_ksk);
+
+  double bound = NoisePolicy<tfhe::leveled::KeySwitch<Src, Dst, Kst>>::compute(
+      &tracker, src, ksk);
+
+  double expected = e_src +
+                    (static_cast<double>(srcN) * t * (0.5 * K)) * e_ksk +
+                    srcN * Eps(Kbit, t) + (srcN + 1) * std::ldexp(1.0, -17);
+  EXPECT_DOUBLE_EQ(bound, ExpectedBound(expected));
+}

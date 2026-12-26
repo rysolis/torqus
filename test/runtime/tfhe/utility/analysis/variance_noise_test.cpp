@@ -8,6 +8,25 @@
 
 #include "support/params.hpp"
 
+TEST(KeySwitchVarianceTest, AddsModSwitchRoundingWhenNarrowing) {
+  // From ModTorus<32> to ModTorus<16>, mod_switch rounds b() and the srcN
+  // a()[i] to 2^-16 each: the variance gains (srcN + 1) * (2^-17)^2.
+  constexpr uint32_t srcN = 5, dstN = 3;
+  using Kst = kst_params<4, 2>;
+  using Dst = tlwe_core_params<ModTorus<16>, dstN>;
+  using Same = VarianceNoisePolicy<
+      tfhe::leveled::KeySwitch<tlwe_core_params<ModTorus<16>, srcN>, Dst, Kst>>;
+  using Narrow = VarianceNoisePolicy<
+      tfhe::leveled::KeySwitch<tlwe_core_params<ModTorus<32>, srcN>, Dst, Kst>>;
+
+  EXPECT_EQ(Same::mod_switch_variance(), 0.0);
+  EXPECT_DOUBLE_EQ(Narrow::mod_switch_variance(),
+                   (srcN + 1) * std::ldexp(1.0, -34));
+  EXPECT_DOUBLE_EQ(
+      Narrow::from_key_variance(0.25) - Same::from_key_variance(0.25),
+      (srcN + 1) * std::ldexp(1.0, -34));
+}
+
 TEST(Log2FailureProbabilityTest, MatchesErfcAtOneSigma) {
   // Pr[|X| >= sigma] = erfc(1/sqrt(2)) ~= 0.3173.
   EXPECT_NEAR(log2_failure_probability(1.0, 1.0),
