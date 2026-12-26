@@ -292,6 +292,16 @@ following:
   phase is `mu / 2 + c` if the input's phase, rounded to a multiple of
   `1 / (2N)`, is in `[1/4, 3/4)`, and `mu / 2 - c` otherwise, plus
   `BlindRotate`'s error.
+- `key_switch_key::generate`
+  ([`key/key_switch_key.hpp`](include/tfhe/structure/key/key_switch_key.hpp))
+  gives, in entry `[i][j]`, a TLWE of `z i / K^(j + 1)`, `z` the source
+  secret. `KeySwitch`
+  ([`leveled/key_switch.hpp`](include/tfhe/operation/leveled/key_switch.hpp))
+  with it gives a TLWE under the key's secret whose phase is the source's
+  phase, switched to the destination Torus by `mod_switch` (rounded when it
+  narrows), plus an error of at most
+  `m * t * (K / 2) * β + (∑ i, z i) / (2 * K^t)` for a source of dimension
+  `m` and entries' noise at most `β`.
 
 The proofs are about
 Lean models of the C++, which review compares with the code; nothing else in

@@ -95,7 +95,7 @@ def keySwitchDigit (word q K t v i : ℕ) : ℤ :=
 Checked by Lean; nothing above or in the results depends on reading them.
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ -/
 
-private theorem size_two_pow_sub_one {b : ℕ} (hb : 1 ≤ b) : (2 ^ b - 1).size = b := by
+theorem size_two_pow_sub_one {b : ℕ} (hb : 1 ≤ b) : (2 ^ b - 1).size = b := by
   apply le_antisymm
   · rw [Nat.size_le]; have := Nat.one_le_two_pow (n := b); omega
   · obtain ⟨c, rfl⟩ : ∃ c, b = c + 1 := ⟨b - 1, by omega⟩
