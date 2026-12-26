@@ -46,7 +46,7 @@ section Instances
 
 variable {R : Type*} {N : ℕ}
 
-/-- Every set of TRLWEs is measurable: their values are discrete. -/
+/-- The discrete σ-algebra on the type `Trlwe R N`: every subset is measurable. -/
 instance : MeasurableSpace (Trlwe R N) := ⊤
 
 instance : MeasurableSingletonClass (Trlwe R N) := ⟨fun _ => MeasurableSpace.measurableSet_top⟩
