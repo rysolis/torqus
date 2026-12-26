@@ -17,6 +17,7 @@ import TorqusProofs.BootstrapKey
 import TorqusProofs.BlindRotate
 import TorqusProofs.GateBootstrap
 import TorqusProofs.KeySwitch
+import TorqusProofs.Gates
 
 /-!
 # Small cases checked by evaluation
@@ -305,5 +306,88 @@ example : ksOut.a = ![4708, 29416] ∧ ksOut.b = 50054 := by decide
 -- with no noise the error `-454`, about `-0.007`, comes from the digits; its bound is
 -- `(∑ i, z i) * 2^(16 - 2 * 3) / 2 = 1024`, about `0.016`.
 example : tlweDecrypt ![1, 1] ksOut = 15930 := by decide
+
+-- `key_switch_key::generate<ExtractedLwe<Rlwe>, Lwe, kst_params<4, 3>>` for the
+-- gates: from the bootstrap's output, a `TLWE<ModTorus<16>, 4>` under `trgswS`, back to
+-- the LWE secret `![0, 1]` of `bk`, with no noise and `std::mt19937(5)`.
+def gateKsA : Fin 4 → Fin 3 → Fin 2 → ZMod (2 ^ 16) :=
+  ![![![35683, 18638], ![20463, 59069], ![35814, 56438]],
+    ![![5520, 59465], ![33800, 33508], ![16103, 34750]],
+    ![![35227, 51824], ![2718, 20176], ![7687, 28876]],
+    ![![32655, 35953], ![30133, 61415], ![27728, 63515]]]
+def gateKsk : Fin 4 → Fin 3 → Tlwe (ZMod (2 ^ 16)) 2 :=
+  keySwitchKeyGenerate 32 32 16 4 3 ![0, 1] gateKsA (fun _ _ => 0) ![1, 0, 1, 1]
+
+example : (fun i j => (gateKsk i j).b) =
+    ![![35022, 63165, 57462], ![59465, 33508, 34750], ![2672, 24272, 29900],
+      ![52337, 65511, 64539]] := by
+  decide
+
+-- Inputs: bit `x` as `x / 4` under `![0, 1]`, plus an error of `300` for the first
+-- input and `-500` for the second (2^-16 units).
+def gateIn1 (x : Bool) : Tlwe (ZMod (2 ^ 16)) 2 := ⟨![1234, 20000], if x then 36684 else 20300⟩
+def gateIn2 (x : Bool) : Tlwe (ZMod (2 ^ 16)) 2 := ⟨![777, 40000], if x then 55884 else 39500⟩
+
+example : tlwePhase (fun i => ((![0, 1] : Fin 2 → ℕ) i : ZMod (2 ^ 16))) (gateIn1 true) =
+    16384 + 300 := by
+  decide
+
+def gateAnd (x1 x2 : Bool) : Tlwe (ZMod (2 ^ 16)) 2 :=
+  homAnd 16 (schoolbookPolyMul _ 4) 32 4 3 4 3 (gateIn1 x1) (gateIn2 x2) bk gateKsk
+def gateOr (x1 x2 : Bool) : Tlwe (ZMod (2 ^ 16)) 2 :=
+  homOr 16 (schoolbookPolyMul _ 4) 32 4 3 4 3 (gateIn1 x1) (gateIn2 x2) bk gateKsk
+def gateAndNot (x1 x2 : Bool) : Tlwe (ZMod (2 ^ 16)) 2 :=
+  homAndNot 16 (schoolbookPolyMul _ 4) 32 4 3 4 3 (gateIn1 x1) (gateIn2 x2) bk gateKsk
+def gateXor (x1 x2 : Bool) : Tlwe (ZMod (2 ^ 16)) 2 :=
+  homXor 16 (schoolbookPolyMul _ 4) 32 4 3 4 3 (gateIn1 x1) (gateIn2 x2) bk gateKsk
+
+-- The outputs, from running the gates' `exec_impl` and `key_switch` in C++.
+set_option maxRecDepth 100000 in
+example :
+    (gateAnd false false).a = ![46613, 44371] ∧ (gateAnd false false).b = 44789 ∧
+    (gateAnd false true).a = ![7687, 19797] ∧ (gateAnd false true).b = 18840 ∧
+    (gateAnd true false).a = ![7687, 19797] ∧ (gateAnd true false).b = 18840 ∧
+    (gateAnd true true).a = ![24901, 30067] ∧ (gateAnd true true).b = 46033 := by
+  decide
+set_option maxRecDepth 100000 in
+example :
+    (gateOr false false).a = ![7687, 19797] ∧ (gateOr false false).b = 18840 ∧
+    (gateOr false true).a = ![24901, 30067] ∧ (gateOr false true).b = 46033 ∧
+    (gateOr true false).a = ![24901, 30067] ∧ (gateOr true false).b = 46033 ∧
+    (gateOr true true).a = ![27635, 8095] ∧ (gateOr true true).b = 25436 := by
+  decide
+set_option maxRecDepth 100000 in
+example :
+    (gateAndNot false false).a = ![4256, 39019] ∧ (gateAndNot false false).b = 38935 ∧
+    (gateAndNot false true).a = ![62781, 52200] ∧ (gateAndNot false true).b = 53346 ∧
+    (gateAndNot true false).a = ![36495, 63604] ∧ (gateAndNot true false).b = 13306 ∧
+    (gateAndNot true true).a = ![4256, 39019] ∧ (gateAndNot true true).b = 38935 := by
+  decide
+set_option maxRecDepth 100000 in
+example :
+    (gateXor false false).a = ![65385, 47118] ∧ (gateXor false false).b = 46967 ∧
+    (gateXor false true).a = ![55514, 37647] ∧ (gateXor false true).b = 54182 ∧
+    (gateXor true false).a = ![55514, 37647] ∧ (gateXor true false).b = 54182 ∧
+    (gateXor true true).a = ![65385, 47118] ∧ (gateXor true true).b = 46967 := by
+  decide
+
+-- Under `![0, 1]` the outputs decrypt to the gate's bit `/ 4` plus errors from
+-- `-1146` to `1146` (2^-16 units), e.g. `HomAndNot(false, true)` to `1146` and
+-- `HomAnd(true, true)` to `16384 - 418`. `gateErr` is `0` from the keys' noise plus
+-- `1 * (1 + 4) * 512 = 2560` and `3 * 512 = 1536` from rounding, `4096`, below
+-- `2^16 / 8`, so `dialIndex_tlweDecrypt` applies. The gate theorems' hypothesis on
+-- the inputs does not hold here: with `N = 4` the rounding to multiples of `1 / 8`
+-- alone can reach the margin `1 / 8`.
+example : gateErr 2 4 3 4 2 16 0 4 2 3 0 ![1, 0, 1, 1] ![0, 1] = 4096 := by decide
+set_option maxRecDepth 100000 in
+example : tlweDecrypt ![0, 1] (gateAndNot false true) = 1146 ∧
+    tlweDecrypt ![0, 1] (gateAnd true true) = 16384 - 418 := by
+  decide
+set_option maxRecDepth 100000 in
+example : ∀ x1 x2, dialIndex 4 16 (tlweDecrypt ![0, 1] (gateAnd x1 x2)).val = (x1 && x2).toNat ∧
+    dialIndex 4 16 (tlweDecrypt ![0, 1] (gateOr x1 x2)).val = (x1 || x2).toNat ∧
+    dialIndex 4 16 (tlweDecrypt ![0, 1] (gateAndNot x1 x2)).val = (x1 && !x2).toNat ∧
+    dialIndex 4 16 (tlweDecrypt ![0, 1] (gateXor x1 x2)).val = (x1 ^^ x2).toNat := by
+  decide
 
 end Torqus

@@ -302,6 +302,13 @@ following:
   narrows), plus an error of at most
   `m * t * (K / 2) * β + (∑ i, z i) / (2 * K^t)` for a source of dimension
   `m` and entries' noise at most `β`.
+- `HomAnd`, `HomOr`, `HomAndNot` and `HomXor` ([`tfhe/gate/`](include/tfhe/gate)),
+  run as their `exec` runs them, take inputs of phase `x1 / 4` and `x2 / 4`
+  plus small errors to a TLWE of phase the gate's bit `/ 4`, plus
+  `BlindRotate`'s and `KeySwitch`'s errors, provided the inputs' errors and
+  the rounding to multiples of `1 / (2N)` stay within the margin. While that
+  error is below `1 / 8`, `Dial<4>` ([`cipher/dial.hpp`](include/tfhe/cipher/dial.hpp))
+  reads the decrypted output as the gate's bit.
 
 The proofs are about
 Lean models of the C++, which review compares with the code; nothing else in
