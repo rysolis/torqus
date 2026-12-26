@@ -12,4 +12,5 @@ public import TorqusProofs.PolyMul
 public import TorqusProofs.ExternalProduct
 public import TorqusProofs.ExternalProductBound
 public import TorqusProofs.CMux
+public import TorqusProofs.BlindRotate
 public import TorqusProofs.BootstrapKey

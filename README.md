@@ -283,6 +283,10 @@ following:
   with a TRGSW of `μ`, `0` or `1`, gives a TRLWE whose phase is that of
   `cand0` if `μ = 0` and of `cand1` if `μ = 1`, plus the external product's
   error.
+- `BlindRotate` ([`blindrotate.hpp`](include/tfhe/operation/bootstrap/blindrotate.hpp)),
+  with a bootstrap key of TRGSWs of the LWE secret's bits `z i`, gives a
+  TRLWE whose phase is `X^(-b + ∑ i, a_i * z i)` times the test vector's
+  phase, plus the `n` CMuxes' errors added up.
 
 The proofs are about
 Lean models of the C++, which review compares with the code; nothing else in
