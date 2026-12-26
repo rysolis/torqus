@@ -287,6 +287,11 @@ following:
   with a bootstrap key of TRGSWs of the LWE secret's bits `z i`, gives a
   TRLWE whose phase is `X^(-b + ∑ i, a_i * z i)` times the test vector's
   phase, plus the `n` CMuxes' errors added up.
+- `GateBootstrap` ([`gate_bootstrap.hpp`](include/tfhe/operation/bootstrap/gate_bootstrap.hpp)),
+  with the gates' test vector `testvector::generate(c)`, gives a TLWE whose
+  phase is `mu / 2 + c` if the input's phase, rounded to a multiple of
+  `1 / (2N)`, is in `[1/4, 3/4)`, and `mu / 2 - c` otherwise, plus
+  `BlindRotate`'s error.
 
 The proofs are about
 Lean models of the C++, which review compares with the code; nothing else in

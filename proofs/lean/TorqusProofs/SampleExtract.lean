@@ -57,14 +57,23 @@ Definitions and lemmas the proofs use. No result's statement mentions
 them, so they need not be read; Lean checks them.
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ -/
 
-private theorem monic_X_pow_add_one (hN : N ≠ 0) : (X ^ N + 1 : R[X]).Monic := by
+theorem monic_X_pow_add_one (hN : N ≠ 0) : (X ^ N + 1 : R[X]).Monic := by
   simpa using monic_X_pow_add_C (1 : R) hN
 
-private theorem coeff_toPoly (f : Fin N → R) (k : Fin N) : (toPoly f).coeff k = f k := by
+theorem coeff_toPoly (f : Fin N → R) (k : Fin N) : (toPoly f).coeff k = f k := by
   simp only [toPoly, finsetSum_coeff, coeff_C_mul_X_pow]
   rw [Finset.sum_eq_single k (fun j _ hj => by simp [Fin.val_eq_val, Ne.symm hj])
     (fun h => absurd (Finset.mem_univ k) h)]
   simp
+
+/-- `toPoly f` has degree below `N`, so it is its own remainder. -/
+theorem toPoly_modByMonic (hN : N ≠ 0) (f : Fin N → R) : toPoly f %ₘ (X ^ N + 1) = toPoly f := by
+  rcases subsingleton_or_nontrivial R with hR | hR
+  · exact Subsingleton.elim _ _
+  rw [(modByMonic_eq_self_iff (monic_X_pow_add_one hN)).mpr]
+  rw [show (X ^ N + 1 : R[X]) = X ^ N + C 1 by simp,
+    degree_X_pow_add_C (Nat.pos_of_ne_zero hN)]
+  exact degree_sum_fin_lt _
 
 /-- Term `i` of `negacyclicMul s c.a p` is `s i` times `a()[i]` of
 `sampleExtract c p`. -/
