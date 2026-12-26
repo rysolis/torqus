@@ -209,3 +209,43 @@ TYPED_TEST(BlindRotateCorrectnessTest, VerifyCorrectness) {
     EXPECT_LE(norm, variance_threshold);
   }
 }
+// With N = 3, 2N does not divide 2^32, so -b must be taken modulo M. With
+// every a_i 0, each CMux returns acc unchanged and the output is exactly
+// rotate(tv, -b).
+TEST(BlindRotateTest, RotatesByMinusBWhenTwoNDoesNotDivideTheWord) {
+  using Lwe = lwe_params<tlwe_core_params<void, 2>>;
+  using Rlwe = rlwe_params<trlwe_core_params<ModTorus<16>, 3>>;
+  using Decomp = dcp_params<4, 3>;
+  using rTorus = Rlwe::torus_type;
+  constexpr uint32_t N = Rlwe::N;
+  constexpr uint32_t M = 2 * N;
+
+  // NOLINTNEXTLINE(bugprone-random-generator-seed)
+  RandomGenerator<std::mt19937> eng{1};
+  const SecretKey<Rlwe> rlwe_key(eng);
+  const SecretKey<Lwe> lwe_key(eng);
+  const auto bk =
+      generate_bootstrap_key<Lwe, Rlwe, Decomp>(lwe_key, rlwe_key, eng);
+
+  TRLWE<rTorus, N> tv;
+  randomize(tv.a(), eng);
+  randomize(tv.b(), eng);
+
+  for (uint32_t b = 0; b < M; ++b) {
+    Vector<ModInt<M>, Lwe::n + 1> amount;
+    amount[Lwe::n] = ModInt<M>(b);
+    const TRLWE<rTorus, N> out =
+        tfhe::bootstrap::BlindRotate<Lwe, Rlwe, Decomp>::exec_impl(tv, amount,
+                                                                   bk);
+    const Poly<rTorus, N> want_a = rotate(tv.a(), (M - b) % M);
+    const Poly<rTorus, N> want_b = rotate(tv.b(), (M - b) % M);
+    for (uint32_t i = 0; i < N; ++i) {
+      EXPECT_EQ(static_cast<rTorus>(out.a()[i]).value(),
+                static_cast<rTorus>(want_a[i]).value())
+          << "b = " << b << ", i = " << i;
+      EXPECT_EQ(static_cast<rTorus>(out.b()[i]).value(),
+                static_cast<rTorus>(want_b[i]).value())
+          << "b = " << b << ", i = " << i;
+    }
+  }
+}

@@ -14,6 +14,7 @@ import TorqusProofs.PolyMul
 import TorqusProofs.ExternalProduct
 import TorqusProofs.CMux
 import TorqusProofs.BootstrapKey
+import TorqusProofs.BlindRotate
 
 /-!
 # Small cases checked by evaluation
@@ -227,5 +228,24 @@ example : (bk 1 5).a = ![20379, 23366, 52313, 62827] ∧
 -- `1 / 4^3`, `1024` in units of `2^-16`.
 example : trlweDecrypt trgswS (bk 1 2) = ![64512, 0, 64512, 64512] := by decide
 example : trlweDecrypt trgswS (bk 1 5) = ![1024, 0, 0, 0] := by decide
+
+-- `BlindRotate::exec_impl` with `ExternalProduct<SchoolbookPolyMul>` for the test
+-- vector `extC`, `amount` `![3, 5, 6]` in `ModInt<8>` and the key `bk` above, whose
+-- LWE secret is `![0, 1]`: `trlwePhase_blindRotate` gives the power
+-- `X^((8 - 6) % 8 + 3 * 0 + 5 * 1) = X^7`.
+def brOut : Trlwe (ZMod (2 ^ 16)) 4 :=
+  blindRotate 16 (schoolbookPolyMul _ 4) 32 4 3 extC ![3, 5, 6] bk
+
+set_option maxRecDepth 100000 in
+example : brOut.a = ![33575, 26330, 12222, 8707] ∧ brOut.b = ![62817, 41280, 29050, 16684] := by
+  decide
+
+-- Its decryption minus that of `X^7 * extC`: errors of -86, -775, 191 and -576 in
+-- units of `2^-16`, at most `n * 2 * l * N * (B / 2) * β = 0` with no noise plus
+-- `(0 + 1) * (1 + 4) * 512 = 2560` for the rounding.
+set_option maxRecDepth 100000 in
+example : (fun j => (trlweDecrypt trgswS brOut j -
+    trlweDecrypt trgswS (trlweRotate extC 7) j).valMinAbs) = ![-86, -775, 191, -576] := by
+  decide
 
 end Torqus

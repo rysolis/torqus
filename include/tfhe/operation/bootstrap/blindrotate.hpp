@@ -48,33 +48,18 @@ class BlindRotate {
   static TRLWE<Torus, N> exec_impl(const TRLWE<Torus, N>& tv,
                                    const Vector<ModInt<M>, n + 1>& amount,
                                    const Key& bk) {
-    // rotate() takes its amount as uint32_t, which M (always a small
-    // power of two, at most 2 * the ring dimension N) fits comfortably
-    // regardless of ModInt<M>'s own Word -- (-b.value()) mod M is the
-    // same value whether the negation happens in 32 or 64 bits, since M
-    // divides both 2^32 and 2^64 evenly.
+    // Negated in ModInt<M>, so neg_b is below M and fits rotate()'s uint32_t.
     ModInt<M> b = amount[n];
-    uint32_t neg_b = static_cast<uint32_t>(-b.value());
+    uint32_t neg_b = static_cast<uint32_t>((-b).value());
     TRLWE<Torus, N> acc = rotate(tv, neg_b);
 
     for (size_t i = 0; i < n; ++i) {
       ModInt<M> ai = amount[i];
       uint32_t ai_amount = static_cast<uint32_t>(ai.value());
-      // CMux(bk_i, acc, X^a_i * acc) = acc + ExtProd(bk_i, X^a_i * acc - acc)
-      acc += external_product(bk[i], rotate(acc, ai_amount) - acc);
+      acc = CMux<Rlwe, Decomp, ExtProd>::exec_impl(
+          bk[i], acc, TRLWE<Torus, N>(rotate(acc, ai_amount)));
     }
     return acc;
-  }
-
- private:
-  // An ExtProd that takes only a TRLWE gets the expression evaluated first.
-  template <typename Trgsw, typename In>
-  static TRLWE<Torus, N> external_product(const Trgsw& trgsw, const In& in) {
-    if constexpr (requires { ExtProd<Rlwe, Decomp>::exec_impl(trgsw, in); }) {
-      return ExtProd<Rlwe, Decomp>::exec_impl(trgsw, in);
-    } else {
-      return ExtProd<Rlwe, Decomp>::exec_impl(trgsw, TRLWE<Torus, N>(in));
-    }
   }
 };
 

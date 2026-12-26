@@ -41,7 +41,7 @@ class ExternalProduct {
   template <uint32_t n>
   using bootstrap_key_type = BootstrapKey<Torus, N, l, n>;
 
-  // trlwe is a TRLWE or a TrlweExpr evaluating to one (e.g. BlindRotate's
+  // trlwe is a TRLWE or a TrlweExpr evaluating to one (e.g.
   // rotate(acc, a) - acc); it is read once, before anything is written.
   template <typename PolyMul, typename In>
     requires poly_mul_concept<PolyMul, Torus, N> &&
