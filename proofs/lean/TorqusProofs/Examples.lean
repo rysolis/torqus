@@ -15,6 +15,7 @@ import TorqusProofs.ExternalProduct
 import TorqusProofs.CMux
 import TorqusProofs.BootstrapKey
 import TorqusProofs.BlindRotate
+import TorqusProofs.GateBootstrap
 
 /-!
 # Small cases checked by evaluation
@@ -247,5 +248,29 @@ set_option maxRecDepth 100000 in
 example : (fun j => (trlweDecrypt trgswS brOut j -
     trlweDecrypt trgswS (trlweRotate extC 7) j).valMinAbs) = ![-86, -775, 191, -576] := by
   decide
+
+-- `GateBootstrap::exec_impl` with `ExternalProduct<SchoolbookPolyMul>`,
+-- `mu = 16384` (`1 / 4`) and the test vector `testvector::generate(mu / 2)` that the
+-- gates pass, for the key `bk` above and inputs `TLWE<ModTorus<16>, 2>` with
+-- `a() = ![1234, 20000]`. Under the LWE secret `![0, 1]`, `gbIn 36884` has phase
+-- `16884`, about `0.258`, and `gbIn 20300` has phase `300`, about `0.005`.
+def gbIn (b : ZMod (2 ^ 16)) : Tlwe (ZMod (2 ^ 16)) 2 := ⟨![1234, 20000], b⟩
+def gbOut (b : ZMod (2 ^ 16)) : Tlwe (ZMod (2 ^ 16)) 4 :=
+  gateBootstrap 16 (schoolbookPolyMul _ 4) 32 4 3 32 16 16384 ⟨0, testVector 8192⟩ (gbIn b) bk
+
+set_option maxRecDepth 100000 in
+example : (gbOut 36884).a = ![47629, 3924, 38363, 33732] ∧ (gbOut 36884).b = 5036 := by
+  decide
+set_option maxRecDepth 100000 in
+example : (gbOut 20300).a = ![33732, 17907, 61612, 27173] ∧ (gbOut 20300).b = 56981 := by
+  decide
+
+-- Rounded to multiples of `1 / 8`, the phases are `3 / 8`, in `[1/4, 3/4)`, and `0`:
+-- the outputs decrypt under `trgswS` to `mu / 2 + mu / 2 = 16384` and
+-- `mu / 2 - mu / 2 = 0`, here with no error.
+set_option maxRecDepth 100000 in
+example : tlweDecrypt trgswS (gbOut 36884) = 16384 := by decide
+set_option maxRecDepth 100000 in
+example : tlweDecrypt trgswS (gbOut 20300) = 0 := by decide
 
 end Torqus

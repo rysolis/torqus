@@ -19,6 +19,8 @@ the phases of its rows.
 
 namespace Torqus
 
+open Polynomial
+
 variable {N l : ℕ}
 
 /-! ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -63,6 +65,37 @@ theorem bootstrapKeyGenerate_eq [NeZero N] {n : ℕ} (word wide q b : ℕ)
     bootstrapKeyGenerate word wide q b s a e z i =
       trgswEncrypt word wide q b s (a i) (e i) (z i) := by
   rfl
+
+/-- With the rows' noise `E i r` integers, row `j` of TRGSW `i` has phase
+`E i (rowA j) - z i * 2^(q - b * (j + 1)) * s` under the secret `s`, the form
+`trlwePhase_blindRotate` takes for `hA`. -/
+theorem trlwePhase_bootstrapKeyGenerate_rowA [NeZero N] {n word wide q b : ℕ} (hq : q ≤ word)
+    (hw : word ≤ wide) (s : Fin N → ℤ) (a : Fin n → Fin (2 * l) → Fin N → ZMod (2 ^ q))
+    (E : Fin n → Fin (2 * l) → Fin N → ℤ) (z : Fin n → ℕ) (i : Fin n) (j : Fin l) :
+    trlwePhase (fun k => (s k : ZMod (2 ^ q)))
+        (bootstrapKeyGenerate word wide q b (fun k => (s k : ZMod (2 ^ q))) a
+          (fun i r k => (E i r k : ZMod (2 ^ q))) z i (Trgsw.rowA j)) =
+      Ideal.Quotient.mk (negacyclicIdeal (ZMod (2 ^ q)) N)
+        (toPoly (fun k => (E i (Trgsw.rowA j) k : ZMod (2 ^ q))) -
+          C ((z i * 2 ^ (q - b * (j + 1)) : ℕ) : ZMod (2 ^ q)) *
+            toPoly (fun k => (s k : ZMod (2 ^ q)))) := by
+  rw [bootstrapKeyGenerate_eq]
+  exact trlwePhase_trgswEncrypt_rowA hq hw _ _ _ _ j
+
+/-- With the rows' noise `E i r` integers, row `l + j` of TRGSW `i` has phase
+`E i (rowB j) + z i * 2^(q - b * (j + 1))` under the secret `s`, the form
+`trlwePhase_blindRotate` takes for `hR`. -/
+theorem trlwePhase_bootstrapKeyGenerate_rowB [NeZero N] {n word wide q b : ℕ} (hq : q ≤ word)
+    (hw : word ≤ wide) (s : Fin N → ℤ) (a : Fin n → Fin (2 * l) → Fin N → ZMod (2 ^ q))
+    (E : Fin n → Fin (2 * l) → Fin N → ℤ) (z : Fin n → ℕ) (i : Fin n) (j : Fin l) :
+    trlwePhase (fun k => (s k : ZMod (2 ^ q)))
+        (bootstrapKeyGenerate word wide q b (fun k => (s k : ZMod (2 ^ q))) a
+          (fun i r k => (E i r k : ZMod (2 ^ q))) z i (Trgsw.rowB j)) =
+      Ideal.Quotient.mk (negacyclicIdeal (ZMod (2 ^ q)) N)
+        (toPoly (fun k => (E i (Trgsw.rowB j) k : ZMod (2 ^ q))) +
+          C ((z i * 2 ^ (q - b * (j + 1)) : ℕ) : ZMod (2 ^ q))) := by
+  rw [bootstrapKeyGenerate_eq]
+  exact trlwePhase_trgswEncrypt_rowB hq hw _ _ _ _ j
 
 end Torqus
 
