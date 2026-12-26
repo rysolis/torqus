@@ -17,3 +17,4 @@ public import TorqusProofs.GateBootstrap
 public import TorqusProofs.KeySwitch
 public import TorqusProofs.Gates
 public import TorqusProofs.BootstrapKey
+public import TorqusProofs.Variance

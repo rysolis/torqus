@@ -174,7 +174,7 @@ private theorem abs_le_half {x : ℤ} {c : ℕ} (h : 2 * |x| ≤ c) : |x| ≤ ((
   push_cast
   omega
 
-private theorem keySwitchDigit_abs_le {word q K b t : ℕ} (hK : K = 2 ^ b) (hb : 1 ≤ b)
+theorem keySwitchDigit_abs_le {word q K b t : ℕ} (hK : K = 2 ^ b) (hb : 1 ≤ b)
     (ht : b * t ≤ q) (hq : q ≤ word) (v i : ℕ) :
     |keySwitchDigit word q K t v i| ≤ ((K / 2 : ℕ) : ℤ) := by
   have h := keySwitchDigit_mem hK hb ht hq v i

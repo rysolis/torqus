@@ -312,6 +312,13 @@ following:
 - Each of these errors is also written out as an expression, for the
   variance analysis: the keys' noise weighted by the digits, plus each
   rounding error of the gadget decomposition and of `mod_switch`.
+- With the keys' noise random, independent of what came before, mean 0 and
+  pairwise uncorrelated, and the gadget decomposition's rounding errors
+  uncorrelated as the TFHE paper's Independence Heuristic assumes, the
+  second moment of `BlindRotate`'s and a gate's error is at most the
+  average-case formulas
+  [`variance_noise.hpp`](include/tfhe/utility/analysis/variance_noise.hpp)
+  computes.
 
 The proofs are about
 Lean models of the C++, which review compares with the code; nothing else in

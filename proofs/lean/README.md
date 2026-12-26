@@ -41,7 +41,7 @@ flowchart LR
   gb["GateBootstrap<br/>GateBootstrap.lean"]
   ks["key_switch_key::generate and KeySwitch<br/>KeySwitch.lean"]
   gates["HomAnd, HomOr, HomAndNot, HomXor and Dial<4><br/>Gates.lean"]
-  variance["11. Variance bounds"]
+  variance["Variance bounds<br/>Variance.lean"]
   policy["12. VarianceNoisePolicy"]
 
   negacyclic --> schoolbook
@@ -82,8 +82,8 @@ flowchart LR
 
   classDef proved fill:#dcefdc,stroke:#2e7d32,color:#1b1b1b
   classDef planned fill:#f4f4f4,stroke:#8a8a8a,stroke-dasharray:5 5,color:#555555
-  class negacyclic,schoolbook,rotate,gadget,phase,extract,modswitch,trgsw,bk,contract,ep,epbound,cmux,br,gb,ks,gates proved
-  class variance,policy planned
+  class negacyclic,schoolbook,rotate,gadget,phase,extract,modswitch,trgsw,bk,contract,ep,epbound,cmux,br,gb,ks,gates,variance proved
+  class policy planned
 ```
 
 The proved results, with the C++ each model mirrors:
@@ -126,6 +126,18 @@ with the results that use them.
 | [`Gates.lean`](TorqusProofs/Gates.lean) | `GateKeysWith`: `GateKeys` with the noise given; `gateTailErr`: `gateBootstrapErr` plus `keySwitchNoise` and `keySwitchRound` | `tlwePhase_homAnd_err`, `_homOr_err`, `_homAndNot_err`, `_homXor_err`: if the input's actual error plus `gateBootstrapRound` is within the margin, the output's error is `gateTailErr`; `abs_gateTailErr_le`: `\|gateTailErr\| ≤ gateErr` |
 
 The bounded results in the table above follow from these.
+
+[`Variance.lean`](TorqusProofs/Variance.lean) takes the keys' noise as random
+variables (Mathlib's `ProbabilityTheory`) and bounds the second moment of
+these errors by the average-case formulas of
+[`variance_noise.hpp`](../../include/tfhe/utility/analysis/variance_noise.hpp)
+(Chillotti et al., Theorem 4.3 and Theorem 4.1). Errors are integers, in
+units of `2^-q`; `V` and `V'` bound the second moment of each coefficient of
+the bootstrap key's and the key-switching key's noise.
+
+| Lean file | Mentions | Results |
+| --- | --- | --- |
+| [`Variance.lean`](TorqusProofs/Variance.lean) | `blindRotateDiff`: the TRLWE round `k` decomposes; `trlweDigitRound`: the decomposition's rounding error of each of its coefficients; `roundsBefore`: the TRGSWs and noise of the rounds before `k`; `gateTestVector`, `gateAmount`: what `gateTail` blind-rotates; `gateKeySwitchRound`: the key switch's rounding error of each `a()[i]` | `integral_blindRotateErr_sq_le`: each coefficient of `blindRotateErr` has second moment at most `n * (2 * l * N * (B / 2)^2 * V + (1 + N) * ε^2)`, `ε = 2^(q - b * l) / 2`, `BlindRotate`'s `n * cmux_vartheta`; `integral_gateTailErr_sq_le`: `gateTailErr` at most that plus `N * t * (K / 2)^2 * V' + N * ε'^2`, `ε' = 2^(q - kb * t) / 2`, `gate_output_variance` |
 
 ## Reviewing a proof
 
@@ -177,6 +189,8 @@ what in the C++ makes each one hold: a concept or `requires` clause, a
 | `SampleExtract`'s `p` is below `N`; the model takes `p` in `Fin N`. | `sampleExtract` | exception: `std::out_of_range` |
 | Index arithmetic does not overflow `size_t`: `i + j` in the schoolbook product, `i + 2N - m'` in `rotate` and `N + p - i` in `SampleExtract`, with `N` a ring dimension. | `schoolbookAccumulate`, `rotate`, `sampleExtract` | nothing: review |
 | `rotate`'s `uint32_t m` and the model's natural number `m` agree, as only `m % (2N)` is used. | `rotate`, `trlweRotate` | nothing: review |
+| Each round's bootstrap-key noise is independent of the rounds before it, the key-switching key's of the bootstrap key's, and each key's noise coefficients have mean 0, are pairwise uncorrelated and have second moment at most `V` (or `V'`). `gaussian_noise` ([`randomize.hpp`](../../include/algebra/utility/randomize.hpp)) draws each coefficient afresh and rounds it to `2^-q`; `VarianceNoisePolicy` takes `V` as `alpha^2`, leaving out that rounding's at most `2^-2q / 4`. | `integral_blindRotateErr_sq_le`, `integral_gateTailErr_sq_le`: `hind`, `hE0`, `hEE`, `hE2`, `hind'`, `hE'0`, `hE'E`, `hE'2` | nothing: review; the samples' independence rests on the random engine |
+| The Independence Heuristic (Chillotti et al., Assumption 3.11): the rounding errors of each round's gadget decomposition are pairwise uncorrelated and uncorrelated with the error so far, and so are the key switch's with `GateBootstrap`'s error. They are determined by the noise before them, so this is not proved. | `integral_blindRotateErr_sq_le`, `integral_gateTailErr_sq_le`: `hρρ`, `hρe`, `hκκ`, `hκe` | nothing: a heuristic, as in the paper |
 | Lean's kernel and Mathlib are sound, at the versions pinned in [`lean-toolchain`](lean-toolchain) and [`lake-manifest.json`](lake-manifest.json). | all | not a C++ matter |
 
 ## Building
