@@ -209,6 +209,7 @@ TYPED_TEST(BlindRotateCorrectnessTest, VerifyCorrectness) {
     EXPECT_LE(norm, variance_threshold);
   }
 }
+
 // With N = 3, 2N does not divide 2^32, so -b must be taken modulo M. With
 // every a_i 0, each CMux returns acc unchanged and the output is exactly
 // rotate(tv, -b).
