@@ -137,29 +137,25 @@ private theorem toPoly_smul {R : Type*} [CommRing R] (x : R) (f : Fin N → R) :
 
 /-- The digits of `p`, weighted `2^(q - b * (i + 1))`, give `p` up to an error of
 at most `2^(q - b * l) / 2` in each coefficient. -/
-private theorem gadgetRepr_reconstruct {word q B b l : ℕ} (hB : B = 2 ^ b) (hb : 1 ≤ b)
-    (hl : b * l ≤ q) (hq : q ≤ word) (p : Fin N → ZMod (2 ^ q)) :
-    ∃ ε : Fin N → ℤ, (∀ j, 2 * |ε j| ≤ 2 ^ (q - b * l)) ∧
-      ∑ i : Fin l, C ((2 : ZMod (2 ^ q)) ^ (q - b * (i + 1))) *
-          toPoly (fun j => (gadgetRepr word q B l p i j : ZMod (2 ^ q))) =
-        toPoly p + toPoly (fun j => (ε j : ZMod (2 ^ q))) := by
-  have h : ∀ j, ∃ e : ℤ, 2 * |e| ≤ 2 ^ (q - b * l) ∧
-      ∑ i : Fin l, (2 : ZMod (2 ^ q)) ^ (q - b * (i + 1)) *
-          (gadgetRepr word q B l p i j : ZMod (2 ^ q)) = p j + (e : ZMod (2 ^ q)) := by
+private theorem gadgetRepr_reconstruct_eq (word q B b l : ℕ) (p : Fin N → ZMod (2 ^ q)) :
+    ∑ i : Fin l, C ((2 : ZMod (2 ^ q)) ^ (q - b * (i + 1))) *
+        toPoly (fun j => (gadgetRepr word q B l p i j : ZMod (2 ^ q))) =
+      toPoly p + toPoly (fun j => (gadgetDigitRound word q B b l (p j).val : ZMod (2 ^ q))) := by
+  have h : ∀ j, ∑ i : Fin l, (2 : ZMod (2 ^ q)) ^ (q - b * (i + 1)) *
+      (gadgetRepr word q B l p i j : ZMod (2 ^ q)) =
+        p j + (gadgetDigitRound word q B b l (p j).val : ZMod (2 ^ q)) := by
     intro j
-    obtain ⟨e, he, hc⟩ := gadgetDigit_reconstruct hB hb hl hq (p j).val
-    refine ⟨e, he, ?_⟩
     have hc' : ((∑ i ∈ Finset.range l, gadgetDigit word q B l (p j).val i *
-        2 ^ (q - b * (i + 1)) : ℤ) : ZMod (2 ^ q)) = (((p j).val : ℤ) + e : ℤ) :=
-      (ZMod.intCast_eq_intCast_iff _ _ _).mpr (by exact_mod_cast hc)
+        2 ^ (q - b * (i + 1)) : ℤ) : ZMod (2 ^ q)) =
+        (((p j).val : ℤ) + gadgetDigitRound word q B b l (p j).val : ℤ) :=
+      (ZMod.intCast_eq_intCast_iff _ _ _).mpr
+        (by exact_mod_cast gadgetDigitRound_spec word q B b l _)
     push_cast at hc'
     rw [ZMod.natCast_val, ZMod.cast_id', id] at hc'
     rw [Fin.sum_univ_eq_sum_range (fun i => (2 : ZMod (2 ^ q)) ^ (q - b * (i + 1)) *
       (gadgetRepr word q B l p i j : ZMod (2 ^ q))) l, ← hc']
     exact Finset.sum_congr rfl (fun i _ => mul_comm _ _)
-  choose ε hε hsum using h
-  refine ⟨ε, hε, ?_⟩
-  simp only [← toPoly_smul, ← toPoly_sum, hsum]
+  simp only [← toPoly_smul, ← toPoly_sum, h]
   exact toPoly_add p _
 
 /-! ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -231,9 +227,9 @@ phase `E_(l + i) + m_i`, `m_i = μ * 2^(q - b * (i + 1))` (`μ / B^(i + 1)` on
 the torus, as `trlwePhase_trgswEncrypt_rowA` and `_rowB` give), the phase of
 the external product is `μ` times the TRLWE's phase, plus the rows' noise
 weighted by the digits, plus `μ * (ε_b - s * ε_a)`, with `ε_a` and `ε_b` the
-decomposition's rounding error in each coefficient of `trlwe.a()` and
-`trlwe.b()`, at most `2^(q - b * l) / 2`, `1 / (2 * B^l)` on the torus. -/
-theorem trlwePhase_externalProduct_trgsw {word q B b μ : ℕ} (hB : B = 2 ^ b) (hb : 1 ≤ b)
+decomposition's rounding error `gadgetDigitRound` in each coefficient of
+`trlwe.a()` and `trlwe.b()`. -/
+theorem trlwePhase_externalProduct_trgsw_eq {word q B b μ : ℕ} (hB : B = 2 ^ b) (hb : 1 ≤ b)
     (hl : b * l ≤ q) (hq : q ≤ word) (P : PolyMul (ZMod (2 ^ q)) N)
     (hP : P.Sums (2 * l) (B / 2)) (s : Fin N → ZMod (2 ^ q)) (trgsw : Trgsw (ZMod (2 ^ q)) N l)
     (c : Trlwe (ZMod (2 ^ q)) N) (E : Fin (2 * l) → Fin N → ZMod (2 ^ q))
@@ -244,23 +240,22 @@ theorem trlwePhase_externalProduct_trgsw {word q B b μ : ℕ} (hB : B = 2 ^ b) 
     (hR : ∀ i : Fin l, trlwePhase s (trgsw (Trgsw.rowB i)) =
       Ideal.Quotient.mk (negacyclicIdeal (ZMod (2 ^ q)) N)
         (toPoly (E (Trgsw.rowB i)) + C ((μ * 2 ^ (q - b * (i + 1)) : ℕ) : ZMod (2 ^ q)))) :
-    ∃ εa εb : Fin N → ℤ, (∀ j, 2 * |εa j| ≤ 2 ^ (q - b * l)) ∧
-      (∀ j, 2 * |εb j| ≤ 2 ^ (q - b * l)) ∧
-      trlwePhase s (externalProduct q P word B l trgsw c) =
-        Ideal.Quotient.mk (negacyclicIdeal (ZMod (2 ^ q)) N) (C (μ : ZMod (2 ^ q))) *
-            trlwePhase s c +
-          Ideal.Quotient.mk (negacyclicIdeal (ZMod (2 ^ q)) N)
-            (∑ i : Fin l,
-              (toPoly (fun j => (gadgetRepr word q B l c.a i j : ZMod (2 ^ q))) *
-                  toPoly (E (Trgsw.rowA i)) +
-                toPoly (fun j => (gadgetRepr word q B l c.b i j : ZMod (2 ^ q))) *
-                  toPoly (E (Trgsw.rowB i)))) +
-          Ideal.Quotient.mk (negacyclicIdeal (ZMod (2 ^ q)) N)
-            (C (μ : ZMod (2 ^ q)) * (toPoly (fun j => (εb j : ZMod (2 ^ q))) -
-              toPoly s * toPoly (fun j => (εa j : ZMod (2 ^ q))))) := by
-  obtain ⟨εa, hεa, hra⟩ := gadgetRepr_reconstruct (l := l) hB hb hl hq c.a
-  obtain ⟨εb, hεb, hrb⟩ := gadgetRepr_reconstruct (l := l) hB hb hl hq c.b
-  refine ⟨εa, εb, hεa, hεb, ?_⟩
+    trlwePhase s (externalProduct q P word B l trgsw c) =
+      Ideal.Quotient.mk (negacyclicIdeal (ZMod (2 ^ q)) N) (C (μ : ZMod (2 ^ q))) *
+          trlwePhase s c +
+        Ideal.Quotient.mk (negacyclicIdeal (ZMod (2 ^ q)) N)
+          (∑ i : Fin l,
+            (toPoly (fun j => (gadgetRepr word q B l c.a i j : ZMod (2 ^ q))) *
+                toPoly (E (Trgsw.rowA i)) +
+              toPoly (fun j => (gadgetRepr word q B l c.b i j : ZMod (2 ^ q))) *
+                toPoly (E (Trgsw.rowB i)))) +
+        Ideal.Quotient.mk (negacyclicIdeal (ZMod (2 ^ q)) N)
+          (C (μ : ZMod (2 ^ q)) *
+            (toPoly (fun j => (gadgetDigitRound word q B b l (c.b j).val : ZMod (2 ^ q))) -
+              toPoly s *
+                toPoly (fun j => (gadgetDigitRound word q B b l (c.a j).val : ZMod (2 ^ q))))) := by
+  have hra := gadgetRepr_reconstruct_eq (l := l) word q B b c.a
+  have hrb := gadgetRepr_reconstruct_eq (l := l) word q B b c.b
   set Da : Fin l → (ZMod (2 ^ q))[X] :=
     fun i => toPoly (fun j => (gadgetRepr word q B l c.a i j : ZMod (2 ^ q)))
   set Db : Fin l → (ZMod (2 ^ q))[X] :=
@@ -292,6 +287,44 @@ theorem trlwePhase_externalProduct_trgsw {word q B b μ : ℕ} (hB : B = 2 ^ b) 
     exact Finset.sum_congr rfl (fun i _ => by ring)
   rw [hsplit, ka, kb]
   ring
+
+
+/-- With a TRGSW of `μ`, whose row `i` has phase `E_i - m_i * s` and row `l + i`
+phase `E_(l + i) + m_i`, `m_i = μ * 2^(q - b * (i + 1))` (`μ / B^(i + 1)` on
+the torus, as `trlwePhase_trgswEncrypt_rowA` and `_rowB` give), the phase of
+the external product is `μ` times the TRLWE's phase, plus the rows' noise
+weighted by the digits, plus `μ * (ε_b - s * ε_a)`, with `ε_a` and `ε_b` the
+decomposition's rounding error in each coefficient of `trlwe.a()` and
+`trlwe.b()`, at most `2^(q - b * l) / 2`, `1 / (2 * B^l)` on the torus. -/
+theorem trlwePhase_externalProduct_trgsw {word q B b μ : ℕ} (hB : B = 2 ^ b) (hb : 1 ≤ b)
+    (hl : b * l ≤ q) (hq : q ≤ word) (P : PolyMul (ZMod (2 ^ q)) N)
+    (hP : P.Sums (2 * l) (B / 2)) (s : Fin N → ZMod (2 ^ q)) (trgsw : Trgsw (ZMod (2 ^ q)) N l)
+    (c : Trlwe (ZMod (2 ^ q)) N) (E : Fin (2 * l) → Fin N → ZMod (2 ^ q))
+    (hA : ∀ i : Fin l, trlwePhase s (trgsw (Trgsw.rowA i)) =
+      Ideal.Quotient.mk (negacyclicIdeal (ZMod (2 ^ q)) N)
+        (toPoly (E (Trgsw.rowA i)) -
+          C ((μ * 2 ^ (q - b * (i + 1)) : ℕ) : ZMod (2 ^ q)) * toPoly s))
+    (hR : ∀ i : Fin l, trlwePhase s (trgsw (Trgsw.rowB i)) =
+      Ideal.Quotient.mk (negacyclicIdeal (ZMod (2 ^ q)) N)
+        (toPoly (E (Trgsw.rowB i)) + C ((μ * 2 ^ (q - b * (i + 1)) : ℕ) : ZMod (2 ^ q)))) :
+    ∃ εa εb : Fin N → ℤ, (∀ j, 2 * |εa j| ≤ 2 ^ (q - b * l)) ∧
+      (∀ j, 2 * |εb j| ≤ 2 ^ (q - b * l)) ∧
+      trlwePhase s (externalProduct q P word B l trgsw c) =
+        Ideal.Quotient.mk (negacyclicIdeal (ZMod (2 ^ q)) N) (C (μ : ZMod (2 ^ q))) *
+            trlwePhase s c +
+          Ideal.Quotient.mk (negacyclicIdeal (ZMod (2 ^ q)) N)
+            (∑ i : Fin l,
+              (toPoly (fun j => (gadgetRepr word q B l c.a i j : ZMod (2 ^ q))) *
+                  toPoly (E (Trgsw.rowA i)) +
+                toPoly (fun j => (gadgetRepr word q B l c.b i j : ZMod (2 ^ q))) *
+                  toPoly (E (Trgsw.rowB i)))) +
+          Ideal.Quotient.mk (negacyclicIdeal (ZMod (2 ^ q)) N)
+            (C (μ : ZMod (2 ^ q)) * (toPoly (fun j => (εb j : ZMod (2 ^ q))) -
+              toPoly s * toPoly (fun j => (εa j : ZMod (2 ^ q))))) := by
+  refine ⟨fun j => gadgetDigitRound word q B b l (c.a j).val,
+    fun j => gadgetDigitRound word q B b l (c.b j).val,
+    fun j => gadgetDigitRound_abs hB hb hl hq _, fun j => gadgetDigitRound_abs hB hb hl hq _, ?_⟩
+  exact trlwePhase_externalProduct_trgsw_eq hB hb hl hq P hP s trgsw c E hA hR
 
 end Torqus
 

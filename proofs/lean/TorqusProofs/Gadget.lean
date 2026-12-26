@@ -271,6 +271,69 @@ theorem keySwitchDigit_reconstruct {word q K b t : ℕ} (hK : K = 2 ^ b) (hb : 1
   simp only [keySwitchDigit_eq_gadgetDigit]
   exact gadgetDigit_reconstruct hK hb ht hq v
 
+/-- The rounding error of the digits of `v`: the digits, weighted
+`2^(q - b * (i + 1))`, minus `v`, modulo `2^q`, as the representative nearest
+`0` (`ZMod.valMinAbs`). `gadgetDigit_reconstruct`'s `e` is this. -/
+def gadgetDigitRound (word q B b l v : ℕ) : ℤ :=
+  ((∑ i ∈ Finset.range l, gadgetDigit word q B l v i * 2 ^ (q - b * (i + 1)) - v : ℤ) :
+    ZMod (2 ^ q)).valMinAbs
+
+/-- `keySwitchDigit`'s rounding error, as `gadgetDigitRound`. -/
+def keySwitchDigitRound (word q K b t v : ℕ) : ℤ :=
+  ((∑ i ∈ Finset.range t, keySwitchDigit word q K t v i * 2 ^ (q - b * (i + 1)) - v : ℤ) :
+    ZMod (2 ^ q)).valMinAbs
+
+/-- The digits of `v`, weighted `2^(q - b * (i + 1))`, are `v + gadgetDigitRound v`
+modulo `2^q`. -/
+theorem gadgetDigitRound_spec (word q B b l v : ℕ) :
+    ∑ i ∈ Finset.range l, gadgetDigit word q B l v i * 2 ^ (q - b * (i + 1)) ≡
+      v + gadgetDigitRound word q B b l v [ZMOD 2 ^ q] := by
+  have h : ((∑ i ∈ Finset.range l, gadgetDigit word q B l v i * 2 ^ (q - b * (i + 1)) : ℤ) :
+      ZMod (2 ^ q)) = ((v + gadgetDigitRound word q B b l v : ℤ) : ZMod (2 ^ q)) := by
+    rw [gadgetDigitRound]
+    push_cast
+    ring
+  have := (ZMod.intCast_eq_intCast_iff (c := 2 ^ q) _ _).mp h
+  exact_mod_cast this
+
+/-- `2 * |gadgetDigitRound v| ≤ 2^(q - b * l)`. -/
+theorem gadgetDigitRound_abs {word q B b l : ℕ} (hB : B = 2 ^ b) (hb : 1 ≤ b) (hl : b * l ≤ q)
+    (hq : q ≤ word) (v : ℕ) : 2 * |gadgetDigitRound word q B b l v| ≤ 2 ^ (q - b * l) := by
+  obtain ⟨e, he, hc⟩ := gadgetDigit_reconstruct hB hb hl hq v
+  have hz : ((∑ i ∈ Finset.range l, gadgetDigit word q B l v i * 2 ^ (q - b * (i + 1)) - v : ℤ) :
+      ZMod (2 ^ q)) = (e : ZMod (2 ^ q)) := by
+    rw [ZMod.intCast_eq_intCast_iff']
+    have := Int.ModEq.sub_right (v : ℤ) hc
+    simp only [add_sub_cancel_left] at this
+    exact_mod_cast this
+  rw [gadgetDigitRound, hz]
+  have hpos : (2 : ℤ) ^ (q - b * l) ≤ 2 ^ q := pow_le_pow_right₀ (by norm_num) (Nat.sub_le _ _)
+  by_cases h : 2 * |e| < 2 ^ q
+  · rw [(ZMod.valMinAbs_spec _ e).mpr ⟨rfl, ?_⟩]
+    · exact he
+    · have h2 := abs_lt.mp (show |2 * e| < 2 ^ q by rw [abs_mul]; simpa using h)
+      push_cast
+      constructor <;> linarith [h2.1, h2.2]
+  · have hm := (e : ZMod (2 ^ q)).valMinAbs_mem_Ioc
+    push_cast at hm
+    have heq : (2 : ℤ) ^ (q - b * l) = 2 ^ q := le_antisymm hpos (by linarith)
+    rw [heq]
+    rcases abs_cases ((e : ZMod (2 ^ q)).valMinAbs) with h' | h' <;> rw [h'.1] <;>
+      linarith [hm.1, hm.2]
+
+/-- `keySwitchDigit`'s digits of `v` are `v + keySwitchDigitRound v` modulo `2^q`. -/
+theorem keySwitchDigitRound_spec (word q K b t v : ℕ) :
+    ∑ i ∈ Finset.range t, keySwitchDigit word q K t v i * 2 ^ (q - b * (i + 1)) ≡
+      v + keySwitchDigitRound word q K b t v [ZMOD 2 ^ q] := by
+  simp only [keySwitchDigitRound, keySwitchDigit_eq_gadgetDigit]
+  exact gadgetDigitRound_spec word q K b t v
+
+/-- `2 * |keySwitchDigitRound v| ≤ 2^(q - b * t)`. -/
+theorem keySwitchDigitRound_abs {word q K b t : ℕ} (hK : K = 2 ^ b) (hb : 1 ≤ b) (ht : b * t ≤ q)
+    (hq : q ≤ word) (v : ℕ) : 2 * |keySwitchDigitRound word q K b t v| ≤ 2 ^ (q - b * t) := by
+  simp only [keySwitchDigitRound, keySwitchDigit_eq_gadgetDigit]
+  exact gadgetDigitRound_abs hK hb ht hq v
+
 end Torqus
 
 end

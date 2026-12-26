@@ -76,6 +76,8 @@ flowchart LR
   ep --> variance
   br --> variance
   ks --> variance
+  gb --> variance
+  gates --> variance
   variance --> policy
 
   classDef proved fill:#dcefdc,stroke:#2e7d32,color:#1b1b1b
@@ -105,6 +107,25 @@ The proved results, with the C++ each model mirrors:
 | [`GateBootstrap.lean`](TorqusProofs/GateBootstrap.lean) | [`gate_bootstrap.hpp`](../../include/tfhe/operation/bootstrap/gate_bootstrap.hpp), [`testvector.hpp`](../../include/tfhe/utility/testvector.hpp) | `tlwePhase_gateBootstrap`: with `bk` as in `trlwePhase_blindRotate` and the test vector `testvector::generate(c)`, the input's phase rounded to a multiple of `1 / (2N)` is the phase up to `(1 + ∑ i, z i) / (4N)`; the output's phase is `mu / 2 + c` if the rounded phase is in `[1/4, 3/4)` and `mu / 2 - c` otherwise, plus `BlindRotate`'s error |
 | [`KeySwitch.lean`](TorqusProofs/KeySwitch.lean) | [`tlwe_cryptor.hpp`](../../include/tfhe/cryptor/detail/tlwe_cryptor.hpp), [`tlwe.hpp`](../../include/tfhe/structure/ciphertext/tlwe.hpp), [`key_switch_key.hpp`](../../include/tfhe/structure/key/key_switch_key.hpp), [`key_switch.hpp`](../../include/tfhe/operation/leveled/key_switch.hpp) | `tlwePhase_tlweEncrypt`: `tlwe::encrypt` of `m` has phase `m` plus its noise; `tlwePhase_keySwitchKeyGenerate`: entry `[i][j]` of the key has phase `z i / K^(j + 1)` plus its noise; `tlwePhase_keySwitch`: with the entries' noise at most `β`, `KeySwitch`'s output has phase `b' - ∑ i, z i * a'_i`, the source's `b` and `a` switched to the destination Torus, plus an error of at most `m * t * (K / 2) * β + (∑ i, z i) * ε`, `ε = 2^(q - b * t) / 2`; `tlwePhase_keySwitch_widen`, `tlwePhase_keySwitch_round`: that is the source's phase, exactly when `mod_switch` widens and rounded to `2^-q` steps, to within `(1 + ∑ i, z i) / 2^(q + 1)`, when it narrows |
 | [`Gates.lean`](TorqusProofs/Gates.lean) | [`hom_and.hpp`](../../include/tfhe/gate/hom_and.hpp), [`hom_or.hpp`](../../include/tfhe/gate/hom_or.hpp), [`hom_and_not.hpp`](../../include/tfhe/gate/hom_and_not.hpp), [`hom_xor.hpp`](../../include/tfhe/gate/hom_xor.hpp), [`cipher.hpp`](../../include/tfhe/cipher/cipher.hpp), [`dial.hpp`](../../include/tfhe/cipher/dial.hpp) | `tlwePhase_homAnd`, `tlwePhase_homOr`, `tlwePhase_homAndNot`, `tlwePhase_homXor`: with the bootstrap and key-switching keys of `GateKeys` and inputs of phase `x1 / 4 + e1` and `x2 / 4 + e2`, if the inputs' errors and the rounding to multiples of `1 / (2N)` stay within the margin, each gate's `exec` (combine, `GateBootstrap`, `key_switch`) outputs phase `(x1 && x2) / 4`, `(x1 \|\| x2) / 4`, `(x1 && !x2) / 4` or `(x1 ^^ x2) / 4` plus an error of at most `gateErr`, `BlindRotate`'s bound plus `KeySwitch`'s; `dialIndex_tlweDecrypt`: a TLWE of phase `x / 4 + err` with `\|err\| < 1/8` reads as `x` through `Dial<4>`, so a gate's output reads as its bit while `gateErr < 1/8` |
+
+For the variance analysis ([#104](https://github.com/rysolis/torqus/issues/104)
+step 11), each error above is also written out as an expression: the keys'
+noise weighted by the digits, and each rounding error as the integer
+`ZMod.valMinAbs` gives. These definitions are not C++ code; review them
+with the results that use them.
+
+| Lean file | The error, written out | Results |
+| --- | --- | --- |
+| [`Gadget.lean`](TorqusProofs/Gadget.lean) | `gadgetDigitRound`, `keySwitchDigitRound`: the digits' rounding error at `v` | `_spec`: the weighted digits are `v` plus it; `_abs`: twice it is at most `2^(q - b * l)` |
+| [`ModSwitch.lean`](TorqusProofs/ModSwitch.lean) | `modSwitchTorusRound`, `modSwitchTorusTorusRound`: `mod_switch`'s rounding error at `v` | `_spec` and, when it narrows, `_abs`, as above |
+| [`ExternalProductBound.lean`](TorqusProofs/ExternalProductBound.lean) | `extProdNoise`: the rows' noise weighted by the digits; `extProdRound`: `ε_b - s * ε_a` from `gadgetDigitRound` | `trlwePhase_externalProduct_err`: the error is `extProdNoise + μ * extProdRound`; `abs_extProdNoise_le`, `abs_extProdRound_le` bound each part |
+| [`CMux.lean`](TorqusProofs/CMux.lean) | (the external product's, on `cand1 - cand0`) | `trlwePhase_cmux_err` |
+| [`BlindRotate.lean`](TorqusProofs/BlindRotate.lean) | `blindRotateErr`: round by round, the error so far rotated by `a_i * z i` plus the round's `extProdNoise + z i * extProdRound` | `trlwePhase_blindRotate_err`; `abs_blindRotateErr_le` |
+| [`GateBootstrap.lean`](TorqusProofs/GateBootstrap.lean) | `gateBootstrapRound`: `mod_switch<2N>`'s rounding of the input's phase; `gateBootstrapErr`: coefficient `0` of `blindRotateErr` | `tlwePhase_gateBootstrap_err`; `abs_gateBootstrapRound_le` |
+| [`KeySwitch.lean`](TorqusProofs/KeySwitch.lean) | `keySwitchNoise`: the key's noise weighted by the digits; `keySwitchRound`: from `keySwitchDigitRound`; `keySwitchModRound`: `mod_switch`'s rounding of the source's phase | `tlwePhase_keySwitch_err`, `tlwePhase_keySwitch_widen_err`, `keySwitch_modRound`; `abs_keySwitchNoise_le`, `abs_keySwitchRound_le`, `abs_keySwitchModRound_le` |
+| [`Gates.lean`](TorqusProofs/Gates.lean) | `GateKeysWith`: `GateKeys` with the noise given; `gateTailErr`: `gateBootstrapErr` plus `keySwitchNoise` and `keySwitchRound` | `tlwePhase_homAnd_err`, `_homOr_err`, `_homAndNot_err`, `_homXor_err`: if the input's actual error plus `gateBootstrapRound` is within the margin, the output's error is `gateTailErr`; `abs_gateTailErr_le`: `\|gateTailErr\| ≤ gateErr` |
+
+The bounded results in the table above follow from these.
 
 ## Reviewing a proof
 

@@ -196,6 +196,34 @@ private theorem widen_core {v q m : ℕ} (hm : m ≤ 64) (h : q ≤ m) (hv : v <
   have hle : 2 ^ m ≤ 2 ^ 64 := Nat.pow_le_pow_right (by norm_num) hm
   rw [Nat.mod_eq_of_lt (lt_of_lt_of_le hlt hle), Nat.mod_eq_of_lt hlt]
 
+/-- An `x` congruent to an `e` with `2 * |e| ≤ 2^r ≤ 2^q` has a representative
+nearest `0` of at most the same size. -/
+private theorem two_abs_valMinAbs_le {q r : ℕ} (hr : r ≤ q) {x e : ℤ} (he : 2 * |e| ≤ 2 ^ r)
+    (hc : x ≡ e [ZMOD 2 ^ q]) : 2 * |((x : ZMod (2 ^ q))).valMinAbs| ≤ 2 ^ r := by
+  have hz : (x : ZMod (2 ^ q)) = (e : ZMod (2 ^ q)) := by
+    rw [ZMod.intCast_eq_intCast_iff']
+    exact_mod_cast hc
+  rw [hz]
+  have hpos : (2 : ℤ) ^ r ≤ 2 ^ q := pow_le_pow_right₀ (by norm_num) hr
+  by_cases h : 2 * |e| < 2 ^ q
+  · rw [(ZMod.valMinAbs_spec _ e).mpr ⟨rfl, ?_⟩]
+    · exact he
+    · have h2 := abs_lt.mp (show |2 * e| < 2 ^ q by rw [abs_mul]; simpa using h)
+      push_cast
+      constructor <;> linarith [h2.1, h2.2]
+  · have hm := (e : ZMod (2 ^ q)).valMinAbs_mem_Ioc
+    push_cast at hm
+    have heq : (2 : ℤ) ^ r = 2 ^ q := le_antisymm hpos (by linarith)
+    rw [heq]
+    rcases abs_cases ((e : ZMod (2 ^ q)).valMinAbs) with h' | h' <;> rw [h'.1] <;>
+      linarith [hm.1, hm.2]
+
+private theorem modEq_valMinAbs {q : ℕ} (x : ℤ) :
+    x ≡ ((x : ZMod (2 ^ q))).valMinAbs [ZMOD 2 ^ q] := by
+  have := (ZMod.intCast_eq_intCast_iff (c := 2 ^ q) x ((x : ZMod (2 ^ q))).valMinAbs).mp
+    (by rw [ZMod.coe_valMinAbs])
+  exact_mod_cast this
+
 /-! ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 ## REVIEW: results
 
@@ -240,6 +268,57 @@ theorem modSwitchTorusTorus_round {dstWord dstQ srcQ v : ℕ} (hd : dstQ ≤ dst
   rw [modSwitchTorusTorus_eq hd, ite_eq_right_of_eq_false _ _ (eq_false (by omega))]
   have := round_core v (srcQ - dstQ) dstQ 64 (by omega) (by omega)
   rwa [show srcQ - dstQ + dstQ = srcQ by omega] at this
+
+/-- `mod_switch<M>`'s rounding error at `v / 2^q`, `M = 2^m`: the result,
+weighted `2^(q - m)`, minus `v`, modulo `2^q`, as the representative nearest
+`0` (`ZMod.valMinAbs`). `modSwitchTorus_round`'s `e` is this. -/
+def modSwitchTorusRound (word q M m v : ℕ) : ℤ :=
+  (((modSwitchTorus word q M v : ℤ) * 2 ^ (q - m) - v : ℤ) : ZMod (2 ^ q)).valMinAbs
+
+/-- `mod_switch<DstTorus>`'s rounding error at a `ModTorus<srcQ>` value `v`, as
+`modSwitchTorusRound`. `modSwitchTorusTorus_round`'s `e` is this. -/
+def modSwitchTorusTorusRound (dstWord dstQ srcQ v : ℕ) : ℤ :=
+  (((modSwitchTorusTorus dstWord dstQ srcQ v : ℤ) * 2 ^ (srcQ - dstQ) - v : ℤ) :
+    ZMod (2 ^ srcQ)).valMinAbs
+
+/-- `mod_switch<M>` of `v`, weighted `2^(q - m)`, is `v + modSwitchTorusRound v`
+modulo `2^q`. -/
+theorem modSwitchTorusRound_spec (word q M m v : ℕ) :
+    (modSwitchTorus word q M v : ℤ) * 2 ^ (q - m) ≡ v + modSwitchTorusRound word q M m v
+      [ZMOD 2 ^ q] := by
+  have := (modEq_valMinAbs (q := q)
+    ((modSwitchTorus word q M v : ℤ) * 2 ^ (q - m) - v)).add_left (v : ℤ)
+  rw [modSwitchTorusRound]
+  simpa using this
+
+/-- Narrowing to `M = 2^m`, `2 * |modSwitchTorusRound v| ≤ 2^(q - m)`. -/
+theorem modSwitchTorusRound_abs {word q M m v : ℕ} (hM : M = 2 ^ m) (hq : q ≤ word)
+    (hw : word ≤ 64) (h : m < q) (hv : v < 2 ^ q) :
+    2 * |modSwitchTorusRound word q M m v| ≤ 2 ^ (q - m) := by
+  subst hM
+  obtain ⟨e, he, hc⟩ := modSwitchTorus_round hq hw h hv
+  exact two_abs_valMinAbs_le (Nat.sub_le _ _) he (by
+    have := hc.sub_right (v : ℤ)
+    simpa using this)
+
+/-- `mod_switch<DstTorus>` of `v`, weighted `2^(srcQ - dstQ)`, is
+`v + modSwitchTorusTorusRound v` modulo `2^srcQ`. -/
+theorem modSwitchTorusTorusRound_spec (dstWord dstQ srcQ v : ℕ) :
+    (modSwitchTorusTorus dstWord dstQ srcQ v : ℤ) * 2 ^ (srcQ - dstQ) ≡
+      v + modSwitchTorusTorusRound dstWord dstQ srcQ v [ZMOD 2 ^ srcQ] := by
+  have := (modEq_valMinAbs (q := srcQ)
+    ((modSwitchTorusTorus dstWord dstQ srcQ v : ℤ) * 2 ^ (srcQ - dstQ) - v)).add_left (v : ℤ)
+  rw [modSwitchTorusTorusRound]
+  simpa using this
+
+/-- Narrowing, `2 * |modSwitchTorusTorusRound v| ≤ 2^(srcQ - dstQ)`. -/
+theorem modSwitchTorusTorusRound_abs {dstWord dstQ srcQ v : ℕ} (hd : dstQ ≤ dstWord)
+    (hs : srcQ ≤ 64) (h : dstQ < srcQ) :
+    2 * |modSwitchTorusTorusRound dstWord dstQ srcQ v| ≤ 2 ^ (srcQ - dstQ) := by
+  obtain ⟨e, he, hc⟩ := modSwitchTorusTorus_round (v := v) hd hs h
+  exact two_abs_valMinAbs_le (Nat.sub_le _ _) he (by
+    have := hc.sub_right (v : ℤ)
+    simpa using this)
 
 end Torqus
 
