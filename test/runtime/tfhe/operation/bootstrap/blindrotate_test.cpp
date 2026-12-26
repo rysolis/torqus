@@ -239,13 +239,7 @@ TEST(BlindRotateTest, RotatesByMinusBWhenTwoNDoesNotDivideTheWord) {
                                                                    bk);
     const Poly<rTorus, N> want_a = rotate(tv.a(), (M - b) % M);
     const Poly<rTorus, N> want_b = rotate(tv.b(), (M - b) % M);
-    for (uint32_t i = 0; i < N; ++i) {
-      EXPECT_EQ(static_cast<rTorus>(out.a()[i]).value(),
-                static_cast<rTorus>(want_a[i]).value())
-          << "b = " << b << ", i = " << i;
-      EXPECT_EQ(static_cast<rTorus>(out.b()[i]).value(),
-                static_cast<rTorus>(want_b[i]).value())
-          << "b = " << b << ", i = " << i;
-    }
+    EXPECT_EQ(out.a(), want_a) << "b = " << b;
+    EXPECT_EQ(out.b(), want_b) << "b = " << b;
   }
 }
