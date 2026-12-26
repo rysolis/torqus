@@ -14,4 +14,5 @@ public import TorqusProofs.ExternalProductBound
 public import TorqusProofs.CMux
 public import TorqusProofs.BlindRotate
 public import TorqusProofs.GateBootstrap
+public import TorqusProofs.KeySwitch
 public import TorqusProofs.BootstrapKey

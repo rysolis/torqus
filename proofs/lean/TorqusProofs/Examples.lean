@@ -16,6 +16,7 @@ import TorqusProofs.CMux
 import TorqusProofs.BootstrapKey
 import TorqusProofs.BlindRotate
 import TorqusProofs.GateBootstrap
+import TorqusProofs.KeySwitch
 
 /-!
 # Small cases checked by evaluation
@@ -272,5 +273,37 @@ set_option maxRecDepth 100000 in
 example : tlweDecrypt trgswS (gbOut 36884) = 16384 := by decide
 set_option maxRecDepth 100000 in
 example : tlweDecrypt trgswS (gbOut 20300) = 0 := by decide
+
+-- `key_switch_key::generate<SrcLwe, DstLwe, kst_params<4, 3>>` from a
+-- `TLWE<ModTorus<32>, 3>` with secret `![1, 0, 1]` to a `TLWE<ModTorus<16>, 2>` with
+-- secret `![1, 1]`, with no noise and `std::mt19937(7)`: `ksA i j` is the `a()` that
+-- `randomize` gave entry `[i][j]`.
+def ksA : Fin 3 → Fin 3 → Fin 2 → ZMod (2 ^ 16) :=
+  ![![![61615, 58564], ![49689, 10742], ![38467, 53459]],
+    ![![919, 13927], ![34140, 60601], ![56718, 2583]],
+    ![![28232, 53593], ![61806, 64042], ![27354, 45960]]]
+def ksk : Fin 3 → Fin 3 → Tlwe (ZMod (2 ^ 16)) 2 :=
+  keySwitchKeyGenerate 32 32 16 4 3 ![1, 1] ksA (fun _ _ => 0) ![1, 0, 1]
+
+example : (fun i j => (ksk i j).b) =
+    ![![5491, 64527, 27414], ![14846, 29205, 59301], ![32673, 64408, 8802]] := by
+  decide
+
+-- `KeySwitch::exec_impl` on `ksIn`, whose phase under `![1, 0, 1]` is
+-- `2^30 + 12345`, about `0.250003`. `mod_switch` narrows it to `2^-16` steps.
+def ksIn : Tlwe (ZMod (2 ^ 32)) 3 :=
+  ⟨![123456789, 3000000000, 987654321], 2184865279⟩
+def ksOut : Tlwe (ZMod (2 ^ 16)) 2 := keySwitch 32 16 32 4 3 ksIn ksk
+
+example : tlwePhase (fun i => ((![1, 0, 1] : Fin 3 → ℕ) i : ZMod (2 ^ 32))) ksIn =
+    2 ^ 30 + 12345 := by
+  decide
+example : ksOut.a = ![4708, 29416] ∧ ksOut.b = 50054 := by decide
+
+-- The output decrypts to `15930`, `16384 - 454` (2^-16 units). In
+-- `tlwePhase_keySwitch_round`, `x = 16384` is the phase rounded to `2^-16` steps, and
+-- with no noise the error `-454`, about `-0.007`, comes from the digits; its bound is
+-- `(∑ i, z i) * 2^(16 - 2 * 3) / 2 = 1024`, about `0.016`.
+example : tlweDecrypt ![1, 1] ksOut = 15930 := by decide
 
 end Torqus
