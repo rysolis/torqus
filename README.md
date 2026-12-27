@@ -321,10 +321,12 @@ following:
   computes.
 - With the inputs' errors and the rounding to multiples of `1 / (2N)`
   uncorrelated, the error a gate's `GateBootstrap` rotates by has second
-  moment at most `gate_bootstrap_input_variance`, and by Chebyshev's
-  inequality the gate's output fails to be its bit with probability at most
-  that over the margin squared. Reading the probability off a Gaussian, as
-  `gate_log2_failure_probability` does, is not proved.
+  moment at most `gate_bootstrap_input_variance`. Reading the failure
+  probability off a Gaussian, as `gate_log2_failure_probability` does, is not
+  proved.
+- `VarianceNoisePolicy`'s `from_key_variance` for `BlindRotate`,
+  `gate_output_variance` and `gate_bootstrap_input_variance` compute exactly
+  these bounds, `double`'s rounding aside.
 
 The proofs are about
 Lean models of the C++, which review compares with the code; nothing else in
