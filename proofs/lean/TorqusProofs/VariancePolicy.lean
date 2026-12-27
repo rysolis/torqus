@@ -5,19 +5,18 @@ Authors: Ryuhei Morita
 -/
 module
 
-public import TorqusProofs.GateFailure
+public import TorqusProofs.GateInputVariance
 
 /-!
 # VarianceNoisePolicy computes the variance bounds
 
 `include/tfhe/utility/analysis/variance_noise.hpp` computes the bounds of
-`Variance.lean` and `GateFailure.lean` in `double`, in units of the Torus
-(`1`), where those are in units of `2^-q`. With `double` taken as `ℝ`, each of
-its functions here equals the bound there, divided by `(2^q)^2`, when the key
-variances it takes are `V / (2^q)^2` and `V' / (2^q)^2` and the input variances
-`v1 / (2^q)^2` and `v2 / (2^q)^2`. The probability bounds of `GateFailure.lean`
-equal `gate_bootstrap_input_variance` over `GateNoiseShape`'s `margin` squared.
-`double`'s rounding is not modeled.
+`Variance.lean` and `GateInputVariance.lean` in `double`, in units of the
+Torus (`1`), where those are in units of `2^-q`. With `double` taken as `ℝ`,
+each of its functions here equals the bound there, divided by `(2^q)^2`, when
+the key variances it takes are `V / (2^q)^2` and `V' / (2^q)^2` and the input
+variances `v1 / (2^q)^2` and `v2 / (2^q)^2`. `double`'s rounding is not
+modeled.
 -/
 
 @[expose] public section
@@ -106,7 +105,8 @@ return VarianceNoisePolicy<tfhe::bootstrap::GateBootstrap<
 noncomputable def gateOutputVariance (n N B l K t rQ q : ℕ) (bkVariance kskVariance : ℝ) : ℝ :=
   blindRotateVariance n N B l bkVariance + keySwitchVariance N K t rQ q kskVariance
 
-/-- The gates `GateNoiseShape` is specialized for. -/
+/-- The gates `GateNoiseShape` is specialized for; only its coefficient squares
+are modeled. -/
 inductive GateKind
   | homAnd
   | homOr
@@ -124,12 +124,6 @@ for the others. -/
 noncomputable def GateKind.rhsCoefficientSquare : GateKind → ℝ
   | .homXor => 4
   | _ => 1
-
-/-- `GateNoiseShape<Gate>::margin`: `1.0 / 4.0` for `HomXor`, `1.0 / 8.0` for
-the others. -/
-noncomputable def GateKind.margin : GateKind → ℝ
-  | .homXor => 1 / 4
-  | _ => 1 / 8
 
 /-- `modswitch_variance<Lwe, Rlwe>()`, `n = Lwe::n`, `N = Rlwe::N`,
 `q = Lwe::torus_type::qbit`.
@@ -242,44 +236,5 @@ theorem gateBootstrapInputVariance_eq {n N m q : ℕ} (hM : 2 * N = 2 ^ m) (hmq 
   field_simp
   ring
 
-/-- `measureReal_homAnd_fail_le`'s and `measureReal_homOr_fail_le`'s bound is
-`gate_bootstrap_input_variance` over `margin` squared. -/
-theorem homAnd_failBound_eq {n N m q : ℕ} (hM : 2 * N = 2 ^ m) (hmq : m < q) (v1 v2 : ℝ) :
-    (v1 + v2 + (1 + n) * ((2 : ℝ) ^ (q - m) / 2) ^ 2) / ((2 : ℝ) ^ q / 8) ^ 2 =
-      gateBootstrapInputVariance .homAnd n N q (v1 / ((2 : ℝ) ^ q) ^ 2)
-          (v2 / ((2 : ℝ) ^ q) ^ 2) / GateKind.homAnd.margin ^ 2 ∧
-    (v1 + v2 + (1 + n) * ((2 : ℝ) ^ (q - m) / 2) ^ 2) / ((2 : ℝ) ^ q / 8) ^ 2 =
-      gateBootstrapInputVariance .homOr n N q (v1 / ((2 : ℝ) ^ q) ^ 2)
-          (v2 / ((2 : ℝ) ^ q) ^ 2) / GateKind.homOr.margin ^ 2 := by
-  constructor <;>
-  · rw [gateBootstrapInputVariance_eq hM hmq _ 1 1 (by simp [GateKind.lhsCoefficientSquare])
-      (by simp [GateKind.rhsCoefficientSquare])]
-    simp only [GateKind.margin]
-    field_simp
-    ring
-
-/-- `measureReal_homAndNot_fail_le`'s bound is `gate_bootstrap_input_variance`
-over `margin` squared. -/
-theorem homAndNot_failBound_eq {n N m q : ℕ} (hM : 2 * N = 2 ^ m) (hmq : m < q) (v1 v2 : ℝ) :
-    (v1 + v2 + (1 + n) * ((2 : ℝ) ^ (q - m) / 2) ^ 2) / ((2 : ℝ) ^ q / 8) ^ 2 =
-      gateBootstrapInputVariance .homAndNot n N q (v1 / ((2 : ℝ) ^ q) ^ 2)
-          (v2 / ((2 : ℝ) ^ q) ^ 2) / GateKind.homAndNot.margin ^ 2 := by
-  rw [gateBootstrapInputVariance_eq hM hmq _ 1 (-1) (by simp [GateKind.lhsCoefficientSquare])
-    (by simp [GateKind.rhsCoefficientSquare])]
-  simp only [GateKind.margin]
-  field_simp
-  ring
-
-/-- `measureReal_homXor_fail_le`'s bound is `gate_bootstrap_input_variance`
-over `margin` squared. -/
-theorem homXor_failBound_eq {n N m q : ℕ} (hM : 2 * N = 2 ^ m) (hmq : m < q) (v1 v2 : ℝ) :
-    (4 * v1 + 4 * v2 + (1 + n) * ((2 : ℝ) ^ (q - m) / 2) ^ 2) / ((2 : ℝ) ^ q / 4) ^ 2 =
-      gateBootstrapInputVariance .homXor n N q (v1 / ((2 : ℝ) ^ q) ^ 2)
-          (v2 / ((2 : ℝ) ^ q) ^ 2) / GateKind.homXor.margin ^ 2 := by
-  rw [gateBootstrapInputVariance_eq hM hmq _ 2 2 (by norm_num [GateKind.lhsCoefficientSquare])
-    (by norm_num [GateKind.rhsCoefficientSquare])]
-  simp only [GateKind.margin]
-  field_simp
-  ring
 
 end Torqus
