@@ -10,16 +10,19 @@ public import Mathlib.Probability.Independence.Integration
 public import Mathlib.MeasureTheory.Function.L2Space
 
 /-!
-# The variance of BlindRotate's and a gate's error
+# The variance of the TRLWE operations', BlindRotate's and a gate's error
 
 The average-case bounds `include/tfhe/utility/analysis/variance_noise.hpp`
-computes. With the noise of the bootstrap key and of the key-switching key
-random, independent of the rounds before it, mean `0`, pairwise uncorrelated and
-of second moment at most `V` and `V'`, the second moment of `blindRotateErr`
-(`BlindRotate.lean`) is at most `n * (2 * l * N * (B / 2)^2 * V + (1 + N) * ε^2)`,
-and that of `gateTailErr` (`Gates.lean`) at most that plus
-`N * t * (K / 2)^2 * V' + N * ε'^2`, `ε = 2^(q - b * l) / 2` and
-`ε' = 2^(q - kb * t) / 2`. Errors are integers, in units of `2^-q`.
+computes. `Add` and `Sub` of uncorrelated errors add their second moments.
+With a TRGSW's noise random, independent of what came before, mean `0`,
+pairwise uncorrelated and of second moment at most `V`, the external product
+adds at most `vartheta = 2 * l * N * (B / 2)^2 * V + (1 + N) * ε^2` to the
+error so far, `ε = 2^(q - b * l) / 2`; so `ExternalProduct` gives at most
+`v + vartheta` and `CMux` at most `max v0 v1 + vartheta`. `BlindRotate` is `n`
+CMuxes, so the second moment of `blindRotateErr` (`BlindRotate.lean`) is at
+most `n * vartheta`, and that of `gateTailErr` (`Gates.lean`) at most that plus
+`N * t * (K / 2)^2 * V' + N * ε'^2`, `ε' = 2^(q - kb * t) / 2`, with `V'` that
+of the key-switching key's noise. Errors are integers, in units of `2^-q`.
 
 The key's noise needs nothing more. The decomposition's rounding errors are
 determined by the noise before them, so that they are uncorrelated with each
@@ -434,6 +437,163 @@ private theorem abs_trlweDigitRound_le {word q B b : ℕ} (hB : B = 2 ^ b) (hb :
     exact_mod_cast h
   linarith
 
+/-- `rotate p 0` is `p`. -/
+private theorem rotate_zero_eq [NeZero N] (p : Fin N → ℤ) : rotate p 0 = p := by
+  funext i
+  have hi := i.isLt
+  simp only [rotate, Nat.zero_mod, add_zero]
+  simp only [Nat.sub_zero, show (i : ℕ) + 2 * N = i + N * 2 by ring, Nat.add_mul_mod_self_left,
+    Nat.mod_eq_of_lt hi, Nat.div_eq_of_lt hi]
+  simp
+
+/-- `y` plus the external product's new error on `d`, `extProdNoise` plus
+`μm * extProdRound`, with `d` and `y` determined by `P`, the TRGSW's noise `E`
+independent of `P`, and the rounding errors uncorrelated with each other and
+with `y`: square integrable, second moment at most `E[y^2]` plus
+`2 * l * N * (B / 2)^2 * V + (1 + N) * ε^2`. -/
+private theorem extProdErr_sq_aux {α : Type*} [MeasurableSpace α] [Countable α]
+    [MeasurableSingletonClass α] {word q B b μm : ℕ} (hB : B = 2 ^ b) (hb : 1 ≤ b)
+    (hl : b * l ≤ q) (hq : q ≤ word) (hμ : μm ≤ 1) (s : Fin N → ℤ) (hs : ∀ j, |s j| ≤ 1)
+    {P : Ω → α} (hP : Measurable P) {E : Ω → Fin (2 * l) → Fin N → ℤ} (hEm : Measurable E)
+    (hind : P ⟂ᵢ[μ] E) {V : ℝ} (hE0 : ∀ r m, ∫ ω, (E ω r m : ℝ) ∂μ = 0)
+    (hEE : ∀ r m r' m', (r, m) ≠ (r', m') → ∫ ω, (E ω r m : ℝ) * E ω r' m' ∂μ = 0)
+    (hE2 : ∀ r m, ∫ ω, (E ω r m : ℝ) ^ 2 ∂μ ≤ V)
+    (hEL : ∀ r m, MemLp (fun ω => (E ω r m : ℝ)) 2 μ)
+    (d : α → Trlwe (ZMod (2 ^ q)) N) (y : α → ℝ) (hyL : MemLp (fun ω => y (P ω)) 2 μ)
+    (hρρ : ∀ x x', x ≠ x' → ∫ ω, (trlweDigitRound word q B b l (d (P ω)) x : ℝ) *
+      trlweDigitRound word q B b l (d (P ω)) x' ∂μ = 0)
+    (hρy : ∀ x, ∫ ω, (trlweDigitRound word q B b l (d (P ω)) x : ℝ) * y (P ω) ∂μ = 0)
+    (j : Fin N) :
+    MemLp (fun ω => y (P ω) + (extProdNoise word q B l (d (P ω)) (E ω) j : ℝ) +
+      μm * (extProdRound word q B b l s (d (P ω)) j : ℝ)) 2 μ ∧
+    ∫ ω, (y (P ω) + (extProdNoise word q B l (d (P ω)) (E ω) j : ℝ) +
+      μm * (extProdRound word q B b l s (d (P ω)) j : ℝ)) ^ 2 ∂μ ≤
+      ∫ ω, y (P ω) ^ 2 ∂μ + (2 * l * N * (((B / 2 : ℕ) : ℝ) ^ 2 * V) +
+        (1 + N) * ((2 : ℝ) ^ (q - b * l) / 2) ^ 2) := by
+  let Ef : Ω → Fin (2 * l) × Fin N → ℤ := fun ω b => E ω b.1 b.2
+  have hEf : Measurable Ef := (measurable_of_countable
+    (fun e : Fin (2 * l) → Fin N → ℤ => fun b : Fin (2 * l) × Fin N => e b.1 b.2)).comp hEm
+  have hindF : P ⟂ᵢ[μ] Ef := hind.comp measurable_id (measurable_of_countable
+    (fun e : Fin (2 * l) → Fin N → ℤ => fun b : Fin (2 * l) × Fin N => e b.1 b.2))
+  let ρ : Ω → Fin N ⊕ Fin N → ℤ := fun ω => trlweDigitRound word q B b l (d (P ω))
+  have hρm : Measurable ρ :=
+    (measurable_of_countable (fun p => trlweDigitRound word q B b l (d p))).comp hP
+  have hρε : ∀ ω x, |(ρ ω x : ℝ)| ≤ (2 : ℝ) ^ (q - b * l) / 2 := fun ω x =>
+    abs_trlweDigitRound_le hB hb hl hq _ x
+  let R : α → ℝ := fun p => (extProdRound word q B b l s (d p) j : ℝ)
+  have hR : ∀ ω, R (P ω) = (ρ ω (.inr j) : ℝ) - ∑ m, (ncCol s j m : ℝ) * ρ ω (.inl m) :=
+    fun ω => extProdRound_eq word q B b s _ j
+  have hL : ∀ x, MemLp (fun ω => (ρ ω x : ℝ)) 2 μ := fun x => memLp_of_abs_le
+    ((measurable_of_countable (fun e : Fin N ⊕ Fin N → ℤ => (e x : ℝ))).comp
+      hρm).aestronglyMeasurable (hρε · x) 2
+  have hRL : MemLp (fun ω => R (P ω)) 2 μ := by
+    rw [show (fun ω => R (P ω)) = fun ω => (ρ ω (.inr j) : ℝ) -
+      ∑ m, (ncCol s j m : ℝ) * ρ ω (.inl m) from funext hR]
+    exact (hL _).sub (memLp_finsetSum _ fun m _ => (hL _).const_mul _)
+  let y' : α → ℝ := fun p => y p + (μm : ℝ) * R p
+  have hy'L : MemLp (fun ω => y' (P ω)) 2 μ := hyL.add (hRL.const_mul _)
+  let c := fun p (a : (Fin l ⊕ Fin l) × Fin N) => (extProdCoef word q B l (d p) j a : ℝ)
+  let π := fun a : (Fin l ⊕ Fin l) × Fin N => (gadgetRow a.1, a.2)
+  have heq : ∀ ω, y (P ω) + (extProdNoise word q B l (d (P ω)) (E ω) j : ℝ) +
+      μm * (extProdRound word q B b l s (d (P ω)) j : ℝ) =
+        y' (P ω) + ∑ a, c (P ω) a * Ef ω (π a) := by
+    intro ω
+    simp only [y', R, c, Ef, π, extProdNoise_eq_sum]
+    push_cast
+    ring
+  have hcb : ∀ p a, |c p a| ≤ ((B / 2 : ℕ) : ℝ) := fun p a => by
+    have h := abs_extProdCoef_le hB hb hl hq (d p) j a
+    change |((extProdCoef word q B l (d p) j a : ℤ) : ℝ)| ≤ _
+    rw [← Int.cast_abs]
+    have h' : ((|extProdCoef word q B l (d p) j a| : ℤ) : ℝ) ≤ (((B / 2 : ℕ) : ℤ) : ℝ) :=
+      Int.cast_le.mpr h
+    rwa [Int.cast_natCast] at h'
+  have hcm : ∀ a, MemLp (fun ω => c (P ω) a) ⊤ μ := fun a =>
+    memLp_top_of_bound ((measurable_of_countable (fun p => c p a)).comp hP).aestronglyMeasurable
+      _ (Filter.Eventually.of_forall fun ω => by simpa [Real.norm_eq_abs] using hcb (P ω) a)
+  simp only [heq]
+  refine ⟨hy'L.add (memLp_finsetSum _ fun a _ => (hcm a).mul (hEL (π a).1 (π a).2)), ?_⟩
+  have hcore := integral_sq_add_noise_le (μ := μ) hP hEf hindF (V := V)
+    (D := ((B / 2 : ℕ) : ℝ)) (fun b => hE0 b.1 b.2)
+    (fun b b' hbb => hEE b.1 b.2 b'.1 b'.2 hbb) (fun b => hE2 b.1 b.2)
+    (fun b => hEL b.1 b.2) π gadgetRow_pair_injective y' hy'L c hcb
+  have hy2 : ∫ ω, y' (P ω) ^ 2 ∂μ ≤
+      ∫ ω, y (P ω) ^ 2 ∂μ + (1 + N) * ((2 : ℝ) ^ (q - b * l) / 2) ^ 2 := by
+    change ∫ ω, (y (P ω) + (μm : ℝ) * R (P ω)) ^ 2 ∂μ ≤ _
+    rw [integral_sq_add_of_integral_mul_eq_zero hyL (hRL.const_mul _)]
+    · rw [show (fun ω => ((μm : ℝ) * R (P ω)) ^ 2) = fun ω => (μm : ℝ) ^ 2 * R (P ω) ^ 2 from
+        funext fun ω => by ring, integral_const_mul]
+      have hR2 : ∫ ω, R (P ω) ^ 2 ∂μ ≤ (1 + N) * ((2 : ℝ) ^ (q - b * l) / 2) ^ 2 := by
+        rw [show (fun ω => R (P ω) ^ 2) = fun ω => ((ρ ω (.inr j) : ℝ) -
+          ∑ m, (ncCol s j m : ℝ) * ρ ω (.inl m)) ^ 2 from funext fun ω => by rw [hR]]
+        exact integral_sq_round_le hρm hρε hρρ s hs j
+      have hμ2 : (μm : ℝ) ^ 2 ≤ 1 := by
+        have : (μm : ℝ) ≤ 1 := by exact_mod_cast hμ
+        nlinarith [Nat.cast_nonneg (α := ℝ) μm]
+      have hR0 : 0 ≤ ∫ ω, R (P ω) ^ 2 ∂μ := integral_nonneg fun ω => by positivity
+      have := mul_le_of_le_one_left hR0 hμ2
+      linarith
+    · rw [show (fun ω => y (P ω) * ((μm : ℝ) * R (P ω))) = fun ω => (μm : ℝ) *
+        (y (P ω) * ((ρ ω (.inr j) : ℝ) - ∑ m, (ncCol s j m : ℝ) * ρ ω (.inl m))) from
+          funext fun ω => by rw [hR]; ring, integral_const_mul,
+        integral_mul_round_eq_zero hρm hρε hyL hρy s j, mul_zero]
+  have hcard : (Fintype.card ((Fin l ⊕ Fin l) × Fin N) : ℝ) = 2 * l * N := by
+    push_cast [Fintype.card_prod, Fintype.card_sum, Fintype.card_fin]; ring
+  rw [hcard] at hcore
+  linarith [hcore, hy2]
+
+/-- The CMux's error, `cand0`'s error `e0` if `μm = 0` and `cand1`'s `e1` if
+`μm = 1`, plus the external product's new error on `cand1 - cand0`: square
+integrable, second moment at most `max v0 v1` plus
+`2 * l * N * (B / 2)^2 * V + (1 + N) * ε^2`. -/
+private theorem cmuxErr_sq_aux {word q B b μm : ℕ} (hB : B = 2 ^ b) (hb : 1 ≤ b)
+    (hl : b * l ≤ q) (hq : q ≤ word) (hμ : μm ≤ 1) (s : Fin N → ℤ) (hs : ∀ j, |s j| ≤ 1)
+    (d0 d1 : Ω → Trlwe (ZMod (2 ^ q)) N) (e0 e1 : Ω → Fin N → ℤ)
+    (hdm : Measurable fun ω => (d0 ω, d1 ω, e0 ω, e1 ω))
+    {E : Ω → Fin (2 * l) → Fin N → ℤ} (hEm : Measurable E)
+    (hind : (fun ω => (d0 ω, d1 ω, e0 ω, e1 ω)) ⟂ᵢ[μ] E) {V : ℝ}
+    (hE0 : ∀ r m, ∫ ω, (E ω r m : ℝ) ∂μ = 0)
+    (hEE : ∀ r m r' m', (r, m) ≠ (r', m') → ∫ ω, (E ω r m : ℝ) * E ω r' m' ∂μ = 0)
+    (hE2 : ∀ r m, ∫ ω, (E ω r m : ℝ) ^ 2 ∂μ ≤ V)
+    (hEL : ∀ r m, MemLp (fun ω => (E ω r m : ℝ)) 2 μ) {v0 v1 : ℝ}
+    (he0L : ∀ j, MemLp (fun ω => (e0 ω j : ℝ)) 2 μ)
+    (he1L : ∀ j, MemLp (fun ω => (e1 ω j : ℝ)) 2 μ)
+    (he0 : ∀ j, ∫ ω, (e0 ω j : ℝ) ^ 2 ∂μ ≤ v0) (he1 : ∀ j, ∫ ω, (e1 ω j : ℝ) ^ 2 ∂μ ≤ v1)
+    (hρρ : ∀ x x', x ≠ x' → ∫ ω, (trlweDigitRound word q B b l (trlweSub (d1 ω) (d0 ω)) x : ℝ) *
+      trlweDigitRound word q B b l (trlweSub (d1 ω) (d0 ω)) x' ∂μ = 0)
+    (hρe : ∀ x j, ∫ ω, (trlweDigitRound word q B b l (trlweSub (d1 ω) (d0 ω)) x : ℝ) *
+      ((if μm = 0 then e0 ω j else e1 ω j : ℤ) : ℝ) ∂μ = 0)
+    (j : Fin N) :
+    MemLp (fun ω => (((if μm = 0 then e0 ω j else e1 ω j) +
+      extProdNoise word q B l (trlweSub (d1 ω) (d0 ω)) (E ω) j +
+        μm * extProdRound word q B b l s (trlweSub (d1 ω) (d0 ω)) j : ℤ) : ℝ)) 2 μ ∧
+    ∫ ω, (((if μm = 0 then e0 ω j else e1 ω j) +
+      extProdNoise word q B l (trlweSub (d1 ω) (d0 ω)) (E ω) j +
+        μm * extProdRound word q B b l s (trlweSub (d1 ω) (d0 ω)) j : ℤ) : ℝ) ^ 2 ∂μ ≤
+      max v0 v1 + (2 * l * N * (((B / 2 : ℕ) : ℝ) ^ 2 * V) +
+        (1 + N) * ((2 : ℝ) ^ (q - b * l) / 2) ^ 2) := by
+  let y : Trlwe (ZMod (2 ^ q)) N × Trlwe (ZMod (2 ^ q)) N × (Fin N → ℤ) × (Fin N → ℤ) → ℝ :=
+    fun p => ((if μm = 0 then p.2.2.1 j else p.2.2.2 j : ℤ) : ℝ)
+  have hyL : MemLp (fun ω => y (d0 ω, d1 ω, e0 ω, e1 ω)) 2 μ := by
+    by_cases h : μm = 0
+    · simpa [y, h] using he0L j
+    · simpa [y, h] using he1L j
+  have hy2 : ∫ ω, y (d0 ω, d1 ω, e0 ω, e1 ω) ^ 2 ∂μ ≤ max v0 v1 := by
+    by_cases h : μm = 0
+    · simpa [y, h] using (he0 j).trans (le_max_left _ _)
+    · simpa [y, h] using (he1 j).trans (le_max_right _ _)
+  obtain ⟨hL, hle⟩ := extProdErr_sq_aux hB hb hl hq hμ s hs hdm hEm hind hE0 hEE hE2 hEL
+    (fun p => trlweSub p.2.1 p.1) y hyL hρρ (fun x => hρe x j) j
+  have e : ∀ ω, ((((if μm = 0 then e0 ω j else e1 ω j) +
+      extProdNoise word q B l (trlweSub (d1 ω) (d0 ω)) (E ω) j +
+        μm * extProdRound word q B b l s (trlweSub (d1 ω) (d0 ω)) j : ℤ) : ℝ)) =
+      y (d0 ω, d1 ω, e0 ω, e1 ω) +
+        (extProdNoise word q B l (trlweSub (d1 ω) (d0 ω)) (E ω) j : ℝ) +
+          μm * (extProdRound word q B b l s (trlweSub (d1 ω) (d0 ω)) j : ℝ) := by
+    intro ω; simp only [y]; push_cast; ring
+  simp only [e]
+  exact ⟨hL, by linarith⟩
+
 private theorem blindRotateErr_sq_aux [NeZero N] {n word q B b : ℕ}
     (hB : B = 2 ^ b) (hb : 1 ≤ b) (hl : b * l ≤ q) (hq : q ≤ word) (P : PolyMul (ZMod (2 ^ q)) N)
     (s : Fin N → ℤ) (hs : ∀ j, |s j| ≤ 1) (tv : Trlwe (ZMod (2 ^ q)) N)
@@ -461,7 +621,6 @@ private theorem blindRotateErr_sq_aux [NeZero N] {n word q B b : ℕ}
   | succ k ih =>
     have hkn : k < n := by omega
     let kk : Fin n := ⟨k, hkn⟩
-    have hkk : (⟨k, hkn⟩ : Fin n) = kk := rfl
     let dflt : Trgsw (ZMod (2 ^ q)) N l := fun _ => ⟨0, 0⟩
     let bkOf : (Fin kk → Trgsw (ZMod (2 ^ q)) N l × (Fin (2 * l) → Fin N → ℤ)) →
         Fin n → Trgsw (ZMod (2 ^ q)) N l :=
@@ -475,128 +634,77 @@ private theorem blindRotateErr_sq_aux [NeZero N] {n word q B b : ℕ}
     have hP : Measurable Pk :=
       (measurable_of_countable (fun w : (Fin n → Trgsw (ZMod (2 ^ q)) N l) ×
         (Fin n → Fin (2 * l) → Fin N → ℤ) => roundsBefore w.1 w.2 kk)).comp hW
-    let Ef : Ω → Fin (2 * l) × Fin N → ℤ := fun ω b => E ω kk b.1 b.2
-    have hEf : Measurable Ef := (measurable_of_countable
-      (fun e : Fin n → Fin (2 * l) → Fin N → ℤ => fun b : Fin (2 * l) × Fin N =>
-        e kk b.1 b.2)).comp hEm
-    have hindF : Pk ⟂ᵢ[μ] Ef := (hind kk).comp measurable_id (measurable_of_countable
-      (fun e : Fin (2 * l) → Fin N → ℤ => fun b : Fin (2 * l) × Fin N => e b.1 b.2))
     have hbkOf : ∀ ω (i : Fin n), (i : ℕ) < k → bkOf (Pk ω) i = bk ω i := by
       intro ω i hi; simp [bkOf, Pk, roundsBefore, hi]
     have hEOf : ∀ ω (i : Fin n), (i : ℕ) < k → EOf (Pk ω) i = E ω i := by
       intro ω i hi; simp [EOf, Pk, roundsBefore, hi]
-    let accOf := fun p => blindRotateAcc q P word B l tv amount (bkOf p) k
-    let dOf := fun p => trlweSub (trlweRotate (accOf p) (amount ⟨k, by omega⟩)) (accOf p)
-    let errOf := fun p => blindRotateErr q P word B b l s tv amount z (bkOf p) (EOf p) k
-    have hd : ∀ ω, dOf (Pk ω) = blindRotateDiff q P word B l tv amount (bk ω) kk := by
-      intro ω
-      simp only [dOf, accOf, blindRotateDiff,
-        blindRotateAcc_congr q P word B tv amount k (hbkOf ω)]
-      rfl
-    have herr : ∀ ω, errOf (Pk ω) = blindRotateErr q P word B b l s tv amount z (bk ω) (E ω) k :=
-      fun ω => blindRotateErr_congr q P word B b s tv amount z k
+    -- round `k` is the CMux of `acc` and `rotate(acc, a)` under `bk k`
+    let a := amount ⟨k, by omega⟩
+    let d0 : Ω → Trlwe (ZMod (2 ^ q)) N := fun ω => blindRotateAcc q P word B l tv amount (bk ω) k
+    let d1 : Ω → Trlwe (ZMod (2 ^ q)) N := fun ω => trlweRotate (d0 ω) a
+    let e0 : Ω → Fin N → ℤ := fun ω => blindRotateErr q P word B b l s tv amount z (bk ω) (E ω) k
+    let e1 : Ω → Fin N → ℤ := fun ω => rotate (e0 ω) a
+    let g := fun p => (blindRotateAcc q P word B l tv amount (bkOf p) k,
+      trlweRotate (blindRotateAcc q P word B l tv amount (bkOf p) k) a,
+      blindRotateErr q P word B b l s tv amount z (bkOf p) (EOf p) k,
+      rotate (blindRotateErr q P word B b l s tv amount z (bkOf p) (EOf p) k) a)
+    have hg : (fun ω => (d0 ω, d1 ω, e0 ω, e1 ω)) = g ∘ Pk := by
+      funext ω
+      have hacc := blindRotateAcc_congr q P word B tv amount k (hbkOf ω)
+      have herr := blindRotateErr_congr q P word B b s tv amount z k
         (fun i hi => ⟨hbkOf ω i hi, hEOf ω i hi⟩)
-    obtain ⟨i', σ, hσ, hrot⟩ := rotate_eq_sign (N := N) (amount ⟨k, by omega⟩ * z kk) j
-    let y := fun p => (σ : ℝ) * errOf p i' +
-      (z kk : ℝ) * (extProdRound word q B b l s (dOf p) j : ℝ)
-    let c := fun p (a : (Fin l ⊕ Fin l) × Fin N) => (extProdCoef word q B l (dOf p) j a : ℝ)
-    let π := fun a : (Fin l ⊕ Fin l) × Fin N => (gadgetRow a.1, a.2)
-    have heq : ∀ ω, (blindRotateErr q P word B b l s tv amount z (bk ω) (E ω) (k + 1) j : ℝ) =
-        y (Pk ω) + ∑ a, c (Pk ω) a * Ef ω (π a) := by
+      simp only [Function.comp, g, d0, d1, e0, e1, hacc, herr]
+    have hdm : Measurable fun ω => (d0 ω, d1 ω, e0 ω, e1 ω) := by
+      rw [hg]; exact (measurable_of_countable g).comp hP
+    have hindC : (fun ω => (d0 ω, d1 ω, e0 ω, e1 ω)) ⟂ᵢ[μ] fun ω => E ω kk := by
+      rw [hg]; exact (hind kk).comp (measurable_of_countable g) measurable_id
+    have he1 : ∀ j, MemLp (fun ω => (e1 ω j : ℝ)) 2 μ ∧ ∫ ω, (e1 ω j : ℝ) ^ 2 ∂μ ≤
+        k * (2 * l * N * (((B / 2 : ℕ) : ℝ) ^ 2 * V) +
+          (1 + N) * ((2 : ℝ) ^ (q - b * l) / 2) ^ 2) := by
+      intro j
+      obtain ⟨i', σ, hσ, hrot⟩ := rotate_eq_sign (N := N) a j
+      obtain ⟨hL', hI'⟩ := ih (by omega) i'
+      have e : (fun ω => (e1 ω j : ℝ)) = fun ω => (σ : ℝ) * (e0 ω i' : ℝ) :=
+        funext fun ω => by simp only [e1, hrot]; push_cast; ring
+      have hσ' : (σ : ℝ) ^ 2 = 1 := by exact_mod_cast hσ
+      refine ⟨by rw [e]; exact hL'.const_mul _, ?_⟩
+      rw [show (fun ω => (e1 ω j : ℝ) ^ 2) = fun ω => (e0 ω i' : ℝ) ^ 2 from
+        funext fun ω => by rw [congrFun e ω, mul_pow, hσ', one_mul]]
+      exact hI'
+    have hsel : ∀ ω j, (if z kk = 0 then e0 ω j else e1 ω j) = rotate (e0 ω) (a * z kk) j := by
+      intro ω j
+      rcases Nat.le_one_iff_eq_zero_or_eq_one.mp (hz kk) with h | h
+      · simp [h, rotate_zero_eq]
+      · simp [h, e1]
+    have hρeC : ∀ x j, ∫ ω, (trlweDigitRound word q B b l (trlweSub (d1 ω) (d0 ω)) x : ℝ) *
+        ((if z kk = 0 then e0 ω j else e1 ω j : ℤ) : ℝ) ∂μ = 0 := by
+      intro x j
+      obtain ⟨i', σ, -, hrot⟩ := rotate_eq_sign (N := N) (a * z kk) j
+      have h0 : ∫ ω, (trlweDigitRound word q B b l (trlweSub (d1 ω) (d0 ω)) x : ℝ) *
+          (e0 ω i' : ℝ) ∂μ = 0 := hρe kk x i'
+      simp only [hsel, hrot]
+      rw [show (fun ω => (trlweDigitRound word q B b l (trlweSub (d1 ω) (d0 ω)) x : ℝ) *
+        ((σ * e0 ω i' : ℤ) : ℝ)) = fun ω => (σ : ℝ) *
+          ((trlweDigitRound word q B b l (trlweSub (d1 ω) (d0 ω)) x : ℝ) * (e0 ω i' : ℝ)) from
+            funext fun ω => by push_cast; ring, integral_const_mul, h0, mul_zero]
+    have hEk : Measurable fun ω => E ω kk := (measurable_pi_apply kk).comp hEm
+    obtain ⟨hL, hle⟩ := cmuxErr_sq_aux (μ := μ) hB hb hl hq (hz kk) s hs d0 d1 e0 e1 hdm hEk hindC
+      (fun r m => hE0 kk r m) (fun r m r' m' h => hEE kk r m r' m' h) (fun r m => hE2 kk r m)
+      (fun r m => hEL kk r m) (fun j => (ih (by omega) j).1) (fun j => (he1 j).1)
+      (fun j => (ih (by omega) j).2) (fun j => (he1 j).2) (hρρ kk) hρeC j
+    have hstep : ∀ ω, blindRotateErr q P word B b l s tv amount z (bk ω) (E ω) (k + 1) j =
+        (if z kk = 0 then e0 ω j else e1 ω j) +
+          extProdNoise word q B l (trlweSub (d1 ω) (d0 ω)) (E ω kk) j +
+            z kk * extProdRound word q B b l s (trlweSub (d1 ω) (d0 ω)) j := by
       intro ω
-      simp only [y, c, Ef, π, herr, hd]
-      simp only [blindRotateErr, dite_eq_left hkn, extProdNoise_eq_sum, blindRotateDiff, hkk]
-      rw [hrot]
-      push_cast
-      ring
-    -- the rounding error of round `k`
-    let ρ : Ω → Fin N ⊕ Fin N → ℤ := fun ω =>
-      trlweDigitRound word q B b l (blindRotateDiff q P word B l tv amount (bk ω) kk)
-    have hρm : Measurable ρ := (measurable_of_countable (fun bk' : Fin n →
-      Trgsw (ZMod (2 ^ q)) N l => trlweDigitRound word q B b l
-        (blindRotateDiff q P word B l tv amount bk' kk))).comp hbk
-    have hρε : ∀ ω x, |(ρ ω x : ℝ)| ≤ (2 : ℝ) ^ (q - b * l) / 2 := fun ω x =>
-      abs_trlweDigitRound_le hB hb hl hq _ x
-    let R : Ω → ℝ := fun ω =>
-      (extProdRound word q B b l s (blindRotateDiff q P word B l tv amount (bk ω) kk) j : ℝ)
-    have hR : ∀ ω, R ω = (ρ ω (.inr j) : ℝ) - ∑ m, (ncCol s j m : ℝ) * ρ ω (.inl m) :=
-      fun ω => extProdRound_eq word q B b s _ j
-    have hRL : MemLp R 2 μ := by
-      have : R = fun ω => (ρ ω (.inr j) : ℝ) - ∑ m, (ncCol s j m : ℝ) * ρ ω (.inl m) :=
-        funext hR
-      rw [this]
-      have hL : ∀ x, MemLp (fun ω => (ρ ω x : ℝ)) 2 μ := fun x => memLp_of_abs_le
-        ((measurable_of_countable (fun e : Fin N ⊕ Fin N → ℤ => (e x : ℝ))).comp
-          hρm).aestronglyMeasurable (hρε · x) 2
-      exact (hL _).sub (memLp_finsetSum _ fun m _ => (hL _).const_mul _)
-    obtain ⟨hL', hI'⟩ := ih (by omega) i'
-    have hyω : ∀ ω, y (Pk ω) = (σ : ℝ) *
-        (blindRotateErr q P word B b l s tv amount z (bk ω) (E ω) k i' : ℝ) + (z kk : ℝ) * R ω := by
-      intro ω; simp only [y, R, herr, hd]
-    have hyL : MemLp (fun ω => y (Pk ω)) 2 μ := by
-      rw [show (fun ω => y (Pk ω)) = fun ω => (σ : ℝ) *
-        (blindRotateErr q P word B b l s tv amount z (bk ω) (E ω) k i' : ℝ) + (z kk : ℝ) * R ω
-        from funext hyω]
-      exact (hL'.const_mul _).add (hRL.const_mul _)
-    have hcb : ∀ p a, |c p a| ≤ ((B / 2 : ℕ) : ℝ) := fun p a => by
-      have h := abs_extProdCoef_le hB hb hl hq (dOf p) j a
-      change |((extProdCoef word q B l (dOf p) j a : ℤ) : ℝ)| ≤ _
-      rw [← Int.cast_abs]
-      have h' : ((|extProdCoef word q B l (dOf p) j a| : ℤ) : ℝ) ≤ (((B / 2 : ℕ) : ℤ) : ℝ) :=
-        Int.cast_le.mpr h
-      rwa [Int.cast_natCast] at h'
-    have hcm : ∀ a, MemLp (fun ω => c (Pk ω) a) ⊤ μ := fun a =>
-      memLp_top_of_bound ((measurable_of_countable (fun p => c p a)).comp hP).aestronglyMeasurable
-        _ (Filter.Eventually.of_forall fun ω => by simpa [Real.norm_eq_abs] using hcb (Pk ω) a)
-    have hfun : (fun ω => (blindRotateErr q P word B b l s tv amount z (bk ω) (E ω) (k + 1) j : ℝ))
-        = fun ω => y (Pk ω) + ∑ a, c (Pk ω) a * Ef ω (π a) := funext heq
-    refine ⟨?_, ?_⟩
-    · rw [hfun]
-      exact hyL.add (memLp_finsetSum _ fun a _ => (hcm a).mul (hEL kk (π a).1 (π a).2))
-    · have hcore := integral_sq_add_noise_le (μ := μ) hP hEf hindF (V := V)
-        (D := ((B / 2 : ℕ) : ℝ)) (fun b => hE0 kk b.1 b.2)
-        (fun b b' hbb => hEE kk b.1 b.2 b'.1 b'.2 hbb) (fun b => hE2 kk b.1 b.2)
-        (fun b => hEL kk b.1 b.2) π gadgetRow_pair_injective y hyL c hcb
-      have hy2 : ∫ ω, y (Pk ω) ^ 2 ∂μ ≤ k * (2 * l * N * (((B / 2 : ℕ) : ℝ) ^ 2 * V) +
-          (1 + N) * ((2 : ℝ) ^ (q - b * l) / 2) ^ 2) +
-            (1 + N) * ((2 : ℝ) ^ (q - b * l) / 2) ^ 2 := by
-        rw [show (fun ω => y (Pk ω) ^ 2) = fun ω => ((σ : ℝ) *
-          (blindRotateErr q P word B b l s tv amount z (bk ω) (E ω) k i' : ℝ) +
-            (z kk : ℝ) * R ω) ^ 2 from funext fun ω => by rw [hyω],
-          integral_sq_add_of_integral_mul_eq_zero (hL'.const_mul _) (hRL.const_mul _)]
-        · have hσ' : (σ : ℝ) ^ 2 = 1 := by exact_mod_cast hσ
-          have e1 : (fun ω => ((σ : ℝ) *
-              (blindRotateErr q P word B b l s tv amount z (bk ω) (E ω) k i' : ℝ)) ^ 2) =
-              fun ω => (blindRotateErr q P word B b l s tv amount z (bk ω) (E ω) k i' : ℝ) ^ 2 := by
-            funext ω; rw [mul_pow, hσ', one_mul]
-          have e2 : (fun ω => ((z kk : ℝ) * R ω) ^ 2) = fun ω => (z kk : ℝ) ^ 2 * R ω ^ 2 := by
-            funext ω; ring
-          rw [e1, e2, integral_const_mul]
-          have hR2 : ∫ ω, R ω ^ 2 ∂μ ≤ (1 + N) * ((2 : ℝ) ^ (q - b * l) / 2) ^ 2 := by
-            rw [show (fun ω => R ω ^ 2) = fun ω => ((ρ ω (.inr j) : ℝ) -
-              ∑ m, (ncCol s j m : ℝ) * ρ ω (.inl m)) ^ 2 from funext fun ω => by rw [hR]]
-            exact integral_sq_round_le hρm hρε (hρρ kk) s hs j
-          have hz2 : (z kk : ℝ) ^ 2 ≤ 1 := by
-            have : (z kk : ℝ) ≤ 1 := by exact_mod_cast hz kk
-            nlinarith [Nat.cast_nonneg (α := ℝ) (z kk)]
-          have hR0 : 0 ≤ ∫ ω, R ω ^ 2 ∂μ := integral_nonneg fun ω => by positivity
-          have := mul_le_of_le_one_left hR0 hz2
-          linarith
-        · rw [show (fun ω => (σ : ℝ) *
-            (blindRotateErr q P word B b l s tv amount z (bk ω) (E ω) k i' : ℝ) *
-              ((z kk : ℝ) * R ω)) = fun ω => ((σ : ℝ) * z kk) *
-              ((blindRotateErr q P word B b l s tv amount z (bk ω) (E ω) k i' : ℝ) *
-                ((ρ ω (.inr j) : ℝ) - ∑ m, (ncCol s j m : ℝ) * ρ ω (.inl m))) from
-            funext fun ω => by rw [hR]; ring, integral_const_mul,
-            integral_mul_round_eq_zero hρm hρε hL' (fun x => hρe kk x i') s j, mul_zero]
-      rw [show (fun ω => (blindRotateErr q P word B b l s tv amount z (bk ω) (E ω) (k + 1) j :
-        ℝ) ^ 2) = fun ω => (y (Pk ω) + ∑ a, c (Pk ω) a * Ef ω (π a)) ^ 2 from
-          funext fun ω => by rw [heq ω]]
-      have hcard : (Fintype.card ((Fin l ⊕ Fin l) × Fin N) : ℝ) = 2 * l * N := by
-        push_cast [Fintype.card_prod, Fintype.card_sum, Fintype.card_fin]; ring
-      rw [hcard] at hcore
-      push_cast
-      linarith [hcore, hy2]
+      rw [hsel ω j]
+      simp only [blindRotateErr, dite_eq_left hkn]
+      rfl
+    simp only [hstep]
+    rw [max_self] at hle
+    refine ⟨hL, ?_⟩
+    rw [Nat.cast_succ]
+    linarith
 
 end BlindRotateMain
 
@@ -607,6 +715,156 @@ end BlindRotateMain
 section Results
 
 variable {N l : ℕ} [IsProbabilityMeasure μ]
+
+omit [IsProbabilityMeasure μ] in
+/-- `Add`'s error: with the inputs' errors `e1` and `e2` of second moment at most
+`v1` and `v2` at each coefficient and uncorrelated, the sum's error
+(`trlwePhase_add`) has second moment at most `v1 + v2`:
+`VarianceNoisePolicy<Add>`. -/
+theorem integral_trlweAddErr_sq_le (e1 e2 : Ω → Fin N → ℤ)
+    (he1L : ∀ j, MemLp (fun ω => (e1 ω j : ℝ)) 2 μ) (he2L : ∀ j, MemLp (fun ω => (e2 ω j : ℝ)) 2 μ)
+    {v1 v2 : ℝ} (hv1 : ∀ j, ∫ ω, (e1 ω j : ℝ) ^ 2 ∂μ ≤ v1)
+    (hv2 : ∀ j, ∫ ω, (e2 ω j : ℝ) ^ 2 ∂μ ≤ v2)
+    (he12 : ∀ j, ∫ ω, (e1 ω j : ℝ) * e2 ω j ∂μ = 0) (j : Fin N) :
+    ∫ ω, ((e1 ω j + e2 ω j : ℤ) : ℝ) ^ 2 ∂μ ≤ v1 + v2 := by
+  push_cast
+  rw [integral_sq_add_of_integral_mul_eq_zero (he1L j) (he2L j) (he12 j)]
+  linarith [hv1 j, hv2 j]
+
+omit [IsProbabilityMeasure μ] in
+/-- `Sub`'s error, as `integral_trlweAddErr_sq_le` (`trlwePhase_sub`):
+`VarianceNoisePolicy<Sub>`. -/
+theorem integral_trlweSubErr_sq_le (e1 e2 : Ω → Fin N → ℤ)
+    (he1L : ∀ j, MemLp (fun ω => (e1 ω j : ℝ)) 2 μ) (he2L : ∀ j, MemLp (fun ω => (e2 ω j : ℝ)) 2 μ)
+    {v1 v2 : ℝ} (hv1 : ∀ j, ∫ ω, (e1 ω j : ℝ) ^ 2 ∂μ ≤ v1)
+    (hv2 : ∀ j, ∫ ω, (e2 ω j : ℝ) ^ 2 ∂μ ≤ v2)
+    (he12 : ∀ j, ∫ ω, (e1 ω j : ℝ) * e2 ω j ∂μ = 0) (j : Fin N) :
+    ∫ ω, ((e1 ω j - e2 ω j : ℤ) : ℝ) ^ 2 ∂μ ≤ v1 + v2 := by
+  have h := integral_sq_add_of_integral_mul_eq_zero (Y := fun ω => -(e2 ω j : ℝ)) (he1L j)
+    ((he2L j).neg : MemLp (fun ω => -(e2 ω j : ℝ)) 2 μ)
+    (by rw [show (fun ω => (e1 ω j : ℝ) * -(e2 ω j : ℝ)) = fun ω => -((e1 ω j : ℝ) * e2 ω j)
+      from funext fun ω => by ring, integral_neg, he12 j, neg_zero])
+  rw [show (fun ω => ((e1 ω j - e2 ω j : ℤ) : ℝ) ^ 2) =
+    fun ω => ((e1 ω j : ℝ) + -(e2 ω j : ℝ)) ^ 2 from funext fun ω => by push_cast; ring, h]
+  simp only [neg_sq]
+  linarith [hv1 j, hv2 j]
+
+/-- The external product adds at most `vartheta` to the error so far: with the
+TRGSW's rows' noise `E` random and
+
+* `P`: what the decomposed TRLWE `d` and an error `y` so far are determined by,
+  `E` independent of `P`,
+* `hE0`, `hEE`, `hE2`: `E`'s coefficients mean `0`, pairwise uncorrelated, of
+  second moment at most `V`,
+* `hρρ`, `hρy` (the Independence Heuristic): the rounding errors of `d`'s
+  decomposition pairwise uncorrelated and uncorrelated with `y`,
+
+`y` plus the external product's new error on `d` for a TRGSW of `μm ≤ 1`
+(`trlwePhase_externalProduct_err`), `extProdNoise + μm * extProdRound`, has
+second moment at most `E[y^2]` plus
+`vartheta = 2 * l * N * (B / 2)^2 * V + (1 + N) * ε^2`, `ε = 2^(q - b * l) / 2`:
+`cmux_vartheta`. -/
+theorem integral_extProdErr_sq_le {α : Type*} [MeasurableSpace α] [Countable α]
+    [MeasurableSingletonClass α] {word q B b μm : ℕ} (hB : B = 2 ^ b) (hb : 1 ≤ b)
+    (hl : b * l ≤ q) (hq : q ≤ word) (hμ : μm ≤ 1) (s : Fin N → ℤ) (hs : ∀ j, |s j| ≤ 1)
+    {P : Ω → α} (hP : Measurable P) {E : Ω → Fin (2 * l) → Fin N → ℤ} (hEm : Measurable E)
+    (hind : P ⟂ᵢ[μ] E) {V : ℝ} (hE0 : ∀ r m, ∫ ω, (E ω r m : ℝ) ∂μ = 0)
+    (hEE : ∀ r m r' m', (r, m) ≠ (r', m') → ∫ ω, (E ω r m : ℝ) * E ω r' m' ∂μ = 0)
+    (hE2 : ∀ r m, ∫ ω, (E ω r m : ℝ) ^ 2 ∂μ ≤ V)
+    (hEL : ∀ r m, MemLp (fun ω => (E ω r m : ℝ)) 2 μ)
+    (d : α → Trlwe (ZMod (2 ^ q)) N) (y : α → ℝ) (hyL : MemLp (fun ω => y (P ω)) 2 μ)
+    (hρρ : ∀ x x', x ≠ x' → ∫ ω, (trlweDigitRound word q B b l (d (P ω)) x : ℝ) *
+      trlweDigitRound word q B b l (d (P ω)) x' ∂μ = 0)
+    (hρy : ∀ x, ∫ ω, (trlweDigitRound word q B b l (d (P ω)) x : ℝ) * y (P ω) ∂μ = 0)
+    (j : Fin N) :
+    ∫ ω, (y (P ω) + (extProdNoise word q B l (d (P ω)) (E ω) j : ℝ) +
+      μm * (extProdRound word q B b l s (d (P ω)) j : ℝ)) ^ 2 ∂μ ≤
+      ∫ ω, y (P ω) ^ 2 ∂μ + (2 * l * N * (((B / 2 : ℕ) : ℝ) ^ 2 * V) +
+        (1 + N) * ((2 : ℝ) ^ (q - b * l) / 2) ^ 2) :=
+  (extProdErr_sq_aux hB hb hl hq hμ s hs hP hEm hind hE0 hEE hE2 hEL d y hyL hρρ hρy j).2
+
+/-- `ExternalProduct`'s error: for an input TRLWE `c` of error `e`, the output's
+error is `μm * e + extProdNoise + μm * extProdRound`
+(`trlwePhase_externalProduct_err`). With `E` independent of `c` and `e`, the
+hypotheses of `integral_extProdErr_sq_le` on `E` and on `c`'s rounding errors,
+and `e`'s coefficients of second moment at most `v`, it has second moment at
+most `v + vartheta`: `VarianceNoisePolicy<ExternalProduct>`. -/
+theorem integral_externalProductErr_sq_le {word q B b μm : ℕ} (hB : B = 2 ^ b) (hb : 1 ≤ b)
+    (hl : b * l ≤ q) (hq : q ≤ word) (hμ : μm ≤ 1) (s : Fin N → ℤ) (hs : ∀ j, |s j| ≤ 1)
+    (c : Ω → Trlwe (ZMod (2 ^ q)) N) (e : Ω → Fin N → ℤ) (hcm : Measurable fun ω => (c ω, e ω))
+    {E : Ω → Fin (2 * l) → Fin N → ℤ} (hEm : Measurable E)
+    (hind : (fun ω => (c ω, e ω)) ⟂ᵢ[μ] E) {V : ℝ}
+    (hE0 : ∀ r m, ∫ ω, (E ω r m : ℝ) ∂μ = 0)
+    (hEE : ∀ r m r' m', (r, m) ≠ (r', m') → ∫ ω, (E ω r m : ℝ) * E ω r' m' ∂μ = 0)
+    (hE2 : ∀ r m, ∫ ω, (E ω r m : ℝ) ^ 2 ∂μ ≤ V)
+    (hEL : ∀ r m, MemLp (fun ω => (E ω r m : ℝ)) 2 μ) {v : ℝ}
+    (heL : ∀ j, MemLp (fun ω => (e ω j : ℝ)) 2 μ) (he : ∀ j, ∫ ω, (e ω j : ℝ) ^ 2 ∂μ ≤ v)
+    (hρρ : ∀ x x', x ≠ x' → ∫ ω, (trlweDigitRound word q B b l (c ω) x : ℝ) *
+      trlweDigitRound word q B b l (c ω) x' ∂μ = 0)
+    (hρe : ∀ x j, ∫ ω, (trlweDigitRound word q B b l (c ω) x : ℝ) * e ω j ∂μ = 0)
+    (j : Fin N) :
+    ∫ ω, ((μm * e ω j + extProdNoise word q B l (c ω) (E ω) j +
+      μm * extProdRound word q B b l s (c ω) j : ℤ) : ℝ) ^ 2 ∂μ ≤
+      v + (2 * l * N * (((B / 2 : ℕ) : ℝ) ^ 2 * V) +
+        (1 + N) * ((2 : ℝ) ^ (q - b * l) / 2) ^ 2) := by
+  let y : Trlwe (ZMod (2 ^ q)) N × (Fin N → ℤ) → ℝ := fun p => (μm : ℝ) * (p.2 j : ℝ)
+  have hyL : MemLp (fun ω => y (c ω, e ω)) 2 μ := (heL j).const_mul _
+  have hρy : ∀ x, ∫ ω, (trlweDigitRound word q B b l (c ω) x : ℝ) * y (c ω, e ω) ∂μ = 0 := by
+    intro x
+    rw [show (fun ω => (trlweDigitRound word q B b l (c ω) x : ℝ) * y (c ω, e ω)) =
+      fun ω => (μm : ℝ) * ((trlweDigitRound word q B b l (c ω) x : ℝ) * e ω j) from
+        funext fun ω => by simp only [y]; ring, integral_const_mul, hρe x j, mul_zero]
+  have hle := integral_extProdErr_sq_le hB hb hl hq hμ s hs hcm hEm hind hE0 hEE hE2 hEL
+    (fun p => p.1) y hyL hρρ hρy j
+  have hy2 : ∫ ω, y (c ω, e ω) ^ 2 ∂μ ≤ v := by
+    rw [show (fun ω => y (c ω, e ω) ^ 2) = fun ω => (μm : ℝ) ^ 2 * (e ω j : ℝ) ^ 2 from
+      funext fun ω => by simp only [y]; ring, integral_const_mul]
+    have hμ2 : (μm : ℝ) ^ 2 ≤ 1 := by
+      have : (μm : ℝ) ≤ 1 := by exact_mod_cast hμ
+      nlinarith [Nat.cast_nonneg (α := ℝ) μm]
+    have h0 : 0 ≤ ∫ ω, (e ω j : ℝ) ^ 2 ∂μ := integral_nonneg fun ω => by positivity
+    nlinarith [he j]
+  rw [show (fun ω => ((μm * e ω j + extProdNoise word q B l (c ω) (E ω) j +
+      μm * extProdRound word q B b l s (c ω) j : ℤ) : ℝ) ^ 2) = fun ω =>
+        (y (c ω, e ω) + (extProdNoise word q B l (c ω) (E ω) j : ℝ) +
+          μm * (extProdRound word q B b l s (c ω) j : ℝ)) ^ 2 from
+    funext fun ω => by simp only [y]; push_cast; ring]
+  linarith
+
+/-- `CMux`'s error: for inputs `cand0` and `cand1` of errors `e0` and `e1`, the
+output's error is `e0` if `μm = 0` and `e1` if `μm = 1`, plus the external
+product's new error on `cand1 - cand0` (`trlwePhase_cmux_err`). With `E`
+independent of the inputs and their errors, the hypotheses of
+`integral_extProdErr_sq_le` on `E` and on the rounding errors of
+`cand1 - cand0`, and the coefficients of `e0` and `e1` of second moment at most
+`v0` and `v1`, it has second moment at most `max v0 v1 + vartheta`:
+`VarianceNoisePolicy<CMux>`. -/
+theorem integral_cmuxErr_sq_le {word q B b μm : ℕ} (hB : B = 2 ^ b) (hb : 1 ≤ b)
+    (hl : b * l ≤ q) (hq : q ≤ word) (hμ : μm ≤ 1) (s : Fin N → ℤ) (hs : ∀ j, |s j| ≤ 1)
+    (cand0 cand1 : Ω → Trlwe (ZMod (2 ^ q)) N) (e0 e1 : Ω → Fin N → ℤ)
+    (hdm : Measurable fun ω => (cand0 ω, cand1 ω, e0 ω, e1 ω))
+    {E : Ω → Fin (2 * l) → Fin N → ℤ} (hEm : Measurable E)
+    (hind : (fun ω => (cand0 ω, cand1 ω, e0 ω, e1 ω)) ⟂ᵢ[μ] E) {V : ℝ}
+    (hE0 : ∀ r m, ∫ ω, (E ω r m : ℝ) ∂μ = 0)
+    (hEE : ∀ r m r' m', (r, m) ≠ (r', m') → ∫ ω, (E ω r m : ℝ) * E ω r' m' ∂μ = 0)
+    (hE2 : ∀ r m, ∫ ω, (E ω r m : ℝ) ^ 2 ∂μ ≤ V)
+    (hEL : ∀ r m, MemLp (fun ω => (E ω r m : ℝ)) 2 μ) {v0 v1 : ℝ}
+    (he0L : ∀ j, MemLp (fun ω => (e0 ω j : ℝ)) 2 μ)
+    (he1L : ∀ j, MemLp (fun ω => (e1 ω j : ℝ)) 2 μ)
+    (he0 : ∀ j, ∫ ω, (e0 ω j : ℝ) ^ 2 ∂μ ≤ v0) (he1 : ∀ j, ∫ ω, (e1 ω j : ℝ) ^ 2 ∂μ ≤ v1)
+    (hρρ : ∀ x x', x ≠ x' →
+      ∫ ω, (trlweDigitRound word q B b l (trlweSub (cand1 ω) (cand0 ω)) x : ℝ) *
+        trlweDigitRound word q B b l (trlweSub (cand1 ω) (cand0 ω)) x' ∂μ = 0)
+    (hρe : ∀ x j, ∫ ω, (trlweDigitRound word q B b l (trlweSub (cand1 ω) (cand0 ω)) x : ℝ) *
+      ((if μm = 0 then e0 ω j else e1 ω j : ℤ) : ℝ) ∂μ = 0)
+    (j : Fin N) :
+    ∫ ω, (((if μm = 0 then e0 ω j else e1 ω j) +
+      extProdNoise word q B l (trlweSub (cand1 ω) (cand0 ω)) (E ω) j +
+        μm * extProdRound word q B b l s (trlweSub (cand1 ω) (cand0 ω)) j : ℤ) : ℝ) ^ 2 ∂μ ≤
+      max v0 v1 + (2 * l * N * (((B / 2 : ℕ) : ℝ) ^ 2 * V) +
+        (1 + N) * ((2 : ℝ) ^ (q - b * l) / 2) ^ 2) :=
+  (cmuxErr_sq_aux hB hb hl hq hμ s hs cand0 cand1 e0 e1 hdm hEm hind hE0 hEE hE2 hEL he0L he1L
+    he0 he1 hρρ hρe j).2
 
 /-- BlindRotate's error, the bootstrap key `bk` and its rows' noise `E` random:
 with `bk i` a TRGSW of `z i ≤ 1` whose rows' noise is `E i` (as in
@@ -622,7 +880,9 @@ with `bk i` a TRGSW of `z i ≤ 1` whose rows' noise is `E i` (as in
 
 each coefficient's second moment is at most
 `n * (2 * l * N * (B / 2)^2 * V + (1 + N) * ε^2)`, `ε = 2^(q - b * l) / 2`:
-`VarianceNoisePolicy<BlindRotate>`'s `n * cmux_vartheta`. -/
+`VarianceNoisePolicy<BlindRotate>`'s `n * cmux_vartheta`. Each round is a CMux
+of `acc` and `rotate(acc, a_k)` under `bk k`; the proof applies the lemma behind
+`integral_cmuxErr_sq_le` round by round. -/
 theorem integral_blindRotateErr_sq_le [NeZero N] {n word q B b : ℕ}
     (hB : B = 2 ^ b) (hb : 1 ≤ b) (hl : b * l ≤ q) (hq : q ≤ word) (P : PolyMul (ZMod (2 ^ q)) N)
     (s : Fin N → ℤ) (hs : ∀ j, |s j| ≤ 1) (tv : Trlwe (ZMod (2 ^ q)) N)

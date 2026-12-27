@@ -315,7 +315,9 @@ following:
 - With the keys' noise random, independent of what came before, mean 0 and
   pairwise uncorrelated, and the gadget decomposition's rounding errors
   uncorrelated as the TFHE paper's Independence Heuristic assumes, the
-  second moment of `BlindRotate`'s and a gate's error is at most the
+  external product adds at most `cmux_vartheta` to the error so far, and so
+  the second moment of `ExternalProduct`'s, `CMux`'s, `BlindRotate`'s (`n`
+  CMuxes) and a gate's error is at most the
   average-case formulas
   [`variance_noise.hpp`](include/tfhe/utility/analysis/variance_noise.hpp)
   computes.
@@ -324,9 +326,11 @@ following:
   moment at most `gate_bootstrap_input_variance`. Reading the failure
   probability off a Gaussian, as `gate_log2_failure_probability` does, is not
   proved.
-- `VarianceNoisePolicy`'s `from_key_variance` for `BlindRotate`,
-  `gate_output_variance` and `gate_bootstrap_input_variance` compute exactly
-  these bounds, `double`'s rounding aside.
+- With their inputs' errors uncorrelated, `Add`'s and `Sub`'s error has
+  second moment at most the sum of theirs.
+- `VarianceNoisePolicy` for `Add`, `Sub`, `ExternalProduct`, `CMux` and
+  `BlindRotate`, `gate_output_variance` and `gate_bootstrap_input_variance`
+  compute exactly these bounds, `double`'s rounding aside.
 
 The proofs are about
 Lean models of the C++, which review compares with the code; nothing else in
