@@ -161,3 +161,52 @@ jobs:
 
       - name: Test
         run: ctest --test-dir ${{ matrix.build_dir }} --output-on-failure
+
+  # Builds test/consumer, which runs the README's example, against torqus got
+  # the ways the README describes. Needs only a C++20 compiler and CMake.
+  consumer:
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    name: consumer-${{ matrix.mode }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [package, fetchcontent, subdirectory, conan]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Install torqus
+        if: matrix.mode == 'package'
+        run: |
+          cmake -S . -B build/torqus -DBUILD_TESTING=OFF
+          cmake --install build/torqus --prefix "$RUNNER_TEMP/torqus"
+          echo "CONSUMER_ARGS=-DCMAKE_PREFIX_PATH=$RUNNER_TEMP/torqus" >> "$GITHUB_ENV"
+
+      - name: Create and install the Conan package
+        if: matrix.mode == 'conan'
+        run: |
+          pipx install conan
+          conan profile detect
+          conan create . --build=missing -s compiler.cppstd=20
+          version=$(conan inspect . --format=json | jq -r .version)
+          conan install --requires="torqus/$version" --output-folder=build/conan \
+            -g CMakeDeps -g CMakeToolchain -s build_type=Release -s compiler.cppstd=20
+          echo "CONSUMER_ARGS=-DCMAKE_TOOLCHAIN_FILE=$PWD/build/conan/conan_toolchain.cmake" >> "$GITHUB_ENV"
+
+      - name: Configure
+        run: |
+          cmake -S test/consumer -B build/consumer -DCMAKE_BUILD_TYPE=Release \
+            -DTORQUS_CONSUMER_MODE=${{ matrix.mode == 'conan' && 'package' || matrix.mode }} \
+            -DTORQUS_SOURCE_DIR="$PWD" -DTORQUS_GIT_TAG="$(git rev-parse HEAD)" \
+            $CONSUMER_ARGS
+
+      - name: Build
+        run: cmake --build build/consumer --parallel
+
+      - name: Test
+        run: ctest --test-dir build/consumer --output-on-failure

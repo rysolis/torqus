@@ -237,6 +237,7 @@ torqus/
 │   └── lean/             # Lean 4 proofs of the algorithms (see proofs/lean/README.md)
 ├── test/
 │   ├── compile/          # compile-only interface/contract tests
+│   ├── consumer/         # an application's CMake project; CI builds the README example with it
 │   ├── runtime/          # GoogleTest runtime tests
 │   └── test.cpp
 └── README.md

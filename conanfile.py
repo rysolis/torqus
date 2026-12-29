@@ -2,6 +2,7 @@ import os
 import re
 
 from conan import ConanFile
+from conan.tools.build import check_min_cppstd
 from conan.tools.cmake import CMake, CMakeToolchain, CMakeDeps, cmake_layout
 from conan.tools.files import load
 
@@ -39,6 +40,11 @@ class TorqusConan(ConanFile):
         # torqusTargets.cmake, so it stays part of the package_id.
         self.info.settings.clear()
 
+    # CMakeDeps does not pass on torqus's cxx_std_20, so a consumer's profile
+    # must set compiler.cppstd to 20 or later.
+    def validate(self):
+        check_min_cppstd(self, 20)
+
     def layout(self):
         cmake_layout(self)
 
@@ -66,3 +72,9 @@ class TorqusConan(ConanFile):
         self.cpp_info.set_property("cmake_target_name", "torqus::torqus")
         self.cpp_info.libdirs = []
         self.cpp_info.bindirs = []
+        # The same usage requirements torqusTargets.cmake gives, which
+        # CMakeDeps does not read.
+        if not self.options.enable_simd:
+            self.cpp_info.defines = ["TORQUS_DISABLE_SIMD"]
+        if self.settings.os in ("Linux", "FreeBSD"):
+            self.cpp_info.system_libs = ["pthread"]
