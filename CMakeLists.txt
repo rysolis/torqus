@@ -133,9 +133,8 @@ endif()
 # --------------------------------------------
 # Threading
 # --------------------------------------------
-# torqus/utility/thread_pool.hpp (ThreadPool) is std::thread-based, for
-# consumers that want to parallelize work across ciphertexts/entities of
-# their own. Not linked under Emscripten -- a wasm consumer that wants a
+# torqus/utility/thread_pool.hpp (detail::ThreadPool) is std::thread-based.
+# Not linked under Emscripten -- a wasm consumer that wants a
 # thread pool sizes and configures it on its own build's terms (e.g.
 # -pthread / -sPROXY_TO_PTHREAD), which is outside this header-only
 # library's own build.

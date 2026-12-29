@@ -9,7 +9,7 @@
 using namespace torqus;
 
 TEST(ThreadPoolTest, RunsJobsAndReturnsPerJobResults) {
-  ThreadPool pool(4);
+  detail::ThreadPool pool(4);
 
   constexpr uint32_t kJobs = 64;
   std::vector<std::future<uint32_t>> futures;
@@ -23,7 +23,7 @@ TEST(ThreadPoolTest, RunsJobsAndReturnsPerJobResults) {
 }
 
 TEST(ThreadPoolTest, DistinctSlotsWrittenConcurrentlyStayIndependent) {
-  ThreadPool pool(4);
+  detail::ThreadPool pool(4);
 
   constexpr uint32_t kSlots = 64;
   std::vector<uint32_t> res(kSlots, 0);
@@ -40,7 +40,7 @@ TEST(ThreadPoolTest, DistinctSlotsWrittenConcurrentlyStayIndependent) {
 }
 
 TEST(ThreadPoolTest, ZeroThreadsRunsJobsInlineSynchronously) {
-  ThreadPool pool(0);
+  detail::ThreadPool pool(0);
   EXPECT_EQ(pool.size(), 0u);
 
   std::future<uint32_t> fut = pool.submit([] { return 42u; });
@@ -51,6 +51,6 @@ TEST(ThreadPoolTest, ZeroThreadsRunsJobsInlineSynchronously) {
 }
 
 TEST(ThreadPoolTest, SizeReflectsThreadCount) {
-  ThreadPool pool(3);
+  detail::ThreadPool pool(3);
   EXPECT_EQ(pool.size(), 3u);
 }

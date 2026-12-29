@@ -16,7 +16,7 @@
 #include <utility>
 #include <vector>
 
-namespace torqus {
+namespace torqus::detail {
 
 // Fixed-size pool of worker threads, all spun up in the constructor and
 // parked on a shared task queue until work (or destruction) wakes them.
@@ -110,6 +110,6 @@ class ThreadPool {
   bool stop_ = false;
 };
 
-}  // namespace torqus
+}  // namespace torqus::detail
 
 #endif  // TORQUS_UTILITY_THREAD_POOL_HPP

@@ -26,6 +26,7 @@ a compile-time template argument you choose.
 - [Using torqus in your application](#using-torqus-in-your-application)
 - [Parameters and noise](#parameters-and-noise)
 - [Build options](#build-options)
+- [API stability](#api-stability)
 - [Security status](#security-status)
 - [Formal verification](#formal-verification)
 - [Package managers](#package-managers)
@@ -51,12 +52,13 @@ Every gate bootstraps, so its output has fresh noise and gates chain to any
 depth. Each gate takes Lwe-shaped ciphertexts (`Cipher<Lwe>`) and returns
 one.
 
-The building blocks underneath are public too, for research or for your own
+The building blocks underneath can be used too, for research or for your own
 gates: `TLWE`/`TRLWE`/`TRGSW`, `Add`/`Sub`/`KeySwitch`/`SampleExtract`,
 `ExternalProduct`/`CMux`/`BlindRotate`/`GateBootstrap`, and the gates' own
 `exec`/`exec_impl` ([`torqus/operation.hpp`](include/torqus/operation.hpp),
 [`torqus/gate.hpp`](include/torqus/gate.hpp)). The polynomial multiplication and
-the bootstrap backend can be swapped at compile time.
+the bootstrap backend can be swapped at compile time. These are not covered by
+the [API stability](#api-stability) promise.
 
 ## Getting started
 
@@ -226,6 +228,32 @@ the same in every translation unit of a program:
 
 The core needs only a C++20 compiler. Boost is needed only for the
 worst-case noise bounds of `torqus/utility/analysis/noise.hpp`.
+
+## API stability
+
+From v1.0.0, torqus follows [semantic versioning](https://semver.org/): a
+minor or patch release does not break code that uses only the following.
+
+| What | Header |
+| --- | --- |
+| `generate_keys`, `generate_public_key` | `torqus/key_generation.hpp` |
+| `SecretKey`, `EvalKey`, `PublicKey` | `torqus/secret_key.hpp`, `torqus/key.hpp` |
+| `Encryptor`, `Decryptor`, `Evaluator` | `torqus/encryptor.hpp`, `torqus/decryptor.hpp`, `torqus/evaluator.hpp` |
+| `Dial`, `Cipher` | `torqus/cipher.hpp` |
+| The parameter types (`lwe_params`, `rlwe_params`, `tlwe_core_params`, `trlwe_core_params`, `noise_params`, `dcp_params`, `kst_params`) | `torqus/params.hpp` |
+| The `serialize` functions, and the bytes they write | `torqus/serialize.hpp` |
+| `SecureRandomEngine` | `torqus/utility/random_generator.hpp` |
+| The macros and CMake options in [Build options](#build-options) | |
+
+Everything else may change in a minor release, in particular:
+
+- the operations and the gates' `exec`/`exec_impl` (`torqus/operation/`,
+  `torqus/gate/`) and the ciphertext types underneath `Cipher`
+- the internals of `torqus/algebra/` and `torqus/primitive/`
+- the noise analysis in `torqus/utility/analysis/`
+- the contract for swapping in another polynomial multiplication or bootstrap
+  backend
+- anything in a namespace named `detail`
 
 ## Security status
 
