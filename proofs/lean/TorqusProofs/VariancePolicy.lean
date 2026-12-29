@@ -48,6 +48,33 @@ noncomputable def cmuxVartheta (N B l : ℕ) (selectorVariance : ℝ) : ℝ :=
   let eps := gadgetEps B l
   2 * l * N * (beta * beta) * selectorVariance + (1 + N) * eps * eps
 
+/-- `VarianceNoisePolicy<Add<Params>>::compute`, and `Sub`'s, which is the same,
+with the tracked variances of `lhs` and `rhs` as arguments.
+```cpp
+return tracker->get(lhs) + tracker->get(rhs);
+``` -/
+noncomputable def addVariance (lhsVariance rhsVariance : ℝ) : ℝ :=
+  lhsVariance + rhsVariance
+
+/-- `VarianceNoisePolicy<ExternalProduct<Rlwe, Decomp>>::compute`, with the
+tracked variances of the TRGSW `lhs` and the TRLWE `rhs` as arguments.
+```cpp
+return variance_noise_detail::cmux_vartheta<N, B, l>(tracker->get(lhs)) +
+       tracker->get(rhs);
+``` -/
+noncomputable def externalProductVariance (N B l : ℕ) (lhsVariance rhsVariance : ℝ) : ℝ :=
+  cmuxVartheta N B l lhsVariance + rhsVariance
+
+/-- `VarianceNoisePolicy<CMux<Rlwe, Decomp, ExtProd>>::compute`, with the tracked
+variances of `selector`, `lhs` and `rhs` as arguments.
+```cpp
+return std::max(tracker->get(lhs), tracker->get(rhs)) +
+       variance_noise_detail::cmux_vartheta<N, B, l>(
+           tracker->get(selector));
+``` -/
+noncomputable def cmuxVariance (N B l : ℕ) (selectorVariance lhsVariance rhsVariance : ℝ) : ℝ :=
+  max lhsVariance rhsVariance + cmuxVartheta N B l selectorVariance
+
 /-- `VarianceNoisePolicy<BlindRotate<Lwe, Rlwe, Decomp, ExtProd>>::from_key_variance`,
 `n = Lwe::n`, `N = Rlwe::N`, `B = Decomp::B`, `l = Decomp::l`.
 ```cpp
@@ -185,6 +212,45 @@ private theorem half_cast {B b : ℕ} (hB : B = 2 ^ b) (hb : 1 ≤ b) :
 ## REVIEW: results
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ -/
 
+/-- `cmux_vartheta` at `V / (2^q)^2` is the `vartheta` of
+`integral_extProdErr_sq_le` over `(2^q)^2`. -/
+theorem cmuxVartheta_eq {N B b l q : ℕ} (hB : B = 2 ^ b) (hb : 1 ≤ b) (hl : b * l ≤ q) (V : ℝ) :
+    cmuxVartheta N B l (V / ((2 : ℝ) ^ q) ^ 2) =
+      (2 * l * N * (((B / 2 : ℕ) : ℝ) ^ 2 * V) + (1 + N) * ((2 : ℝ) ^ (q - b * l) / 2) ^ 2) /
+        ((2 : ℝ) ^ q) ^ 2 := by
+  simp only [cmuxVartheta, gadgetEps]
+  rw [mul_assoc (1 + (N : ℝ)), eps_sq_eq hB hb hl, half_cast hB hb]
+  field_simp
+
+/-- `Add`'s and `Sub`'s `compute` at `v1 / (2^q)^2` and `v2 / (2^q)^2` is the
+bound of `integral_trlweAddErr_sq_le` and `integral_trlweSubErr_sq_le` over
+`(2^q)^2`. -/
+theorem addVariance_eq {q : ℕ} (v1 v2 : ℝ) :
+    addVariance (v1 / ((2 : ℝ) ^ q) ^ 2) (v2 / ((2 : ℝ) ^ q) ^ 2) =
+      (v1 + v2) / ((2 : ℝ) ^ q) ^ 2 := by
+  rw [addVariance, add_div]
+
+/-- `ExternalProduct`'s `compute` at `V / (2^q)^2` and `v / (2^q)^2` is
+`integral_externalProductErr_sq_le`'s bound over `(2^q)^2`. -/
+theorem externalProductVariance_eq {N B b l q : ℕ} (hB : B = 2 ^ b) (hb : 1 ≤ b)
+    (hl : b * l ≤ q) (V v : ℝ) :
+    externalProductVariance N B l (V / ((2 : ℝ) ^ q) ^ 2) (v / ((2 : ℝ) ^ q) ^ 2) =
+      (v + (2 * l * N * (((B / 2 : ℕ) : ℝ) ^ 2 * V) +
+        (1 + N) * ((2 : ℝ) ^ (q - b * l) / 2) ^ 2)) / ((2 : ℝ) ^ q) ^ 2 := by
+  rw [externalProductVariance, cmuxVartheta_eq hB hb hl]
+  ring
+
+/-- `CMux`'s `compute` at `V / (2^q)^2`, `v0 / (2^q)^2` and `v1 / (2^q)^2` is
+`integral_cmuxErr_sq_le`'s bound over `(2^q)^2`. -/
+theorem cmuxVariance_eq {N B b l q : ℕ} (hB : B = 2 ^ b) (hb : 1 ≤ b) (hl : b * l ≤ q)
+    (V v0 v1 : ℝ) :
+    cmuxVariance N B l (V / ((2 : ℝ) ^ q) ^ 2) (v0 / ((2 : ℝ) ^ q) ^ 2)
+        (v1 / ((2 : ℝ) ^ q) ^ 2) =
+      (max v0 v1 + (2 * l * N * (((B / 2 : ℕ) : ℝ) ^ 2 * V) +
+        (1 + N) * ((2 : ℝ) ^ (q - b * l) / 2) ^ 2)) / ((2 : ℝ) ^ q) ^ 2 := by
+  rw [cmuxVariance, cmuxVartheta_eq hB hb hl, max_div_div_right (by positivity)]
+  ring
+
 /-- `BlindRotate`'s `from_key_variance` at `V / (2^q)^2` is
 `integral_blindRotateErr_sq_le`'s bound over `(2^q)^2`. -/
 theorem blindRotateVariance_eq {n N B b l q : ℕ} (hB : B = 2 ^ b) (hb : 1 ≤ b) (hl : b * l ≤ q)
@@ -192,9 +258,7 @@ theorem blindRotateVariance_eq {n N B b l q : ℕ} (hB : B = 2 ^ b) (hb : 1 ≤ 
     blindRotateVariance n N B l (V / ((2 : ℝ) ^ q) ^ 2) =
       (n * (2 * l * N * (((B / 2 : ℕ) : ℝ) ^ 2 * V) + (1 + N) * ((2 : ℝ) ^ (q - b * l) / 2) ^ 2))
         / ((2 : ℝ) ^ q) ^ 2 := by
-  simp only [blindRotateVariance, cmuxVartheta, gadgetEps]
-  rw [mul_assoc (1 + (N : ℝ)), eps_sq_eq hB hb hl, half_cast hB hb]
-  field_simp
+  rw [blindRotateVariance, cmuxVartheta_eq hB hb hl, mul_div_assoc]
 
 /-- `gate_output_variance` at `V / (2^q)^2` and `V' / (2^q)^2`, with the key
 switch from and to the same `ModTorus<q>`, is `integral_gateTailErr_sq_le`'s
