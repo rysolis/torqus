@@ -90,6 +90,20 @@ def keySwitchDigit (word q K t v i : ℕ) : ℤ :=
   (digit : ℤ) - (K / 2 : ℕ)
 
 /-! ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+## REVIEW: specification
+
+The objects the results are stated in. Check each against its docstring.
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ -/
+
+/-- A gadget of base `B = 2^b` (`b ≥ 1`) and `l` digits, the digits within a
+Torus of `q` bits held in a `word`-bit word. -/
+structure GadgetParams (word q B b l : ℕ) : Prop where
+  base_eq : B = 2 ^ b
+  one_le_bits : 1 ≤ b
+  digits_le : b * l ≤ q
+  q_le_word : q ≤ word
+
+/-! ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 ## NOT FOR REVIEW: proof steps
 
 Checked by Lean; nothing above or in the results depends on reading them.
@@ -186,9 +200,9 @@ A digit `d` in `[-B/2, B/2)` is `-B ≤ 2 * d < B`. Dividing the congruence by
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ -/
 
 /-- Every digit of `GadgetRepr` is in `[-B/2, B/2)`. -/
-theorem gadgetDigit_mem {word q B b l : ℕ} (hB : B = 2 ^ b) (hb : 1 ≤ b) (hl : b * l ≤ q)
-    (hq : q ≤ word) (v i : ℕ) :
+theorem gadgetDigit_mem {word q B b l : ℕ} (hG : GadgetParams word q B b l) (v i : ℕ) :
     -(B : ℤ) ≤ 2 * gadgetDigit word q B l v i ∧ 2 * gadgetDigit word q B l v i < B := by
+  obtain ⟨hB, hb, hl, hq⟩ := id hG
   rw [gadgetDigit_eq hB hb hl hq]
   have hlt := Nat.mod_lt
     ((v + offT q b l + rnd (q - b * l)) % 2 ^ word / 2 ^ (q - b * (i + 1))) (Nat.two_pow_pos b)
@@ -203,11 +217,11 @@ theorem gadgetDigit_mem {word q B b l : ℕ} (hB : B = 2 ^ b) (hb : 1 ≤ b) (hl
 
 /-- The digits of `GadgetRepr`, weighted `2^(q - b * (i + 1))`, give `v` modulo
 `2^q` up to an `e` with `2 * |e| ≤ 2^(q - b * l)`. -/
-theorem gadgetDigit_reconstruct {word q B b l : ℕ} (hB : B = 2 ^ b) (hb : 1 ≤ b)
-    (hl : b * l ≤ q) (hq : q ≤ word) (v : ℕ) :
+theorem gadgetDigit_reconstruct {word q B b l : ℕ} (hG : GadgetParams word q B b l) (v : ℕ) :
     ∃ e : ℤ, 2 * |e| ≤ 2 ^ (q - b * l) ∧
       ∑ i ∈ Finset.range l, gadgetDigit word q B l v i * 2 ^ (q - b * (i + 1)) ≡ v + e
         [ZMOD 2 ^ q] := by
+  obtain ⟨hB, hb, hl, hq⟩ := id hG
   set r := q - b * l with hr
   set Y := v + offT q b l + rnd r with hY
   set X := Y % 2 ^ word with hX
@@ -255,21 +269,21 @@ theorem gadgetDigit_reconstruct {word q B b l : ℕ} (hB : B = 2 ^ b) (hb : 1 �
       ((X / 2 ^ r / 2 ^ (b * l) : ℕ) : ℤ) * hq'' + ((Y / 2 ^ word : ℕ) : ℤ) * hw'
 
 /-- Every digit of `KeySwitch` is in `[-K/2, K/2)`. -/
-theorem keySwitchDigit_mem {word q K b t : ℕ} (hK : K = 2 ^ b) (hb : 1 ≤ b) (ht : b * t ≤ q)
-    (hq : q ≤ word) (v i : ℕ) :
+theorem keySwitchDigit_mem {word q K b t : ℕ} (hG : GadgetParams word q K b t) (v i : ℕ) :
     -(K : ℤ) ≤ 2 * keySwitchDigit word q K t v i ∧ 2 * keySwitchDigit word q K t v i < K := by
+  obtain ⟨hK, hb, ht, hq⟩ := hG
   rw [keySwitchDigit_eq_gadgetDigit]
-  exact gadgetDigit_mem hK hb ht hq v i
+  exact gadgetDigit_mem ⟨hK, hb, ht, hq⟩ v i
 
 /-- The digits of `KeySwitch`, weighted `2^(q - b * (i + 1))`, give `v` modulo
 `2^q` up to an `e` with `2 * |e| ≤ 2^(q - b * t)`. -/
-theorem keySwitchDigit_reconstruct {word q K b t : ℕ} (hK : K = 2 ^ b) (hb : 1 ≤ b)
-    (ht : b * t ≤ q) (hq : q ≤ word) (v : ℕ) :
+theorem keySwitchDigit_reconstruct {word q K b t : ℕ} (hG : GadgetParams word q K b t) (v : ℕ) :
     ∃ e : ℤ, 2 * |e| ≤ 2 ^ (q - b * t) ∧
       ∑ i ∈ Finset.range t, keySwitchDigit word q K t v i * 2 ^ (q - b * (i + 1)) ≡ v + e
         [ZMOD 2 ^ q] := by
+  obtain ⟨hK, hb, ht, hq⟩ := hG
   simp only [keySwitchDigit_eq_gadgetDigit]
-  exact gadgetDigit_reconstruct hK hb ht hq v
+  exact gadgetDigit_reconstruct ⟨hK, hb, ht, hq⟩ v
 
 /-- The rounding error of the digits of `v`: the digits, weighted
 `2^(q - b * (i + 1))`, minus `v`, modulo `2^q`, as the representative nearest
@@ -297,9 +311,9 @@ theorem gadgetDigitRound_spec (word q B b l v : ℕ) :
   exact_mod_cast this
 
 /-- `2 * |gadgetDigitRound v| ≤ 2^(q - b * l)`. -/
-theorem gadgetDigitRound_abs {word q B b l : ℕ} (hB : B = 2 ^ b) (hb : 1 ≤ b) (hl : b * l ≤ q)
-    (hq : q ≤ word) (v : ℕ) : 2 * |gadgetDigitRound word q B b l v| ≤ 2 ^ (q - b * l) := by
-  obtain ⟨e, he, hc⟩ := gadgetDigit_reconstruct hB hb hl hq v
+theorem gadgetDigitRound_abs {word q B b l : ℕ} (hG : GadgetParams word q B b l)
+    (v : ℕ) : 2 * |gadgetDigitRound word q B b l v| ≤ 2 ^ (q - b * l) := by
+  obtain ⟨e, he, hc⟩ := gadgetDigit_reconstruct hG v
   have hz : ((∑ i ∈ Finset.range l, gadgetDigit word q B l v i * 2 ^ (q - b * (i + 1)) - v : ℤ) :
       ZMod (2 ^ q)) = (e : ZMod (2 ^ q)) := by
     rw [ZMod.intCast_eq_intCast_iff']
@@ -329,10 +343,11 @@ theorem keySwitchDigitRound_spec (word q K b t v : ℕ) :
   exact gadgetDigitRound_spec word q K b t v
 
 /-- `2 * |keySwitchDigitRound v| ≤ 2^(q - b * t)`. -/
-theorem keySwitchDigitRound_abs {word q K b t : ℕ} (hK : K = 2 ^ b) (hb : 1 ≤ b) (ht : b * t ≤ q)
-    (hq : q ≤ word) (v : ℕ) : 2 * |keySwitchDigitRound word q K b t v| ≤ 2 ^ (q - b * t) := by
+theorem keySwitchDigitRound_abs {word q K b t : ℕ} (hG : GadgetParams word q K b t)
+    (v : ℕ) : 2 * |keySwitchDigitRound word q K b t v| ≤ 2 ^ (q - b * t) := by
+  obtain ⟨hK, hb, ht, hq⟩ := hG
   simp only [keySwitchDigitRound, keySwitchDigit_eq_gadgetDigit]
-  exact gadgetDigitRound_abs hK hb ht hq v
+  exact gadgetDigitRound_abs ⟨hK, hb, ht, hq⟩ v
 
 end Torqus
 

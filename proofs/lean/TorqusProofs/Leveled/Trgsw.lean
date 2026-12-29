@@ -5,7 +5,7 @@ Authors: Ryuhei Morita
 -/
 module
 
-public import TorqusProofs.Phase
+public import TorqusProofs.Leveled.Phase
 
 /-!
 # TRGSW encryption
@@ -160,6 +160,28 @@ def trgswPublicEncrypt [NeZero N] {K : ℕ} (word wide q b : ℕ)
     pt0
 
 /-! ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+## REVIEW: specification
+
+The objects the results are stated in. Check each against its docstring.
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ -/
+
+/-- `bk` is a TRGSW of `μm` under the secret `s`, gadget bits `b`, its rows'
+noise `E`: row `A i`'s phase is `E (A i) - μm * 2^(q - b * (i + 1)) * s` and
+row `B i`'s `E (B i) + μm * 2^(q - b * (i + 1))`, as `trgsw::encrypt` makes
+(`trlwePhase_trgswEncrypt_rowA`, `_rowB`). -/
+def IsTrgsw {q N l : ℕ} (b : ℕ) (s : Fin N → ℤ) (μm : ℕ) (E : Fin (2 * l) → Fin N → ℤ)
+    (bk : Trgsw (ZMod (2 ^ q)) N l) : Prop :=
+  (∀ i : Fin l, trlwePhase (fun j => (s j : ZMod (2 ^ q))) (bk (Trgsw.rowA i)) =
+      Ideal.Quotient.mk (negacyclicIdeal (ZMod (2 ^ q)) N)
+        (toPoly (fun j => (E (Trgsw.rowA i) j : ZMod (2 ^ q))) -
+          C ((μm * 2 ^ (q - b * (i + 1)) : ℕ) : ZMod (2 ^ q)) *
+            toPoly (fun j => (s j : ZMod (2 ^ q))))) ∧
+  (∀ i : Fin l, trlwePhase (fun j => (s j : ZMod (2 ^ q))) (bk (Trgsw.rowB i)) =
+      Ideal.Quotient.mk (negacyclicIdeal (ZMod (2 ^ q)) N)
+        (toPoly (fun j => (E (Trgsw.rowB i) j : ZMod (2 ^ q))) +
+          C ((μm * 2 ^ (q - b * (i + 1)) : ℕ) : ZMod (2 ^ q))))
+
+/-! ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 ## NOT FOR REVIEW: proof steps
 
 Definitions and lemmas the proofs use. No result's statement mentions
@@ -292,6 +314,16 @@ theorem trlwePhase_trgswEncrypt_rowB [NeZero N] {word wide q b : ℕ} (hq : q �
   simp only [trgswEncrypt, addGadgetMultiple, h, ↓reduceIte, hj]
   rw [← addAtZero_zero (trlweEncrypt s _ _ 0).a, trlwePhase_row]
   simp only [hm, C_0, zero_mul, sub_zero]
+
+/-- With the noise `E` integers, `trgswEncrypt` of `μm` is a TRGSW of `μm` under
+the secret `s` with noise `E` (`IsTrgsw`). -/
+theorem trgswEncrypt_isTrgsw [NeZero N] {word wide q b : ℕ} (hq : q ≤ word)
+    (hw : word ≤ wide) (s : Fin N → ℤ) (a : Fin (2 * l) → Fin N → ZMod (2 ^ q))
+    (E : Fin (2 * l) → Fin N → ℤ) (μm : ℕ) :
+    IsTrgsw b s μm E
+      (trgswEncrypt word wide q b (fun k => (s k : ZMod (2 ^ q))) a
+        (fun r k => (E r k : ZMod (2 ^ q))) μm) :=
+  ⟨trlwePhase_trgswEncrypt_rowA hq hw _ _ _ _, trlwePhase_trgswEncrypt_rowB hq hw _ _ _ _⟩
 
 /-- Under the secret `s`, row `j` of `trgswPublicEncrypt` has phase the sum of
 the phases of row `j` of the picked samples, minus `m * s`, with

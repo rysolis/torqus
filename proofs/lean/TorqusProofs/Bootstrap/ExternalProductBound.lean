@@ -5,7 +5,7 @@ Authors: Ryuhei Morita
 -/
 module
 
-public import TorqusProofs.ExternalProduct
+public import TorqusProofs.Bootstrap.ExternalProduct
 
 /-!
 # The external product's error bound
@@ -112,34 +112,6 @@ private theorem abs_negacyclicMul_le (a b : Fin N → ℤ) {x y : ℤ} (hy : 0 �
     _ ≤ ∑ _i : Fin N, x * y := Finset.sum_le_sum fun i _ => hrow i
     _ = N * x * y := by simp [mul_assoc]
 
-private theorem toPoly_sum' {ι : Type*} {R : Type*} [CommRing R] (s : Finset ι)
-    (f : ι → Fin N → R) : toPoly (fun j => ∑ i ∈ s, f i j) = ∑ i ∈ s, toPoly (f i) := by
-  simp only [toPoly, map_sum, Finset.sum_mul]
-  exact Finset.sum_comm
-
-private theorem toPoly_smul' {R : Type*} [CommRing R] (x : R) (f : Fin N → R) :
-    toPoly (fun j => x * f j) = C x * toPoly f := by
-  simp only [toPoly, map_mul, Finset.mul_sum, mul_assoc]
-
-private theorem toPoly_sub' {R : Type*} [CommRing R] (a b : Fin N → R) :
-    toPoly (fun i => a i - b i) = toPoly a - toPoly b := by
-  simp only [toPoly, map_sub, sub_mul, Finset.sum_sub_distrib]
-
-private theorem toPoly_smul'' {R : Type*} [CommRing R] (x : R) (f : Fin N → R) :
-    toPoly (x • f) = C x * toPoly f :=
-  toPoly_smul' x f
-
-private theorem toPoly_sub'' {R : Type*} [CommRing R] (a b : Fin N → R) :
-    toPoly (a - b) = toPoly a - toPoly b :=
-  toPoly_sub' a b
-
-private theorem toPoly_finsetSum {ι : Type*} {R : Type*} [CommRing R] (s : Finset ι)
-    (f : ι → Fin N → R) : toPoly (∑ i ∈ s, f i) = ∑ i ∈ s, toPoly (f i) := by
-  rw [← toPoly_sum']
-  congr 1
-  funext j
-  simp [Finset.sum_apply]
-
 private theorem abs_le_two_pow_div_two {e : ℤ} {r : ℕ} (h : 2 * |e| ≤ 2 ^ r) :
     |e| ≤ ((2 ^ r / 2 : ℕ) : ℤ) := by
   push_cast
@@ -156,27 +128,20 @@ and need not be read.
 /-- With a TRGSW of `μ` as in `trlwePhase_externalProduct_trgsw`, its rows'
 noise `E` an integer, the phase of the external product is `μ` times the
 TRLWE's phase plus `extProdNoise + μ * extProdRound`. -/
-theorem trlwePhase_externalProduct_err {word q B b μ : ℕ} (hB : B = 2 ^ b) (hb : 1 ≤ b)
-    (hl : b * l ≤ q) (hq : q ≤ word) (P : PolyMul (ZMod (2 ^ q)) N)
+theorem trlwePhase_externalProduct_err {word q B b μ : ℕ} (hG : GadgetParams word q B b l)
+    (P : PolyMul (ZMod (2 ^ q)) N)
     (hP : P.Sums (2 * l) (B / 2)) (s : Fin N → ℤ)
     (trgsw : Trgsw (ZMod (2 ^ q)) N l) (c : Trlwe (ZMod (2 ^ q)) N)
     (E : Fin (2 * l) → Fin N → ℤ)
-    (hA : ∀ i : Fin l, trlwePhase (fun j => (s j : ZMod (2 ^ q))) (trgsw (Trgsw.rowA i)) =
-      Ideal.Quotient.mk (negacyclicIdeal (ZMod (2 ^ q)) N)
-        (toPoly (fun j => (E (Trgsw.rowA i) j : ZMod (2 ^ q))) -
-          C ((μ * 2 ^ (q - b * (i + 1)) : ℕ) : ZMod (2 ^ q)) *
-            toPoly (fun j => (s j : ZMod (2 ^ q)))))
-    (hR : ∀ i : Fin l, trlwePhase (fun j => (s j : ZMod (2 ^ q))) (trgsw (Trgsw.rowB i)) =
-      Ideal.Quotient.mk (negacyclicIdeal (ZMod (2 ^ q)) N)
-        (toPoly (fun j => (E (Trgsw.rowB i) j : ZMod (2 ^ q))) +
-          C ((μ * 2 ^ (q - b * (i + 1)) : ℕ) : ZMod (2 ^ q)))) :
+    (htrgsw : IsTrgsw b s μ E trgsw) :
     trlwePhase (fun j => (s j : ZMod (2 ^ q))) (externalProduct q P word B l trgsw c) =
       Ideal.Quotient.mk (negacyclicIdeal (ZMod (2 ^ q)) N) (C (μ : ZMod (2 ^ q))) *
           trlwePhase (fun j => (s j : ZMod (2 ^ q))) c +
         Ideal.Quotient.mk (negacyclicIdeal (ZMod (2 ^ q)) N)
           (toPoly (fun j => ((extProdNoise word q B l c E j +
             μ * extProdRound word q B b l s c j : ℤ) : ZMod (2 ^ q)))) := by
-  have heq := trlwePhase_externalProduct_trgsw_eq hB hb hl hq P hP
+  obtain ⟨hA, hR⟩ := htrgsw
+  have heq := trlwePhase_externalProduct_trgsw_eq hG P hP
     (fun j => (s j : ZMod (2 ^ q))) trgsw c (fun r j => (E r j : ZMod (2 ^ q))) hA hR
   set εa : Fin N → ℤ := fun j => gadgetDigitRound word q B b l (c.a j).val
   set εb : Fin N → ℤ := fun j => gadgetDigitRound word q B b l (c.b j).val
@@ -202,18 +167,18 @@ theorem trlwePhase_externalProduct_err {word q B b μ : ℕ} (hB : B = 2 ^ b) (h
     fun a b => (mk_toPoly_mul_cast a b).symm
   change _ = Ideal.Quotient.mk (negacyclicIdeal (ZMod (2 ^ q)) N) (toPoly (castZ _))
   rw [hcast]
-  simp only [toPoly_add, toPoly_smul'', toPoly_sub'', toPoly_finsetSum, map_add, map_sum,
+  simp only [toPoly_add, toPoly_smul, toPoly_sub, toPoly_finsetSum, map_add, map_sum,
     map_mul, map_sub, hmul]
   rfl
 
 /-- With the rows' noise at most `β`, `|extProdNoise j| ≤ 2 * l * N * (B / 2) * β`. -/
-theorem abs_extProdNoise_le {word q B b β : ℕ} (hB : B = 2 ^ b) (hb : 1 ≤ b) (hl : b * l ≤ q)
-    (hq : q ≤ word) (c : Trlwe (ZMod (2 ^ q)) N) (E : Fin (2 * l) → Fin N → ℤ)
+theorem abs_extProdNoise_le {word q B b β : ℕ} (hG : GadgetParams word q B b l)
+    (c : Trlwe (ZMod (2 ^ q)) N) (E : Fin (2 * l) → Fin N → ℤ)
     (hE : ∀ r j, |E r j| ≤ β) (k : Fin N) :
     |extProdNoise word q B l c E k| ≤ 2 * l * N * ((B / 2 : ℕ) : ℤ) * β := by
   have hd : ∀ (p : Fin N → ZMod (2 ^ q)) (i : Fin l) (j : Fin N),
       |gadgetRepr word q B l p i j| ≤ ((B / 2 : ℕ) : ℤ) :=
-    fun p i j => gadgetDigit_abs_le hB hb hl hq _ _
+    fun p i j => gadgetDigit_abs_le hG _ _
   have hβ : (0 : ℤ) ≤ β := Nat.cast_nonneg β
   calc _ ≤ ∑ i : Fin l, |negacyclicMul (gadgetRepr word q B l c.a i) (E (Trgsw.rowA i)) k +
           negacyclicMul (gadgetRepr word q B l c.b i) (E (Trgsw.rowB i)) k| :=
@@ -231,14 +196,14 @@ theorem abs_extProdNoise_le {word q B b β : ℕ} (hB : B = 2 ^ b) (hb : 1 ≤ b
 
 /-- With a secret `s` with coefficients in `[-1, 1]`,
 `|extProdRound j| ≤ (1 + N) * (2^(q - b * l) / 2)`. -/
-theorem abs_extProdRound_le {word q B b : ℕ} (hB : B = 2 ^ b) (hb : 1 ≤ b) (hl : b * l ≤ q)
-    (hq : q ≤ word) (s : Fin N → ℤ) (hs : ∀ j, |s j| ≤ 1) (c : Trlwe (ZMod (2 ^ q)) N)
+theorem abs_extProdRound_le {word q B b : ℕ} (hG : GadgetParams word q B b l)
+    (s : Fin N → ℤ) (hs : ∀ j, |s j| ≤ 1) (c : Trlwe (ZMod (2 ^ q)) N)
     (k : Fin N) :
     |extProdRound word q B b l s c k| ≤ (1 + N) * ((2 ^ (q - b * l) / 2 : ℕ) : ℤ) := by
   have hε : (0 : ℤ) ≤ ((2 ^ (q - b * l) / 2 : ℕ) : ℤ) := Nat.cast_nonneg _
   have hn := abs_negacyclicMul_le s (fun j => gadgetDigitRound word q B b l (c.a j).val) hε hs
-    (fun j => abs_le_two_pow_div_two (gadgetDigitRound_abs hB hb hl hq _)) k
-  have hbk := abs_le_two_pow_div_two (gadgetDigitRound_abs hB hb hl hq (c.b k).val)
+    (fun j => abs_le_two_pow_div_two (gadgetDigitRound_abs hG _)) k
+  have hbk := abs_le_two_pow_div_two (gadgetDigitRound_abs hG (c.b k).val)
   calc _ ≤ |gadgetDigitRound word q B b l (c.b k).val| +
         |negacyclicMul s (fun j => gadgetDigitRound word q B b l (c.a j).val) k| := abs_sub _ _
     _ ≤ _ := by linarith
@@ -248,20 +213,12 @@ noise `E` is an integer at most `β` in each coefficient, and a secret `s` with
 coefficients in `[-1, 1]`, the phase of the external product is `μ` times the
 TRLWE's phase plus an integer error `err` with
 `|err j| ≤ 2 * l * N * (B / 2) * β + μ * (1 + N) * (2^(q - b * l) / 2)`. -/
-theorem trlwePhase_externalProduct_bound {word q B b μ β : ℕ} (hB : B = 2 ^ b) (hb : 1 ≤ b)
-    (hl : b * l ≤ q) (hq : q ≤ word) (P : PolyMul (ZMod (2 ^ q)) N)
+theorem trlwePhase_externalProduct_bound {word q B b μ β : ℕ} (hG : GadgetParams word q B b l)
+    (P : PolyMul (ZMod (2 ^ q)) N)
     (hP : P.Sums (2 * l) (B / 2)) (s : Fin N → ℤ) (hs : ∀ j, |s j| ≤ 1)
     (trgsw : Trgsw (ZMod (2 ^ q)) N l) (c : Trlwe (ZMod (2 ^ q)) N)
     (E : Fin (2 * l) → Fin N → ℤ) (hE : ∀ r j, |E r j| ≤ β)
-    (hA : ∀ i : Fin l, trlwePhase (fun j => (s j : ZMod (2 ^ q))) (trgsw (Trgsw.rowA i)) =
-      Ideal.Quotient.mk (negacyclicIdeal (ZMod (2 ^ q)) N)
-        (toPoly (fun j => (E (Trgsw.rowA i) j : ZMod (2 ^ q))) -
-          C ((μ * 2 ^ (q - b * (i + 1)) : ℕ) : ZMod (2 ^ q)) *
-            toPoly (fun j => (s j : ZMod (2 ^ q)))))
-    (hR : ∀ i : Fin l, trlwePhase (fun j => (s j : ZMod (2 ^ q))) (trgsw (Trgsw.rowB i)) =
-      Ideal.Quotient.mk (negacyclicIdeal (ZMod (2 ^ q)) N)
-        (toPoly (fun j => (E (Trgsw.rowB i) j : ZMod (2 ^ q))) +
-          C ((μ * 2 ^ (q - b * (i + 1)) : ℕ) : ZMod (2 ^ q)))) :
+    (htrgsw : IsTrgsw b s μ E trgsw) :
     ∃ err : Fin N → ℤ,
       (∀ j, |err j| ≤ 2 * l * N * ((B / 2 : ℕ) : ℤ) * β +
         μ * (1 + N) * ((2 ^ (q - b * l) / 2 : ℕ) : ℤ)) ∧
@@ -271,9 +228,9 @@ theorem trlwePhase_externalProduct_bound {word q B b μ β : ℕ} (hB : B = 2 ^ 
           Ideal.Quotient.mk (negacyclicIdeal (ZMod (2 ^ q)) N)
             (toPoly (fun j => (err j : ZMod (2 ^ q)))) := by
   refine ⟨fun j => extProdNoise word q B l c E j + μ * extProdRound word q B b l s c j,
-    fun k => ?_, trlwePhase_externalProduct_err hB hb hl hq P hP s trgsw c E hA hR⟩
-  have h1 := abs_extProdNoise_le hB hb hl hq c E hE k
-  have h2 := abs_extProdRound_le hB hb hl hq s hs c k
+    fun k => ?_, trlwePhase_externalProduct_err hG P hP s trgsw c E htrgsw⟩
+  have h1 := abs_extProdNoise_le hG c E hE k
+  have h2 := abs_extProdRound_le hG s hs c k
   calc |extProdNoise word q B l c E k + μ * extProdRound word q B b l s c k|
       ≤ |extProdNoise word q B l c E k| + |(μ : ℤ) * extProdRound word q B b l s c k| :=
         abs_add_le _ _

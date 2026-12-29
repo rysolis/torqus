@@ -5,7 +5,7 @@ Authors: Ryuhei Morita
 -/
 module
 
-public import TorqusProofs.VariancePolicy
+public import TorqusProofs.Variance.Policy
 
 /-!
 # VarianceNoisePolicy bounds the errors
@@ -35,44 +35,6 @@ expectation of `f` under the probability measure `μ`.
 
 /-- An error in units of `2^-q`, as a fraction of the Torus: `x / 2^q`. -/
 noncomputable def toTorus (q : ℕ) (x : ℤ) : ℝ := x / 2 ^ q
-
-/-- The ring a TRLWE's phase is in: `ZMod (2^q)[X] / (X^N + 1)`. -/
-noncomputable abbrev PhaseRing (q N : ℕ) : Type :=
-  (ZMod (2 ^ q))[X] ⧸ negacyclicIdeal (ZMod (2 ^ q)) N
-
-/-- The polynomial of integer coefficients `e`, in `PhaseRing q N`. -/
-noncomputable def toPhase {N : ℕ} (q : ℕ) (e : Fin N → ℤ) : PhaseRing q N :=
-  Ideal.Quotient.mk _ (toPoly fun j => (e j : ZMod (2 ^ q)))
-
-/-- A gadget of base `B = 2^b` (`b ≥ 1`) and `l` digits, the digits within a
-Torus of `q` bits held in a `word`-bit word. -/
-structure GadgetParams (word q B b l : ℕ) : Prop where
-  base_eq : B = 2 ^ b
-  one_le_bits : 1 ≤ b
-  digits_le : b * l ≤ q
-  q_le_word : q ≤ word
-
-/-- The TRLWE `c`'s phase under the secret `s` is the message `m` plus the
-error `e`. -/
-def HasError {q N : ℕ} (s : Fin N → ℤ) (c : Trlwe (ZMod (2 ^ q)) N) (m : PhaseRing q N)
-    (e : Fin N → ℤ) : Prop :=
-  trlwePhase (fun j => (s j : ZMod (2 ^ q))) c = m + toPhase q e
-
-/-- `bk` is a TRGSW of `μm` under the secret `s`, gadget bits `b`, its rows'
-noise `E`: row `A i`'s phase is `E (A i) - μm * 2^(q - b * (i + 1)) * s` and
-row `B i`'s `E (B i) + μm * 2^(q - b * (i + 1))`, as `trgsw::encrypt` makes
-(`trlwePhase_trgswEncrypt_rowA`, `_rowB`). -/
-def IsTrgsw {q N l : ℕ} (b : ℕ) (s : Fin N → ℤ) (μm : ℕ) (E : Fin (2 * l) → Fin N → ℤ)
-    (bk : Trgsw (ZMod (2 ^ q)) N l) : Prop :=
-  (∀ i : Fin l, trlwePhase (fun j => (s j : ZMod (2 ^ q))) (bk (Trgsw.rowA i)) =
-      Ideal.Quotient.mk (negacyclicIdeal (ZMod (2 ^ q)) N)
-        (toPoly (fun j => (E (Trgsw.rowA i) j : ZMod (2 ^ q))) -
-          C ((μm * 2 ^ (q - b * (i + 1)) : ℕ) : ZMod (2 ^ q)) *
-            toPoly (fun j => (s j : ZMod (2 ^ q))))) ∧
-  (∀ i : Fin l, trlwePhase (fun j => (s j : ZMod (2 ^ q))) (bk (Trgsw.rowB i)) =
-      Ideal.Quotient.mk (negacyclicIdeal (ZMod (2 ^ q)) N)
-        (toPoly (fun j => (E (Trgsw.rowB i) j : ZMod (2 ^ q))) +
-          C ((μm * 2 ^ (q - b * (i + 1)) : ℕ) : ZMod (2 ^ q))))
 
 /-- A key's noise `E`, row `r` and coefficient `m`: measurable, each
 coefficient square-integrable, of mean `0`, any two uncorrelated, and of
@@ -167,10 +129,6 @@ private theorem mul_div_two_pow (q : ℕ) (V : ℝ) :
     V * ((2 : ℝ) ^ q) ^ 2 / ((2 : ℝ) ^ q) ^ 2 = V := by
   field_simp
 
-private theorem toPoly_sub_eq {R : Type*} [CommRing R] {N : ℕ} (a b : Fin N → R) :
-    toPoly (a - b) = toPoly a - toPoly b := by
-  rw [eq_sub_iff_add_eq, ← toPoly_add, sub_add_cancel]
-
 private theorem toPhase_add {q N : ℕ} (e1 e2 : Fin N → ℤ) :
     toPhase q (e1 + e2) = toPhase q e1 + toPhase q e2 := by
   simp only [toPhase, ← map_add, ← toPoly_add]
@@ -181,7 +139,7 @@ private theorem toPhase_add {q N : ℕ} (e1 e2 : Fin N → ℤ) :
 
 private theorem toPhase_sub {q N : ℕ} (e1 e2 : Fin N → ℤ) :
     toPhase q (e1 - e2) = toPhase q e1 - toPhase q e2 := by
-  simp only [toPhase, ← map_sub, ← toPoly_sub_eq]
+  simp only [toPhase, ← map_sub, ← toPoly_sub]
   congr 1
   congr 1
   funext j
@@ -290,10 +248,10 @@ theorem externalProduct_variance {word q B b l N μm : ℕ} (hG : GadgetParams w
         (externalProductErr word q B b s μm (c ω) (E ω) (e ω))) ∧
       ∀ j, SecondMomentLe μ q (fun ω => externalProductErr word q B b s μm (c ω) (E ω) (e ω) j)
         (externalProductVariance N B l V v) := by
-  obtain ⟨hB, hb, hl, hq⟩ := hG
+  obtain ⟨hB, hb, hl, -⟩ := id hG
   refine ⟨fun ω => ?_, fun j => ?_⟩
-  · have h := trlwePhase_externalProduct_err hB hb hl hq P hP s (bk ω) (c ω) (E ω)
-      (hbk ω).1 (hbk ω).2
+  · have h := trlwePhase_externalProduct_err hG P hP s (bk ω) (c ω) (E ω)
+      (hbk ω)
     have hsplit : externalProductErr word q B b s μm (c ω) (E ω) (e ω) =
         (fun j => (μm : ℤ) * e ω j) + fun j => extProdNoise word q B l (c ω) (E ω) j +
           μm * extProdRound word q B b l s (c ω) j := by
@@ -313,9 +271,9 @@ theorem externalProduct_variance {word q B b l N μm : ℕ} (hG : GadgetParams w
       rw [show (fun ω => (trlweDigitRound word q B b l (c ω) x : ℝ) * y (c ω, e ω)) =
         fun ω => (μm : ℝ) * ((trlweDigitRound word q B b l (c ω) x : ℝ) * e ω j) from
           funext fun ω => by simp only [y]; ring, integral_const_mul, h0, mul_zero]
-    have hL := (extProdErr_sq_aux hB hb hl hq hμ s hs hm hE.measurable hind hE.mean_zero
+    have hL := (extProdErr_memLp_and_sq_le hG hμ s hs hm hE.measurable hind hE.mean_zero
       hE.uncorrelated hE.integral_sq_le hE.memLp (fun p => p.1) y hyL (hH j).rounding hρy j).1
-    have hint := integral_externalProductErr_sq_le hB hb hl hq hμ s hs c e hm hE.measurable hind
+    have hint := integral_externalProductErr_sq_le hG hμ s hs c e hm hE.measurable hind
       hE.mean_zero hE.uncorrelated hE.integral_sq_le hE.memLp (fun j => (he j).memLp)
       (fun j => (he j).integral_le) (hH j).rounding (fun x j => (hH j).with_error x) j
     refine secondMomentLe_of ?_ hint ?_
@@ -358,10 +316,10 @@ theorem cmux_variance {word q B b l N μm : ℕ} (hG : GadgetParams word q B b l
       ∀ j, SecondMomentLe μ q
         (fun ω => cmuxErr word q B b s μm (cand0 ω) (cand1 ω) (E ω) (e0 ω) (e1 ω) j)
         (cmuxVariance N B l V v0 v1) := by
-  obtain ⟨hB, hb, hl, hq⟩ := hG
+  obtain ⟨hB, hb, hl, -⟩ := id hG
   refine ⟨fun ω => ?_, fun j => ?_⟩
-  · have h := trlwePhase_cmux_err hB hb hl hq hμ P hP s (bk ω) (cand0 ω) (cand1 ω) (E ω)
-      (hbk ω).1 (hbk ω).2
+  · have h := trlwePhase_cmux_err hG hμ P hP s (bk ω) (cand0 ω) (cand1 ω) (E ω)
+      (hbk ω)
     have hsplit : cmuxErr word q B b s μm (cand0 ω) (cand1 ω) (E ω) (e0 ω) (e1 ω) =
         (if μm = 0 then e0 ω else e1 ω) +
           fun j => extProdNoise word q B l (trlweSub (cand1 ω) (cand0 ω)) (E ω) j +
@@ -380,10 +338,10 @@ theorem cmux_variance {word q B b l N μm : ℕ} (hG : GadgetParams word q B b l
       have h0 := (hH j).with_error x
       simp only [Uncorrelated] at h0
       split_ifs at h0 ⊢ <;> exact h0
-    obtain ⟨hL, hint⟩ := cmuxErr_sq_aux hB hb hl hq hμ s hs cand0 cand1 e0 e1 hm hE.measurable
-      hind hE.mean_zero hE.uncorrelated hE.integral_sq_le hE.memLp (fun j => (he0 j).memLp)
-      (fun j => (he1 j).memLp) (fun j => (he0 j).integral_le) (fun j => (he1 j).integral_le)
-      (hH j).rounding hsel j
+    obtain ⟨hL, hint⟩ := cmuxErr_memLp_and_sq_le hG hμ s hs cand0 cand1 e0 e1 hm
+      hE.measurable hind hE.mean_zero hE.uncorrelated hE.integral_sq_le hE.memLp
+      (fun j => (he0 j).memLp) (fun j => (he1 j).memLp) (fun j => (he0 j).integral_le)
+      (fun j => (he1 j).integral_le) (hH j).rounding hsel j
     refine secondMomentLe_of hL hint ?_
     have h := cmuxVariance_eq hB hb hl (V * ((2 : ℝ) ^ q) ^ 2) (v0 * ((2 : ℝ) ^ q) ^ 2)
       (v1 * ((2 : ℝ) ^ q) ^ 2) (N := N)
@@ -418,13 +376,13 @@ theorem blindRotate_variance [NeZero N] {n word q B b l : ℕ} (hG : GadgetParam
       ∀ j, SecondMomentLe μ q
         (fun ω => blindRotateErr q P word B b l s tv amount z (bk ω) (E ω) n j)
         (blindRotateVariance n N B l V) := by
-  obtain ⟨hB, hb, hl, hq⟩ := hG
+  obtain ⟨hB, hb, hl, -⟩ := id hG
   refine ⟨fun ω => ?_, fun j => ?_⟩
-  · exact trlwePhase_blindRotate_err hB hb hl hq P hP s tv amount z hz (bk ω) (E ω)
-      (fun i => (hbk ω i).1) (fun i => (hbk ω i).2)
+  · exact trlwePhase_blindRotate_err hG P hP s tv amount z hz (bk ω) (E ω)
+      (hbk ω)
   · have hEm : Measurable E := Measurable.of_eval fun i => (hE i).measurable
-    obtain ⟨hL, hint⟩ := blindRotateErr_sq_aux hB hb hl hq P s hs tv amount z hz bk E hbkm hEm
-      hind (fun k => (hE k).mean_zero) (fun k => (hE k).uncorrelated)
+    obtain ⟨hL, hint⟩ := blindRotateErr_memLp_and_sq_le hG P s hs tv amount z hz bk E hbkm
+      hEm hind (fun k => (hE k).mean_zero) (fun k => (hE k).uncorrelated)
       (fun k => (hE k).integral_sq_le) (fun k => (hE k).memLp) (fun k => (hH k j).rounding)
       (fun k x j => (hH k j).with_error x) n le_rfl j
     refine secondMomentLe_of hL hint ?_
@@ -459,12 +417,12 @@ theorem gateOutput_variance [NeZero N] {n word q B b l K kb t : ℕ}
       (fun ω => gateBootstrapErrInGate q P word B b s combined z (bk ω) (E ω))) :
     SecondMomentLe μ q (fun ω => gateTailErr q P word B b l K kb t s z combined (bk ω) (E ω) (E' ω))
       (gateOutputVariance n N B l K t q q V V') := by
-  obtain ⟨hB, hb, hl, hq⟩ := hG
+  obtain ⟨hB, hb, hl, -⟩ := id hG
   obtain ⟨hK, hkb, ht, -⟩ := hGK
   have hEm : Measurable E := Measurable.of_eval fun i => (hE i).measurable
   have j0 : Fin N := ⟨0, NeZero.pos N⟩
-  obtain ⟨hL, hint⟩ := gateTailErr_sq_aux hB hb hl hq P hK hkb ht s hs z hz combined bk E E'
-    hbkm hEm hE'.measurable hind (fun k => (hE k).mean_zero) (fun k => (hE k).uncorrelated)
+  obtain ⟨hL, hint⟩ := gateTailErr_memLp_and_sq_le hG P hK hkb ht s hs z hz combined bk E
+    E' hbkm hEm hE'.measurable hind (fun k => (hE k).mean_zero) (fun k => (hE k).uncorrelated)
     (fun k => (hE k).integral_sq_le) (fun k => (hE k).memLp) hind' hE'.mean_zero
     hE'.uncorrelated hE'.integral_sq_le hE'.memLp (fun k => (hH k j0).rounding)
     (fun k x j => (hH k j).with_error x) hH'.rounding hH'.with_error
@@ -493,9 +451,9 @@ theorem gateInput_variance {n N word q m : ℕ} (hq : q ≤ word) (hw : word ≤
     SecondMomentLe μ q
       (fun ω => a1 * e1 ω + a2 * e2 ω + gateBootstrapRound (N := N) word q m (c ω) z)
       (gateBootstrapInputVariance g n N q v1 v2) := by
-  obtain ⟨hL, hint⟩ := gateInput_sq_aux hq hw hM hmq z hz c hcm a1 a2 e1 e2 hv1.memLp hv2.memLp
-    hv1.integral_le hv2.integral_le h12 (fun ω => gateInputRound word q N m (c ω)) (fun _ => rfl)
-    hH1.rounding hH1.with_error hH2.with_error
+  obtain ⟨hL, hint⟩ := gateInput_memLp_and_sq_le hq hw hM hmq z hz c hcm a1 a2 e1 e2 hv1.memLp
+    hv2.memLp hv1.integral_le hv2.integral_le h12 (fun ω => gateInputRound word q N m (c ω))
+    (fun _ => rfl) hH1.rounding hH1.with_error hH2.with_error
   refine secondMomentLe_of hL hint ?_
   have h := gateBootstrapInputVariance_eq hM hmq g a1 a2 h1 h2 (v1 * ((2 : ℝ) ^ q) ^ 2)
     (v2 * ((2 : ℝ) ^ q) ^ 2) (n := n)

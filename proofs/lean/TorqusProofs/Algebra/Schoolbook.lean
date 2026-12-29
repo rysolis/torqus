@@ -5,7 +5,7 @@ Authors: Ryuhei Morita
 -/
 module
 
-public import TorqusProofs.Negacyclic
+public import TorqusProofs.Algebra.Negacyclic
 
 /-!
 # `SchoolbookPolyMul`
@@ -204,10 +204,6 @@ private theorem schoolbookAccumulate_eq {addOp subOp : R → R → R} (s : R)
   simp only [← List.ofFn_eq_map, List.map_ofFn, Function.comp_def, List.sum_ofFn,
     Finset.sum_apply, schoolbookTerm, Fin.is_lt, ↓reduceDIte, Fin.eta, negacyclicMul,
     Finset.mul_sum]
-
-private theorem toPoly_mul_left (s : R) (c : Fin N → R) :
-    toPoly (fun k => s * c k) = C s * toPoly c := by
-  simp only [toPoly, map_mul, Finset.mul_sum, mul_assoc]
 
 /-! ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 ## REVIEW: results

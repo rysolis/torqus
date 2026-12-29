@@ -183,7 +183,7 @@ struct VarianceNoisePolicy<
 // decomposition is the K=2 case) and eps = 1/(2*K^t). When DstTorus is
 // narrower than SrcTorus, mod_switch rounds b() and each a()[i] to
 // 2^-DstTorus::qbit, adding (n+1)*eps_ms^2 with eps_ms = 2^-(qbit+1)
-// (proofs/lean/TorqusProofs/KeySwitch.lean, keySwitch_modRound).
+// (proofs/lean/TorqusProofs/Leveled/KeySwitch.lean, keySwitch_modRound).
 template <typename Src, typename Dst, typename Kst>
   requires tlwe_concept<Src> && tlwe_concept<Dst> && kst_concept<Kst>
 struct VarianceNoisePolicy<tfhe::leveled::KeySwitch<Src, Dst, Kst>> {

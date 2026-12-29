@@ -271,7 +271,7 @@ following:
 - `ExternalProduct`
   ([`primitives/external_product.hpp`](include/tfhe/operation/bootstrap/primitives/external_product.hpp)),
   for any polynomial multiplication that meets the contract in
-  [`PolyMul.lean`](proofs/lean/TorqusProofs/PolyMul.lean) (which
+  [`Algebra/PolyMul.lean`](proofs/lean/TorqusProofs/Algebra/PolyMul.lean) (which
   `SchoolbookPolyMul` does), gives a TRLWE whose phase is the sum of the
   TRGSW rows' phases weighted by the input's digits: with a TRGSW of `μ`, `μ`
   times the input's phase, plus the rows' noise weighted by the digits, plus

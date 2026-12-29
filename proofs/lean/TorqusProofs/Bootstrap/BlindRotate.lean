@@ -5,7 +5,7 @@ Authors: Ryuhei Morita
 -/
 module
 
-public import TorqusProofs.CMux
+public import TorqusProofs.Bootstrap.CMux
 
 /-!
 # BlindRotate
@@ -14,7 +14,7 @@ public import TorqusProofs.CMux
 `z i`, `0` or `1`, the phase of the output is
 `X^(-b + ∑ i, a_i * z i)` times the phase of `tv`, plus an error of at most
 `n * 2 * l * N * (B / 2) * β + (∑ i, z i) * (1 + N) * ε` in each coefficient,
-the errors of the `n` CMuxes in `CMux.lean` added up.
+the errors of the `n` CMuxes in `Bootstrap/CMux.lean` added up.
 -/
 
 @[expose] public section
@@ -138,17 +138,7 @@ private theorem trlwePhase_blindRotateAcc_err [NeZero N] {n word q B b : ℕ} (h
     (tv : Trlwe (ZMod (2 ^ q)) N) (amount : Fin (n + 1) → ℕ)
     (z : Fin n → ℕ) (hz : ∀ i, z i ≤ 1) (bk : Fin n → Trgsw (ZMod (2 ^ q)) N l)
     (E : Fin n → Fin (2 * l) → Fin N → ℤ)
-    (hA : ∀ (i : Fin n) (r : Fin l),
-      trlwePhase (fun j => (s j : ZMod (2 ^ q))) (bk i (Trgsw.rowA r)) =
-        Ideal.Quotient.mk (negacyclicIdeal (ZMod (2 ^ q)) N)
-          (toPoly (fun j => (E i (Trgsw.rowA r) j : ZMod (2 ^ q))) -
-            C ((z i * 2 ^ (q - b * (r + 1)) : ℕ) : ZMod (2 ^ q)) *
-              toPoly (fun j => (s j : ZMod (2 ^ q)))))
-    (hR : ∀ (i : Fin n) (r : Fin l),
-      trlwePhase (fun j => (s j : ZMod (2 ^ q))) (bk i (Trgsw.rowB r)) =
-        Ideal.Quotient.mk (negacyclicIdeal (ZMod (2 ^ q)) N)
-          (toPoly (fun j => (E i (Trgsw.rowB r) j : ZMod (2 ^ q))) +
-            C ((z i * 2 ^ (q - b * (r + 1)) : ℕ) : ZMod (2 ^ q))))
+    (hbk : ∀ i, IsTrgsw b s (z i) (E i) (bk i))
     (k : ℕ) (hk : k ≤ n) :
     trlwePhase (fun j => (s j : ZMod (2 ^ q))) (blindRotateAcc q P word B l tv amount bk k) =
       Ideal.Quotient.mk (negacyclicIdeal (ZMod (2 ^ q)) N)
@@ -170,8 +160,8 @@ private theorem trlwePhase_blindRotateAcc_err [NeZero N] {n word q B b : ℕ} (h
     have heq := ih (by omega)
     set acc := blindRotateAcc q P word B l tv amount bk k with hacc
     set a := amount ⟨k, by omega⟩
-    have heqk := trlwePhase_cmux_err hB hb hl hq (hz ⟨k, hkn⟩) P hP s
-      (bk ⟨k, hkn⟩) acc (trlweRotate acc a) (E ⟨k, hkn⟩) (hA _) (hR _)
+    have heqk := trlwePhase_cmux_err ⟨hB, hb, hl, hq⟩ (hz ⟨k, hkn⟩) P hP s
+      (bk ⟨k, hkn⟩) acc (trlweRotate acc a) (E ⟨k, hkn⟩) (hbk _)
     have hsel : trlwePhase (fun j => (s j : ZMod (2 ^ q)))
         (if z ⟨k, hkn⟩ = 0 then acc else trlweRotate acc a) =
         Ideal.Quotient.mk (negacyclicIdeal (ZMod (2 ^ q)) N) (X ^ (a * z ⟨k, hkn⟩)) *
@@ -221,8 +211,8 @@ private theorem abs_blindRotateErr_le_aux [NeZero N] {n word q B b β : ℕ} (hB
     set d := trlweSub (trlweRotate (blindRotateAcc q P word B l tv amount bk k)
       (amount ⟨k, by omega⟩)) (blindRotateAcc q P word B l tv amount bk k)
     have h1 := abs_rotate_le _ (amount ⟨k, by omega⟩ * z ⟨k, hkn⟩) _ (ih (by omega)) j
-    have h2 := abs_extProdNoise_le hB hb hl hq d (E ⟨k, hkn⟩) (hE _) j
-    have h3 := abs_extProdRound_le hB hb hl hq s hs d j
+    have h2 := abs_extProdNoise_le ⟨hB, hb, hl, hq⟩ d (E ⟨k, hkn⟩) (hE _) j
+    have h3 := abs_extProdRound_le ⟨hB, hb, hl, hq⟩ s hs d j
     have h4 : |(z ⟨k, hkn⟩ : ℤ) * extProdRound word q B b l s d j| ≤
         (z ⟨k, hkn⟩ : ℤ) * ((1 + N) * ((2 ^ (q - b * l) / 2 : ℕ) : ℤ)) := by
       rw [abs_mul, Nat.abs_cast]
@@ -247,23 +237,13 @@ and need not be read.
 noise `E i`, the phase of `BlindRotate` is
 `X^((2N - b) % 2N + ∑ i, a_i * z i)` times the phase of `tv` plus
 `blindRotateErr` after all `n` rounds. -/
-theorem trlwePhase_blindRotate_err [NeZero N] {n word q B b : ℕ} (hB : B = 2 ^ b)
-    (hb : 1 ≤ b) (hl : b * l ≤ q) (hq : q ≤ word) (P : PolyMul (ZMod (2 ^ q)) N)
+theorem trlwePhase_blindRotate_err [NeZero N] {n word q B b : ℕ} (hG : GadgetParams word q B b l)
+    (P : PolyMul (ZMod (2 ^ q)) N)
     (hP : P.Sums (2 * l) (B / 2)) (s : Fin N → ℤ)
     (tv : Trlwe (ZMod (2 ^ q)) N) (amount : Fin (n + 1) → ℕ)
     (z : Fin n → ℕ) (hz : ∀ i, z i ≤ 1) (bk : Fin n → Trgsw (ZMod (2 ^ q)) N l)
     (E : Fin n → Fin (2 * l) → Fin N → ℤ)
-    (hA : ∀ (i : Fin n) (r : Fin l),
-      trlwePhase (fun j => (s j : ZMod (2 ^ q))) (bk i (Trgsw.rowA r)) =
-        Ideal.Quotient.mk (negacyclicIdeal (ZMod (2 ^ q)) N)
-          (toPoly (fun j => (E i (Trgsw.rowA r) j : ZMod (2 ^ q))) -
-            C ((z i * 2 ^ (q - b * (r + 1)) : ℕ) : ZMod (2 ^ q)) *
-              toPoly (fun j => (s j : ZMod (2 ^ q)))))
-    (hR : ∀ (i : Fin n) (r : Fin l),
-      trlwePhase (fun j => (s j : ZMod (2 ^ q))) (bk i (Trgsw.rowB r)) =
-        Ideal.Quotient.mk (negacyclicIdeal (ZMod (2 ^ q)) N)
-          (toPoly (fun j => (E i (Trgsw.rowB r) j : ZMod (2 ^ q))) +
-            C ((z i * 2 ^ (q - b * (r + 1)) : ℕ) : ZMod (2 ^ q)))) :
+    (hbk : ∀ i, IsTrgsw b s (z i) (E i) (bk i)) :
     trlwePhase (fun j => (s j : ZMod (2 ^ q))) (blindRotate q P word B l tv amount bk) =
       Ideal.Quotient.mk (negacyclicIdeal (ZMod (2 ^ q)) N)
           (X ^ ((2 * N - amount (Fin.last n)) % (2 * N) +
@@ -272,25 +252,27 @@ theorem trlwePhase_blindRotate_err [NeZero N] {n word q B b : ℕ} (hB : B = 2 ^
       Ideal.Quotient.mk (negacyclicIdeal (ZMod (2 ^ q)) N)
         (toPoly (fun j =>
           (blindRotateErr q P word B b l s tv amount z bk E n j : ZMod (2 ^ q)))) := by
+  obtain ⟨hB, hb, hl, hq⟩ := id hG
   have hexp : ∑ i ∈ Finset.range n, roundAmount amount i * roundBit z i =
       ∑ i : Fin n, amount i.castSucc * z i := by
     rw [Finset.sum_range (fun i => roundAmount amount i * roundBit z i)]
     simp only [roundAmount, roundBit, Fin.is_lt, ↓reduceDIte]
     rfl
-  rw [blindRotate, trlwePhase_blindRotateAcc_err hB hb hl hq P hP s tv amount z hz bk E hA hR n
+  rw [blindRotate, trlwePhase_blindRotateAcc_err hB hb hl hq P hP s tv amount z hz bk E hbk n
     le_rfl, hexp]
 
 /-- With `bk i`'s rows' noise at most `β` and a secret `s` with coefficients in
 `[-1, 1]`, `|blindRotateErr j| ≤ n * 2 * l * N * (B / 2) * β +
 (∑ i, z i) * (1 + N) * (2^(q - b * l) / 2)` after all `n` rounds. -/
-theorem abs_blindRotateErr_le [NeZero N] {n word q B b β : ℕ} (hB : B = 2 ^ b)
-    (hb : 1 ≤ b) (hl : b * l ≤ q) (hq : q ≤ word) (P : PolyMul (ZMod (2 ^ q)) N)
+theorem abs_blindRotateErr_le [NeZero N] {n word q B b β : ℕ} (hG : GadgetParams word q B b l)
+    (P : PolyMul (ZMod (2 ^ q)) N)
     (s : Fin N → ℤ) (hs : ∀ j, |s j| ≤ 1) (tv : Trlwe (ZMod (2 ^ q)) N)
     (amount : Fin (n + 1) → ℕ) (z : Fin n → ℕ) (bk : Fin n → Trgsw (ZMod (2 ^ q)) N l)
     (E : Fin n → Fin (2 * l) → Fin N → ℤ) (hE : ∀ i r j, |E i r j| ≤ β) (j : Fin N) :
     |blindRotateErr q P word B b l s tv amount z bk E n j| ≤
       n * (2 * l * N * ((B / 2 : ℕ) : ℤ) * β) +
         (∑ i, (z i : ℤ)) * (1 + N) * ((2 ^ (q - b * l) / 2 : ℕ) : ℤ) := by
+  obtain ⟨hB, hb, hl, hq⟩ := id hG
   have hbits : ∑ i ∈ Finset.range n, (roundBit z i : ℤ) = ∑ i, (z i : ℤ) := by
     rw [Finset.sum_range (fun i => (roundBit z i : ℤ))]
     simp [roundBit]
@@ -303,23 +285,13 @@ theorem abs_blindRotateErr_le [NeZero N] {n word q B b β : ℕ} (hB : B = 2 ^ b
 the entries of `amount`, plus an integer error `err` with
 `|err j| ≤ n * 2 * l * N * (B / 2) * β + (∑ i, z i) * (1 + N) * (2^(q - b * l) / 2)`.
 `X^(2N) = 1`, so the power is `X^(-b + ∑ i, a_i * z i)`. -/
-theorem trlwePhase_blindRotate [NeZero N] {n word q B b β : ℕ} (hB : B = 2 ^ b)
-    (hb : 1 ≤ b) (hl : b * l ≤ q) (hq : q ≤ word) (P : PolyMul (ZMod (2 ^ q)) N)
+theorem trlwePhase_blindRotate [NeZero N] {n word q B b β : ℕ} (hG : GadgetParams word q B b l)
+    (P : PolyMul (ZMod (2 ^ q)) N)
     (hP : P.Sums (2 * l) (B / 2)) (s : Fin N → ℤ) (hs : ∀ j, |s j| ≤ 1)
     (tv : Trlwe (ZMod (2 ^ q)) N) (amount : Fin (n + 1) → ℕ)
     (z : Fin n → ℕ) (hz : ∀ i, z i ≤ 1) (bk : Fin n → Trgsw (ZMod (2 ^ q)) N l)
     (E : Fin n → Fin (2 * l) → Fin N → ℤ) (hE : ∀ i r j, |E i r j| ≤ β)
-    (hA : ∀ (i : Fin n) (r : Fin l),
-      trlwePhase (fun j => (s j : ZMod (2 ^ q))) (bk i (Trgsw.rowA r)) =
-        Ideal.Quotient.mk (negacyclicIdeal (ZMod (2 ^ q)) N)
-          (toPoly (fun j => (E i (Trgsw.rowA r) j : ZMod (2 ^ q))) -
-            C ((z i * 2 ^ (q - b * (r + 1)) : ℕ) : ZMod (2 ^ q)) *
-              toPoly (fun j => (s j : ZMod (2 ^ q)))))
-    (hR : ∀ (i : Fin n) (r : Fin l),
-      trlwePhase (fun j => (s j : ZMod (2 ^ q))) (bk i (Trgsw.rowB r)) =
-        Ideal.Quotient.mk (negacyclicIdeal (ZMod (2 ^ q)) N)
-          (toPoly (fun j => (E i (Trgsw.rowB r) j : ZMod (2 ^ q))) +
-            C ((z i * 2 ^ (q - b * (r + 1)) : ℕ) : ZMod (2 ^ q)))) :
+    (hbk : ∀ i, IsTrgsw b s (z i) (E i) (bk i)) :
     ∃ err : Fin N → ℤ,
       (∀ j, |err j| ≤ n * (2 * l * N * ((B / 2 : ℕ) : ℤ) * β) +
         (∑ i, (z i : ℤ)) * (1 + N) * ((2 ^ (q - b * l) / 2 : ℕ) : ℤ)) ∧
@@ -331,8 +303,8 @@ theorem trlwePhase_blindRotate [NeZero N] {n word q B b β : ℕ} (hB : B = 2 ^ 
         Ideal.Quotient.mk (negacyclicIdeal (ZMod (2 ^ q)) N)
           (toPoly (fun j => (err j : ZMod (2 ^ q)))) := by
   exact ⟨blindRotateErr q P word B b l s tv amount z bk E n,
-    abs_blindRotateErr_le hB hb hl hq P s hs tv amount z bk E hE,
-    trlwePhase_blindRotate_err hB hb hl hq P hP s tv amount z hz bk E hA hR⟩
+    abs_blindRotateErr_le hG P s hs tv amount z bk E hE,
+    trlwePhase_blindRotate_err hG P hP s tv amount z hz bk E hbk⟩
 
 end Torqus
 

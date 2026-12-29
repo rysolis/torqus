@@ -5,7 +5,7 @@ Authors: Ryuhei Morita
 -/
 module
 
-public import TorqusProofs.ExternalProductBound
+public import TorqusProofs.Bootstrap.ExternalProductBound
 
 /-!
 # CMux
@@ -13,7 +13,7 @@ public import TorqusProofs.ExternalProductBound
 `CMux::exec_impl`: with a TRGSW of `μ`, `0` or `1`, the phase of the output is
 the phase of `cand0` if `μ = 0` and of `cand1` if `μ = 1`, plus the external
 product's error, at most `2 * l * N * (B / 2) * β + μ * (1 + N) * ε` in each
-coefficient as in `ExternalProductBound.lean`.
+coefficient as in `Bootstrap/ExternalProductBound.lean`.
 -/
 
 @[expose] public section
@@ -56,27 +56,19 @@ and need not be read.
 phase of `CMux` is the phase of `cand0` if `μ = 0` and of `cand1` if `μ = 1`,
 plus the external product's error on `cand1 - cand0`,
 `extProdNoise + μ * extProdRound`. -/
-theorem trlwePhase_cmux_err {word q B b μ : ℕ} (hB : B = 2 ^ b) (hb : 1 ≤ b)
-    (hl : b * l ≤ q) (hq : q ≤ word) (hμ : μ ≤ 1) (P : PolyMul (ZMod (2 ^ q)) N)
+theorem trlwePhase_cmux_err {word q B b μ : ℕ} (hG : GadgetParams word q B b l)
+    (hμ : μ ≤ 1) (P : PolyMul (ZMod (2 ^ q)) N)
     (hP : P.Sums (2 * l) (B / 2)) (s : Fin N → ℤ)
     (bk : Trgsw (ZMod (2 ^ q)) N l) (cand0 cand1 : Trlwe (ZMod (2 ^ q)) N)
     (E : Fin (2 * l) → Fin N → ℤ)
-    (hA : ∀ i : Fin l, trlwePhase (fun j => (s j : ZMod (2 ^ q))) (bk (Trgsw.rowA i)) =
-      Ideal.Quotient.mk (negacyclicIdeal (ZMod (2 ^ q)) N)
-        (toPoly (fun j => (E (Trgsw.rowA i) j : ZMod (2 ^ q))) -
-          C ((μ * 2 ^ (q - b * (i + 1)) : ℕ) : ZMod (2 ^ q)) *
-            toPoly (fun j => (s j : ZMod (2 ^ q)))))
-    (hR : ∀ i : Fin l, trlwePhase (fun j => (s j : ZMod (2 ^ q))) (bk (Trgsw.rowB i)) =
-      Ideal.Quotient.mk (negacyclicIdeal (ZMod (2 ^ q)) N)
-        (toPoly (fun j => (E (Trgsw.rowB i) j : ZMod (2 ^ q))) +
-          C ((μ * 2 ^ (q - b * (i + 1)) : ℕ) : ZMod (2 ^ q)))) :
+    (hbk : IsTrgsw b s μ E bk) :
     trlwePhase (fun j => (s j : ZMod (2 ^ q))) (cmux q P word B l bk cand0 cand1) =
       trlwePhase (fun j => (s j : ZMod (2 ^ q))) (if μ = 0 then cand0 else cand1) +
         Ideal.Quotient.mk (negacyclicIdeal (ZMod (2 ^ q)) N)
           (toPoly (fun j => ((extProdNoise word q B l (trlweSub cand1 cand0) E j +
             μ * extProdRound word q B b l s (trlweSub cand1 cand0) j : ℤ) : ZMod (2 ^ q)))) := by
-  rw [cmux, trlwePhase_add, trlwePhase_externalProduct_err hB hb hl hq P hP s bk
-    (trlweSub cand1 cand0) E hA hR, trlwePhase_sub]
+  rw [cmux, trlwePhase_add, trlwePhase_externalProduct_err hG P hP s bk
+    (trlweSub cand1 cand0) E hbk, trlwePhase_sub]
   interval_cases μ
   · simp only [Nat.cast_zero, map_zero, zero_mul, zero_add, ↓reduceIte]
     ring
@@ -87,20 +79,12 @@ theorem trlwePhase_cmux_err {word q B b μ : ℕ} (hB : B = 2 ^ b) (hb : 1 ≤ b
 phase of `CMux` is the phase of `cand0` if `μ = 0` and of `cand1` if `μ = 1`,
 plus an integer error `err` with
 `|err j| ≤ 2 * l * N * (B / 2) * β + μ * (1 + N) * (2^(q - b * l) / 2)`. -/
-theorem trlwePhase_cmux {word q B b μ β : ℕ} (hB : B = 2 ^ b) (hb : 1 ≤ b)
-    (hl : b * l ≤ q) (hq : q ≤ word) (hμ : μ ≤ 1) (P : PolyMul (ZMod (2 ^ q)) N)
+theorem trlwePhase_cmux {word q B b μ β : ℕ} (hG : GadgetParams word q B b l)
+    (hμ : μ ≤ 1) (P : PolyMul (ZMod (2 ^ q)) N)
     (hP : P.Sums (2 * l) (B / 2)) (s : Fin N → ℤ) (hs : ∀ j, |s j| ≤ 1)
     (bk : Trgsw (ZMod (2 ^ q)) N l) (cand0 cand1 : Trlwe (ZMod (2 ^ q)) N)
     (E : Fin (2 * l) → Fin N → ℤ) (hE : ∀ r j, |E r j| ≤ β)
-    (hA : ∀ i : Fin l, trlwePhase (fun j => (s j : ZMod (2 ^ q))) (bk (Trgsw.rowA i)) =
-      Ideal.Quotient.mk (negacyclicIdeal (ZMod (2 ^ q)) N)
-        (toPoly (fun j => (E (Trgsw.rowA i) j : ZMod (2 ^ q))) -
-          C ((μ * 2 ^ (q - b * (i + 1)) : ℕ) : ZMod (2 ^ q)) *
-            toPoly (fun j => (s j : ZMod (2 ^ q)))))
-    (hR : ∀ i : Fin l, trlwePhase (fun j => (s j : ZMod (2 ^ q))) (bk (Trgsw.rowB i)) =
-      Ideal.Quotient.mk (negacyclicIdeal (ZMod (2 ^ q)) N)
-        (toPoly (fun j => (E (Trgsw.rowB i) j : ZMod (2 ^ q))) +
-          C ((μ * 2 ^ (q - b * (i + 1)) : ℕ) : ZMod (2 ^ q)))) :
+    (hbk : IsTrgsw b s μ E bk) :
     ∃ err : Fin N → ℤ,
       (∀ j, |err j| ≤ 2 * l * N * ((B / 2 : ℕ) : ℤ) * β +
         μ * (1 + N) * ((2 ^ (q - b * l) / 2 : ℕ) : ℤ)) ∧
@@ -108,8 +92,8 @@ theorem trlwePhase_cmux {word q B b μ β : ℕ} (hB : B = 2 ^ b) (hb : 1 ≤ b)
         trlwePhase (fun j => (s j : ZMod (2 ^ q))) (if μ = 0 then cand0 else cand1) +
           Ideal.Quotient.mk (negacyclicIdeal (ZMod (2 ^ q)) N)
             (toPoly (fun j => (err j : ZMod (2 ^ q)))) := by
-  obtain ⟨err, hbound, heq⟩ := trlwePhase_externalProduct_bound hB hb hl hq P hP s hs bk
-    (trlweSub cand1 cand0) E hE hA hR
+  obtain ⟨err, hbound, heq⟩ := trlwePhase_externalProduct_bound hG P hP s hs bk
+    (trlweSub cand1 cand0) E hE hbk
   refine ⟨err, hbound, ?_⟩
   rw [cmux, trlwePhase_add, heq, trlwePhase_sub]
   interval_cases μ

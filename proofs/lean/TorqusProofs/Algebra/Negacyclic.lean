@@ -89,6 +89,36 @@ private theorem sum_negacyclicTerm (a b : Fin N → R) (i j : Fin N) :
 theorem toPoly_add (a b : Fin N → R) : toPoly (a + b) = toPoly a + toPoly b := by
   simp only [toPoly, Pi.add_apply, map_add, add_mul, Finset.sum_add_distrib]
 
+theorem toPoly_add' (a b : Fin N → R) :
+    toPoly (fun i => a i + b i) = toPoly a + toPoly b :=
+  toPoly_add a b
+
+theorem toPoly_sub' (a b : Fin N → R) :
+    toPoly (fun i => a i - b i) = toPoly a - toPoly b := by
+  simp only [toPoly, map_sub, sub_mul, Finset.sum_sub_distrib]
+
+theorem toPoly_sub (a b : Fin N → R) : toPoly (a - b) = toPoly a - toPoly b :=
+  toPoly_sub' a b
+
+theorem toPoly_mul_left (x : R) (f : Fin N → R) :
+    toPoly (fun j => x * f j) = C x * toPoly f := by
+  simp only [toPoly, map_mul, Finset.mul_sum, mul_assoc]
+
+theorem toPoly_smul (x : R) (f : Fin N → R) : toPoly (x • f) = C x * toPoly f :=
+  toPoly_mul_left x f
+
+theorem toPoly_sum {ι : Type*} (s : Finset ι) (f : ι → Fin N → R) :
+    toPoly (fun j => ∑ i ∈ s, f i j) = ∑ i ∈ s, toPoly (f i) := by
+  simp only [toPoly, map_sum, Finset.sum_mul]
+  exact Finset.sum_comm
+
+theorem toPoly_finsetSum {ι : Type*} (s : Finset ι) (f : ι → Fin N → R) :
+    toPoly (∑ i ∈ s, f i) = ∑ i ∈ s, toPoly (f i) := by
+  rw [← toPoly_sum]
+  congr 1
+  funext j
+  simp [Finset.sum_apply]
+
 /-- `X^N = -1` in `R[X] ⧸ (X^N + 1)`. -/
 theorem mk_X_pow_N :
     Ideal.Quotient.mk (negacyclicIdeal R N) (X ^ N) = -1 := by

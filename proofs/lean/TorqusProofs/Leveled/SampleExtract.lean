@@ -5,7 +5,7 @@ Authors: Ryuhei Morita
 -/
 module
 
-public import TorqusProofs.Phase
+public import TorqusProofs.Leveled.Phase
 
 /-!
 # `SampleExtract`

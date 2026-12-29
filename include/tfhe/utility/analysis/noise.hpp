@@ -194,7 +194,7 @@ struct NoisePolicy<
 // gadget -- and the rounding precision is eps = 1/(2*K^t). When DstTorus is
 // narrower than SrcTorus, mod_switch rounds b() and each a()[i] to
 // 2^-DstTorus::qbit, adding (N+1)*2^-(qbit+1)
-// (proofs/lean/TorqusProofs/KeySwitch.lean, abs_keySwitchModRound_le).
+// (proofs/lean/TorqusProofs/Leveled/KeySwitch.lean, abs_keySwitchModRound_le).
 template <typename Src, typename Dst, typename Kst>
   requires tlwe_concept<Src> && tlwe_concept<Dst> && kst_concept<Kst>
 struct NoisePolicy<tfhe::leveled::KeySwitch<Src, Dst, Kst>> {

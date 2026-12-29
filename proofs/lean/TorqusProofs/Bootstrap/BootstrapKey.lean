@@ -5,14 +5,14 @@ Authors: Ryuhei Morita
 -/
 module
 
-public import TorqusProofs.Trgsw
+public import TorqusProofs.Leveled.Trgsw
 
 /-!
 # The bootstrap key
 
 `bootstrap_key::generate`: TRGSW `i` of the key is `trgswEncrypt` of the LWE
-secret's coefficient `i`, so `trlwePhase_trgswEncrypt_rowA` and `_rowB` give
-the phases of its rows.
+secret's coefficient `i`, so `trgswEncrypt_isTrgsw` makes it a TRGSW of that
+coefficient (`IsTrgsw`).
 -/
 
 @[expose] public section
@@ -66,36 +66,17 @@ theorem bootstrapKeyGenerate_eq [NeZero N] {n : ℕ} (word wide q b : ℕ)
       trgswEncrypt word wide q b s (a i) (e i) (z i) := by
   rfl
 
-/-- With the rows' noise `E i r` integers, row `j` of TRGSW `i` has phase
-`E i (rowA j) - z i * 2^(q - b * (j + 1)) * s` under the secret `s`, the form
-`trlwePhase_blindRotate` takes for `hA`. -/
-theorem trlwePhase_bootstrapKeyGenerate_rowA [NeZero N] {n word wide q b : ℕ} (hq : q ≤ word)
+/-- With the rows' noise `E i` integers, TRGSW `i` is a TRGSW of `z i` under
+the secret `s` with noise `E i` (`IsTrgsw`), as `trlwePhase_blindRotate` and
+`tlwePhase_gateBootstrap` take. -/
+theorem bootstrapKeyGenerate_isTrgsw [NeZero N] {n word wide q b : ℕ} (hq : q ≤ word)
     (hw : word ≤ wide) (s : Fin N → ℤ) (a : Fin n → Fin (2 * l) → Fin N → ZMod (2 ^ q))
-    (E : Fin n → Fin (2 * l) → Fin N → ℤ) (z : Fin n → ℕ) (i : Fin n) (j : Fin l) :
-    trlwePhase (fun k => (s k : ZMod (2 ^ q)))
-        (bootstrapKeyGenerate word wide q b (fun k => (s k : ZMod (2 ^ q))) a
-          (fun i r k => (E i r k : ZMod (2 ^ q))) z i (Trgsw.rowA j)) =
-      Ideal.Quotient.mk (negacyclicIdeal (ZMod (2 ^ q)) N)
-        (toPoly (fun k => (E i (Trgsw.rowA j) k : ZMod (2 ^ q))) -
-          C ((z i * 2 ^ (q - b * (j + 1)) : ℕ) : ZMod (2 ^ q)) *
-            toPoly (fun k => (s k : ZMod (2 ^ q)))) := by
+    (E : Fin n → Fin (2 * l) → Fin N → ℤ) (z : Fin n → ℕ) (i : Fin n) :
+    IsTrgsw b s (z i) (E i)
+      (bootstrapKeyGenerate word wide q b (fun k => (s k : ZMod (2 ^ q))) a
+        (fun i r k => (E i r k : ZMod (2 ^ q))) z i) := by
   rw [bootstrapKeyGenerate_eq]
-  exact trlwePhase_trgswEncrypt_rowA hq hw _ _ _ _ j
-
-/-- With the rows' noise `E i r` integers, row `l + j` of TRGSW `i` has phase
-`E i (rowB j) + z i * 2^(q - b * (j + 1))` under the secret `s`, the form
-`trlwePhase_blindRotate` takes for `hR`. -/
-theorem trlwePhase_bootstrapKeyGenerate_rowB [NeZero N] {n word wide q b : ℕ} (hq : q ≤ word)
-    (hw : word ≤ wide) (s : Fin N → ℤ) (a : Fin n → Fin (2 * l) → Fin N → ZMod (2 ^ q))
-    (E : Fin n → Fin (2 * l) → Fin N → ℤ) (z : Fin n → ℕ) (i : Fin n) (j : Fin l) :
-    trlwePhase (fun k => (s k : ZMod (2 ^ q)))
-        (bootstrapKeyGenerate word wide q b (fun k => (s k : ZMod (2 ^ q))) a
-          (fun i r k => (E i r k : ZMod (2 ^ q))) z i (Trgsw.rowB j)) =
-      Ideal.Quotient.mk (negacyclicIdeal (ZMod (2 ^ q)) N)
-        (toPoly (fun k => (E i (Trgsw.rowB j) k : ZMod (2 ^ q))) +
-          C ((z i * 2 ^ (q - b * (j + 1)) : ℕ) : ZMod (2 ^ q))) := by
-  rw [bootstrapKeyGenerate_eq]
-  exact trlwePhase_trgswEncrypt_rowB hq hw _ _ _ _ j
+  exact trgswEncrypt_isTrgsw hq hw s (a i) (E i) (z i)
 
 end Torqus
 
