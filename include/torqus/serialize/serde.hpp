@@ -9,12 +9,16 @@
 #include <cstddef>
 #include <cstdint>
 #include <span>
+#include <type_traits>
+
+#include "torqus/primitive/modint.hpp"
 
 #include "torqus/algebra/poly.hpp"
 #include "torqus/algebra/vector.hpp"
 
 #include "torqus/serialize/buffer.hpp"
 #include "torqus/serialize/descriptor.hpp"
+#include "torqus/serialize/error.hpp"
 
 namespace torqus::serialize {
 
@@ -49,6 +53,30 @@ concept scalar_serializable =
      std::same_as<typename T::raw_value_type, uint64_t>) &&
     std::constructible_from<T, typename T::raw_value_type>;
 
+namespace detail {
+
+template <typename T>
+struct is_mod_int : std::false_type {};
+
+template <uint64_t P, typename Word>
+struct is_mod_int<ModInt<P, Word>> : std::true_type {};
+
+// Throws format_error for a raw value no T holds: one at or above P for a
+// ModInt<P> with P other than 0. Every other scalar takes any raw value
+// (T(raw) masks a ModTorus's bits above QBit).
+template <typename T>
+void check_raw(typename T::raw_value_type raw) {
+  if constexpr (is_mod_int<T>::value) {
+    if constexpr (T::mod != 0) {
+      if (raw >= T::mod) {
+        throw format_error("serialize: ModInt value at or above its modulus");
+      }
+    }
+  }
+}
+
+}  // namespace detail
+
 template <scalar_serializable T>
 struct Serde<T> {
   using Raw = typename T::raw_value_type;
@@ -66,6 +94,7 @@ struct Serde<T> {
   static T deserialize(Reader& r) {
     Raw v;
     r.read(v);
+    detail::check_raw<T>(v);
     return T(v);
   }
 };
@@ -101,9 +130,10 @@ C deserialize_elements(Reader& r) {
     C c;
     auto* d = c.data();
     r.read(std::as_writable_bytes(std::span(d, c.size())));
-    // Same normalization T(raw) applies on the per-element path, so a
-    // corrupt stream can't leave out-of-range raw values behind.
+    // Checked and normalized as on the per-element path, so a corrupt
+    // stream can't leave out-of-range raw values behind.
     for (uint32_t i = 0; i < c.size(); ++i) {
+      check_raw<T>(d[i]);
       d[i] = T(d[i]).value();
     }
     return c;
