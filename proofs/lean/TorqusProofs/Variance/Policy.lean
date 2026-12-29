@@ -5,13 +5,13 @@ Authors: Ryuhei Morita
 -/
 module
 
-public import TorqusProofs.GateInputVariance
+public import TorqusProofs.Variance.Gate
 
 /-!
 # VarianceNoisePolicy computes the variance bounds
 
 `include/tfhe/utility/analysis/variance_noise.hpp` computes the bounds of
-`Variance.lean` and `GateInputVariance.lean` in `double`, in units of the
+`Variance/Bootstrap.lean` and `Variance/Gate.lean` in `double`, in units of the
 Torus (`1`), where those are in units of `2^-q`. With `double` taken as `ℝ`,
 each of its functions here equals the bound there, divided by `(2^q)^2`, when
 the key variances it takes are `V / (2^q)^2` and `V' / (2^q)^2` and the input
@@ -209,7 +209,10 @@ private theorem half_cast {B b : ℕ} (hB : B = 2 ^ b) (hb : 1 ≤ b) :
   ring
 
 /-! ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-## REVIEW: results
+## NOT FOR REVIEW: steps of `Variance/Soundness.lean`
+
+The results of `Variance/Soundness.lean` use these to turn the bounds into the
+models' values. A review reads those instead; Lean checks these.
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ -/
 
 /-- `cmux_vartheta` at `V / (2^q)^2` is the `vartheta` of

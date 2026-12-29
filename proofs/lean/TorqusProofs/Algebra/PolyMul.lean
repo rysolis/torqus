@@ -5,7 +5,7 @@ Authors: Ryuhei Morita
 -/
 module
 
-public import TorqusProofs.Schoolbook
+public import TorqusProofs.Algebra.Schoolbook
 
 /-!
 # The PolyMul contract

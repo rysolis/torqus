@@ -5,7 +5,7 @@ Authors: Ryuhei Morita
 -/
 module
 
-public import TorqusProofs.Negacyclic
+public import TorqusProofs.Algebra.Negacyclic
 
 /-!
 # `rotate`

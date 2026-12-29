@@ -5,15 +5,15 @@ Authors: Ryuhei Morita
 -/
 module
 
-public import TorqusProofs.Gadget
-public import TorqusProofs.PolyMul
-public import TorqusProofs.Trgsw
+public import TorqusProofs.Leveled.Gadget
+public import TorqusProofs.Algebra.PolyMul
+public import TorqusProofs.Leveled.Trgsw
 
 /-!
 # The external product
 
 `ExternalProduct::exec_impl`, for any polynomial multiplication that meets the
-contract of `PolyMul.lean`: the phase of the product is the sum of the
+contract of `Algebra/PolyMul.lean`: the phase of the product is the sum of the
 phases of the TRGSW's rows, weighted by the digits of the TRLWE. With a TRGSW
 of `μ`, it is `μ` times the TRLWE's phase, plus the rows' noise weighted by
 the digits, plus `μ` times the decomposition's rounding error.
@@ -114,10 +114,10 @@ private theorem sum_flatMap_two {ι κ M : Type*} [AddCommMonoid M] (h : κ → 
   | cons i xs ih => simp only [List.flatMap_cons, List.map_append, List.sum_append, ih,
       List.map_cons, List.sum_cons, List.map_nil, List.sum_nil, add_zero]
 
-theorem gadgetDigit_abs_le {word q B b l : ℕ} (hB : B = 2 ^ b) (hb : 1 ≤ b)
-    (hl : b * l ≤ q) (hq : q ≤ word) (v i : ℕ) :
+theorem gadgetDigit_abs_le {word q B b l : ℕ} (hG : GadgetParams word q B b l) (v i : ℕ) :
     |gadgetDigit word q B l v i| ≤ ((B / 2 : ℕ) : ℤ) := by
-  have h := gadgetDigit_mem hB hb hl hq v i
+  obtain ⟨hB, hb, hl, hq⟩ := id hG
+  have h := gadgetDigit_mem hG v i
   have h2 : ((B / 2 : ℕ) : ℤ) * 2 = B := by
     subst hB
     obtain ⟨c, rfl⟩ : ∃ c, b = c + 1 := ⟨b - 1, by omega⟩
@@ -125,15 +125,6 @@ theorem gadgetDigit_abs_le {word q B b l : ℕ} (hB : B = 2 ^ b) (hb : 1 ≤ b)
     ring
   rw [abs_le]
   constructor <;> linarith [h.1, h.2]
-
-private theorem toPoly_sum {ι : Type*} {R : Type*} [CommRing R] (s : Finset ι)
-    (f : ι → Fin N → R) : toPoly (fun j => ∑ i ∈ s, f i j) = ∑ i ∈ s, toPoly (f i) := by
-  simp only [toPoly, map_sum, Finset.sum_mul]
-  exact Finset.sum_comm
-
-private theorem toPoly_smul {R : Type*} [CommRing R] (x : R) (f : Fin N → R) :
-    toPoly (fun j => x * f j) = C x * toPoly f := by
-  simp only [toPoly, map_mul, Finset.mul_sum, mul_assoc]
 
 /-- The digits of `p`, weighted `2^(q - b * (i + 1))`, give `p` up to an error of
 at most `2^(q - b * l) / 2` in each coefficient. -/
@@ -155,7 +146,7 @@ private theorem gadgetRepr_reconstruct_eq (word q B b l : ℕ) (p : Fin N → ZM
     rw [Fin.sum_univ_eq_sum_range (fun i => (2 : ZMod (2 ^ q)) ^ (q - b * (i + 1)) *
       (gadgetRepr word q B l p i j : ZMod (2 ^ q))) l, ← hc']
     exact Finset.sum_congr rfl (fun i _ => mul_comm _ _)
-  simp only [← toPoly_smul, ← toPoly_sum, h]
+  simp only [← toPoly_mul_left, ← toPoly_sum, h]
   exact toPoly_add p _
 
 /-! ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -170,8 +161,8 @@ whose digits are at most `B / 2` in absolute value (the C++'s `static_assert`
 on `can_accumulate`), the phase of the external product is the sum over `i`
 of digit polynomial `i` of `trlwe.a()` times the phase of row `i`, and digit
 polynomial `i` of `trlwe.b()` times the phase of row `l + i`. -/
-theorem trlwePhase_externalProduct {word q B b : ℕ} (hB : B = 2 ^ b) (hb : 1 ≤ b)
-    (hl : b * l ≤ q) (hq : q ≤ word) (P : PolyMul (ZMod (2 ^ q)) N)
+theorem trlwePhase_externalProduct {word q B b : ℕ} (hG : GadgetParams word q B b l)
+    (P : PolyMul (ZMod (2 ^ q)) N)
     (hP : P.Sums (2 * l) (B / 2)) (s : Fin N → ZMod (2 ^ q)) (trgsw : Trgsw (ZMod (2 ^ q)) N l)
     (c : Trlwe (ZMod (2 ^ q)) N) :
     trlwePhase s (externalProduct q P word B l trgsw c) =
@@ -208,7 +199,7 @@ theorem trlwePhase_externalProduct {word q B b : ℕ} (hB : B = 2 ^ b) (hb : 1 �
         ∀ j, |p.1 j| ≤ ((B / 2 : ℕ) : ℤ) := by
     intro f g p hp j
     simp only [List.mem_flatMap, List.mem_cons, List.not_mem_nil, or_false] at hp
-    obtain ⟨i, _, rfl | rfl⟩ := hp <;> exact gadgetDigit_abs_le hB hb hl hq _ _
+    obtain ⟨i, _, rfl | rfl⟩ := hp <;> exact gadgetDigit_abs_le hG _ _
   have hlen : ∀ (f : Fin l → Fin N → ZMod (2 ^ q)) (g : Fin l → Fin N → ZMod (2 ^ q)),
       ((List.finRange l).flatMap (fun i => [(D i c.a, f i), (D i c.b, g i)])).length ≤ 2 * l := by
     intro f g
@@ -229,8 +220,8 @@ the external product is `μ` times the TRLWE's phase, plus the rows' noise
 weighted by the digits, plus `μ * (ε_b - s * ε_a)`, with `ε_a` and `ε_b` the
 decomposition's rounding error `gadgetDigitRound` in each coefficient of
 `trlwe.a()` and `trlwe.b()`. -/
-theorem trlwePhase_externalProduct_trgsw_eq {word q B b μ : ℕ} (hB : B = 2 ^ b) (hb : 1 ≤ b)
-    (hl : b * l ≤ q) (hq : q ≤ word) (P : PolyMul (ZMod (2 ^ q)) N)
+theorem trlwePhase_externalProduct_trgsw_eq {word q B b μ : ℕ} (hG : GadgetParams word q B b l)
+    (P : PolyMul (ZMod (2 ^ q)) N)
     (hP : P.Sums (2 * l) (B / 2)) (s : Fin N → ZMod (2 ^ q)) (trgsw : Trgsw (ZMod (2 ^ q)) N l)
     (c : Trlwe (ZMod (2 ^ q)) N) (E : Fin (2 * l) → Fin N → ZMod (2 ^ q))
     (hA : ∀ i : Fin l, trlwePhase s (trgsw (Trgsw.rowA i)) =
@@ -272,7 +263,7 @@ theorem trlwePhase_externalProduct_trgsw_eq {word q B b μ : ℕ} (hB : B = 2 ^ 
     exact Finset.sum_congr rfl (fun i _ => by rw [hm]; ring)
   have ka := key Da _ hra
   have kb := key Db _ hrb
-  rw [trlwePhase_externalProduct hB hb hl hq P hP]
+  rw [trlwePhase_externalProduct hG P hP]
   simp only [hA, hR]
   rw [trlwePhase]
   simp only [← map_mul, ← map_add, ← map_sum]
@@ -296,8 +287,8 @@ the external product is `μ` times the TRLWE's phase, plus the rows' noise
 weighted by the digits, plus `μ * (ε_b - s * ε_a)`, with `ε_a` and `ε_b` the
 decomposition's rounding error in each coefficient of `trlwe.a()` and
 `trlwe.b()`, at most `2^(q - b * l) / 2`, `1 / (2 * B^l)` on the torus. -/
-theorem trlwePhase_externalProduct_trgsw {word q B b μ : ℕ} (hB : B = 2 ^ b) (hb : 1 ≤ b)
-    (hl : b * l ≤ q) (hq : q ≤ word) (P : PolyMul (ZMod (2 ^ q)) N)
+theorem trlwePhase_externalProduct_trgsw {word q B b μ : ℕ} (hG : GadgetParams word q B b l)
+    (P : PolyMul (ZMod (2 ^ q)) N)
     (hP : P.Sums (2 * l) (B / 2)) (s : Fin N → ZMod (2 ^ q)) (trgsw : Trgsw (ZMod (2 ^ q)) N l)
     (c : Trlwe (ZMod (2 ^ q)) N) (E : Fin (2 * l) → Fin N → ZMod (2 ^ q))
     (hA : ∀ i : Fin l, trlwePhase s (trgsw (Trgsw.rowA i)) =
@@ -323,8 +314,8 @@ theorem trlwePhase_externalProduct_trgsw {word q B b μ : ℕ} (hB : B = 2 ^ b) 
               toPoly s * toPoly (fun j => (εa j : ZMod (2 ^ q))))) := by
   refine ⟨fun j => gadgetDigitRound word q B b l (c.a j).val,
     fun j => gadgetDigitRound word q B b l (c.b j).val,
-    fun j => gadgetDigitRound_abs hB hb hl hq _, fun j => gadgetDigitRound_abs hB hb hl hq _, ?_⟩
-  exact trlwePhase_externalProduct_trgsw_eq hB hb hl hq P hP s trgsw c E hA hR
+    fun j => gadgetDigitRound_abs hG _, fun j => gadgetDigitRound_abs hG _, ?_⟩
+  exact trlwePhase_externalProduct_trgsw_eq hG P hP s trgsw c E hA hR
 
 end Torqus
 

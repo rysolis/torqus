@@ -3,21 +3,21 @@ Copyright (c) 2026 Ryuhei Morita. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Ryuhei Morita
 -/
-import TorqusProofs.Schoolbook
-import TorqusProofs.Rotate
-import TorqusProofs.Gadget
-import TorqusProofs.Phase
-import TorqusProofs.SampleExtract
-import TorqusProofs.ModSwitch
-import TorqusProofs.Trgsw
-import TorqusProofs.PolyMul
-import TorqusProofs.ExternalProduct
-import TorqusProofs.CMux
-import TorqusProofs.BootstrapKey
-import TorqusProofs.BlindRotate
-import TorqusProofs.GateBootstrap
-import TorqusProofs.KeySwitch
-import TorqusProofs.Gates
+import TorqusProofs.Algebra.Schoolbook
+import TorqusProofs.Algebra.Rotate
+import TorqusProofs.Leveled.Gadget
+import TorqusProofs.Leveled.Phase
+import TorqusProofs.Leveled.SampleExtract
+import TorqusProofs.Leveled.ModSwitch
+import TorqusProofs.Leveled.Trgsw
+import TorqusProofs.Algebra.PolyMul
+import TorqusProofs.Bootstrap.ExternalProduct
+import TorqusProofs.Bootstrap.CMux
+import TorqusProofs.Bootstrap.BootstrapKey
+import TorqusProofs.Bootstrap.BlindRotate
+import TorqusProofs.Bootstrap.GateBootstrap
+import TorqusProofs.Leveled.KeySwitch
+import TorqusProofs.Gate.Gates
 
 /-!
 # Small cases checked by evaluation

@@ -5,9 +5,9 @@ Authors: Ryuhei Morita
 -/
 module
 
-public import TorqusProofs.Gadget
-public import TorqusProofs.ModSwitch
-public import TorqusProofs.Trgsw
+public import TorqusProofs.Leveled.Gadget
+public import TorqusProofs.Leveled.ModSwitch
+public import TorqusProofs.Leveled.Trgsw
 
 /-!
 # KeySwitch and its key
@@ -174,10 +174,10 @@ private theorem abs_le_half {x : ℤ} {c : ℕ} (h : 2 * |x| ≤ c) : |x| ≤ ((
   push_cast
   omega
 
-theorem keySwitchDigit_abs_le {word q K b t : ℕ} (hK : K = 2 ^ b) (hb : 1 ≤ b)
-    (ht : b * t ≤ q) (hq : q ≤ word) (v i : ℕ) :
+theorem keySwitchDigit_abs_le {word q K b t : ℕ} (hG : GadgetParams word q K b t) (v i : ℕ) :
     |keySwitchDigit word q K t v i| ≤ ((K / 2 : ℕ) : ℤ) := by
-  have h := keySwitchDigit_mem hK hb ht hq v i
+  obtain ⟨hK, hb, ht, hq⟩ := hG
+  have h := keySwitchDigit_mem ⟨hK, hb, ht, hq⟩ v i
   have h2 : ((K / 2 : ℕ) : ℤ) * 2 = K := by
     have : K / 2 * 2 = K := Nat.div_mul_cancel (hK ▸ dvd_pow_self 2 (by omega))
     exact_mod_cast this
@@ -286,7 +286,7 @@ theorem abs_keySwitchNoise_le {m dstWord dstQ srcQ K b t β : ℕ} (hK : K = 2 ^
     _ ≤ ∑ _i : Fin m, ∑ _j : Fin t, ((K / 2 : ℕ) : ℤ) * β := by
       gcongr with i _ j _
       rw [abs_mul]
-      exact mul_le_mul (keySwitchDigit_abs_le hK hb ht hq _ _) (hE i j) (abs_nonneg _)
+      exact mul_le_mul (keySwitchDigit_abs_le ⟨hK, hb, ht, hq⟩ _ _) (hE i j) (abs_nonneg _)
         (by positivity)
     _ = _ := by simp only [Finset.sum_const, Finset.card_univ, Fintype.card_fin,
       nsmul_eq_mul]; ring
@@ -303,7 +303,7 @@ theorem abs_keySwitchRound_le {m dstWord dstQ srcQ K b t : ℕ} (hK : K = 2 ^ b)
     _ ≤ ∑ i, (z i : ℤ) * ((2 ^ (dstQ - b * t) / 2 : ℕ) : ℤ) := by
       gcongr with i _
       rw [abs_mul, Nat.abs_cast]
-      have h := keySwitchDigitRound_abs hK hb ht hq
+      have h := keySwitchDigitRound_abs ⟨hK, hb, ht, hq⟩
         (modSwitchTorusTorus dstWord dstQ srcQ (src.a i).val)
       exact mul_le_mul_of_nonneg_left (abs_le_half (by exact_mod_cast h)) (by positivity)
     _ = _ := by push_cast; rw [Finset.sum_mul]

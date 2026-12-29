@@ -5,8 +5,8 @@ Authors: Ryuhei Morita
 -/
 module
 
-public import TorqusProofs.Schoolbook
-public import TorqusProofs.Rotate
+public import TorqusProofs.Algebra.Schoolbook
+public import TorqusProofs.Algebra.Rotate
 
 /-!
 # The phase of a ciphertext
@@ -145,6 +145,20 @@ noncomputable def trlwePhase (s : Fin N → R) (c : Trlwe R N) :
     R[X] ⧸ negacyclicIdeal R N :=
   Ideal.Quotient.mk (negacyclicIdeal R N) (toPoly c.b - toPoly s * toPoly c.a)
 
+/-- The ring a TRLWE's phase is in: `ZMod (2^q)[X] / (X^N + 1)`. -/
+noncomputable abbrev PhaseRing (q N : ℕ) : Type :=
+  (ZMod (2 ^ q))[X] ⧸ negacyclicIdeal (ZMod (2 ^ q)) N
+
+/-- The polynomial of integer coefficients `e`, in `PhaseRing q N`. -/
+noncomputable def toPhase {N : ℕ} (q : ℕ) (e : Fin N → ℤ) : PhaseRing q N :=
+  Ideal.Quotient.mk _ (toPoly fun j => (e j : ZMod (2 ^ q)))
+
+/-- The TRLWE `c`'s phase under the secret `s` is the message `m` plus the
+error `e`. -/
+def HasError {q N : ℕ} (s : Fin N → ℤ) (c : Trlwe (ZMod (2 ^ q)) N) (m : PhaseRing q N)
+    (e : Fin N → ℤ) : Prop :=
+  trlwePhase (fun j => (s j : ZMod (2 ^ q))) c = m + toPhase q e
+
 /-! ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 ## NOT FOR REVIEW: proof steps
 
@@ -157,14 +171,6 @@ private theorem foldl_sub (f : Fin n → R) (l : List (Fin n)) (x : R) :
   induction l generalizing x with
   | nil => simp
   | cons i l ih => rw [List.foldl_cons, ih, List.map_cons, List.sum_cons]; ring
-
-private theorem toPoly_add' (a b : Fin N → R) :
-    toPoly (fun i => a i + b i) = toPoly a + toPoly b :=
-  toPoly_add a b
-
-private theorem toPoly_sub (a b : Fin N → R) :
-    toPoly (fun i => a i - b i) = toPoly a - toPoly b := by
-  simp only [toPoly, map_sub, sub_mul, Finset.sum_sub_distrib]
 
 /-! ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 ## REVIEW: results
@@ -206,7 +212,7 @@ theorem trlwePhase_add (s : Fin N → R) (c d : Trlwe R N) :
 /-- `leveled::Sub` subtracts the phases of two TRLWEs. -/
 theorem trlwePhase_sub (s : Fin N → R) (c d : Trlwe R N) :
     trlwePhase s (trlweSub c d) = trlwePhase s c - trlwePhase s d := by
-  simp only [trlwePhase, trlweSub, toPoly_sub, ← map_sub]
+  simp only [trlwePhase, trlweSub, toPoly_sub', ← map_sub]
   congr 1
   ring
 

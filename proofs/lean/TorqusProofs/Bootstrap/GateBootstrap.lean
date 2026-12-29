@@ -5,9 +5,9 @@ Authors: Ryuhei Morita
 -/
 module
 
-public import TorqusProofs.BlindRotate
-public import TorqusProofs.ModSwitch
-public import TorqusProofs.SampleExtract
+public import TorqusProofs.Bootstrap.BlindRotate
+public import TorqusProofs.Leveled.ModSwitch
+public import TorqusProofs.Leveled.SampleExtract
 
 /-!
 # GateBootstrap
@@ -223,24 +223,14 @@ rounded to a multiple of `1 / (2N)`. The output's phase under the TRLWE secret
 `s` is `mu / 2 + c` if `φ / (2N)` is in `[1/4, 3/4)` and `mu / 2 - c`
 otherwise, plus `gateBootstrapErr`. -/
 theorem tlwePhase_gateBootstrap_err [NeZero N] {n word q B b lweWord lweQ m : ℕ}
-    (hB : B = 2 ^ b) (hb : 1 ≤ b) (hl : b * l ≤ q) (hq : q ≤ word)
+    (hG : GadgetParams word q B b l)
     (P : PolyMul (ZMod (2 ^ q)) N) (hP : P.Sums (2 * l) (B / 2))
     (s : Fin N → ℤ)
     (hM : 2 * N = 2 ^ m) (hm : 2 ≤ m) (hmq : m < lweQ) (mu c : ZMod (2 ^ q))
     (tlwe : Tlwe (ZMod (2 ^ lweQ)) n)
     (z : Fin n → ℕ) (hz : ∀ i, z i ≤ 1) (bk : Fin n → Trgsw (ZMod (2 ^ q)) N l)
     (E : Fin n → Fin (2 * l) → Fin N → ℤ)
-    (hA : ∀ (i : Fin n) (r : Fin l),
-      trlwePhase (fun j => (s j : ZMod (2 ^ q))) (bk i (Trgsw.rowA r)) =
-        Ideal.Quotient.mk (negacyclicIdeal (ZMod (2 ^ q)) N)
-          (toPoly (fun j => (E i (Trgsw.rowA r) j : ZMod (2 ^ q))) -
-            C ((z i * 2 ^ (q - b * (r + 1)) : ℕ) : ZMod (2 ^ q)) *
-              toPoly (fun j => (s j : ZMod (2 ^ q)))))
-    (hR : ∀ (i : Fin n) (r : Fin l),
-      trlwePhase (fun j => (s j : ZMod (2 ^ q))) (bk i (Trgsw.rowB r)) =
-        Ideal.Quotient.mk (negacyclicIdeal (ZMod (2 ^ q)) N)
-          (toPoly (fun j => (E i (Trgsw.rowB r) j : ZMod (2 ^ q))) +
-            C ((z i * 2 ^ (q - b * (r + 1)) : ℕ) : ZMod (2 ^ q)))) :
+    (hbk : ∀ i, IsTrgsw b s (z i) (E i) (bk i)) :
     ∃ φ : ℕ, φ < 2 * N ∧
       ((φ * 2 ^ (lweQ - m) : ℕ) : ZMod (2 ^ lweQ)) =
         tlwePhase (fun i => (z i : ZMod (2 ^ lweQ))) tlwe +
@@ -314,8 +304,8 @@ theorem tlwePhase_gateBootstrap_err [NeZero N] {n word q B b lweWord lweQ m : �
     push_cast
     linear_combination hB' - hsum - (((A (Fin.last n) : ℤ) - S) / (2 * N) : ℤ) * hq0
   · -- The output.
-    have heq := trlwePhase_blindRotate_err hB hb hl hq P hP s
-      (⟨0, testVector c⟩ : Trlwe (ZMod (2 ^ q)) N) A z hz bk E hA hR
+    have heq := trlwePhase_blindRotate_err hG P hP s
+      (⟨0, testVector c⟩ : Trlwe (ZMod (2 ^ q)) N) A z hz bk E hbk
     set err := blindRotateErr q P word B b l s ⟨0, testVector c⟩ A z bk E n
     have herr : gateBootstrapErr q P word B b l lweWord lweQ s c tlwe z bk E = err ⟨0, hNpos⟩ :=
       rfl
@@ -376,24 +366,14 @@ secret `s` is `mu / 2 + c` if `φ / (2N)` is in `[1/4, 3/4)` and `mu / 2 - c`
 otherwise, plus an integer error `err` with
 `|err| ≤ n * 2 * l * N * (B / 2) * β + (∑ i, z i) * (1 + N) * (2^(q - b * l) / 2)`. -/
 theorem tlwePhase_gateBootstrap [NeZero N] {n word q B b β lweWord lweQ m : ℕ}
-    (hB : B = 2 ^ b) (hb : 1 ≤ b) (hl : b * l ≤ q) (hq : q ≤ word)
+    (hG : GadgetParams word q B b l)
     (P : PolyMul (ZMod (2 ^ q)) N) (hP : P.Sums (2 * l) (B / 2))
     (s : Fin N → ℤ) (hs : ∀ j, |s j| ≤ 1)
     (hM : 2 * N = 2 ^ m) (hm : 2 ≤ m) (hmq : m < lweQ) (hlq : lweQ ≤ lweWord)
     (hlw : lweWord ≤ 64) (mu c : ZMod (2 ^ q)) (tlwe : Tlwe (ZMod (2 ^ lweQ)) n)
     (z : Fin n → ℕ) (hz : ∀ i, z i ≤ 1) (bk : Fin n → Trgsw (ZMod (2 ^ q)) N l)
     (E : Fin n → Fin (2 * l) → Fin N → ℤ) (hE : ∀ i r j, |E i r j| ≤ β)
-    (hA : ∀ (i : Fin n) (r : Fin l),
-      trlwePhase (fun j => (s j : ZMod (2 ^ q))) (bk i (Trgsw.rowA r)) =
-        Ideal.Quotient.mk (negacyclicIdeal (ZMod (2 ^ q)) N)
-          (toPoly (fun j => (E i (Trgsw.rowA r) j : ZMod (2 ^ q))) -
-            C ((z i * 2 ^ (q - b * (r + 1)) : ℕ) : ZMod (2 ^ q)) *
-              toPoly (fun j => (s j : ZMod (2 ^ q)))))
-    (hR : ∀ (i : Fin n) (r : Fin l),
-      trlwePhase (fun j => (s j : ZMod (2 ^ q))) (bk i (Trgsw.rowB r)) =
-        Ideal.Quotient.mk (negacyclicIdeal (ZMod (2 ^ q)) N)
-          (toPoly (fun j => (E i (Trgsw.rowB r) j : ZMod (2 ^ q))) +
-            C ((z i * 2 ^ (q - b * (r + 1)) : ℕ) : ZMod (2 ^ q)))) :
+    (hbk : ∀ i, IsTrgsw b s (z i) (E i) (bk i)) :
     ∃ φ : ℕ, φ < 2 * N ∧
       (∃ e : ℤ, 2 * |e| ≤ (1 + ∑ i, (z i : ℤ)) * 2 ^ (lweQ - m) ∧
         ((φ * 2 ^ (lweQ - m) : ℕ) : ZMod (2 ^ lweQ)) =
@@ -405,11 +385,11 @@ theorem tlwePhase_gateBootstrap [NeZero N] {n word q B b β lweWord lweQ m : ℕ
             (gateBootstrap q P word B l lweWord lweQ mu ⟨0, testVector c⟩ tlwe bk) =
           ((mu.val / 2 : ℕ) : ZMod (2 ^ q)) +
             (if N / 2 ≤ φ ∧ φ < 3 * N / 2 then c else -c) + (err : ZMod (2 ^ q)) := by
-  obtain ⟨φ, hφ, hround, hout⟩ := tlwePhase_gateBootstrap_err hB hb hl hq P hP s hM hm hmq mu c
-    tlwe z hz bk E hA hR
+  obtain ⟨φ, hφ, hround, hout⟩ := tlwePhase_gateBootstrap_err hG P hP s hM hm hmq mu c
+    tlwe z hz bk E hbk
   refine ⟨φ, hφ, ⟨gateBootstrapRound (N := N) lweWord lweQ m tlwe z, ?_, hround⟩,
     gateBootstrapErr q P word B b l lweWord lweQ s c tlwe z bk E,
-    abs_blindRotateErr_le hB hb hl hq P s hs _ _ z bk E hE _, hout⟩
+    abs_blindRotateErr_le hG P s hs _ _ z bk E hE _, hout⟩
   exact abs_gateBootstrapRound_le hM hlq hlw hmq tlwe z
 
 end Torqus
