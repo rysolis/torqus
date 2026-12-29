@@ -31,8 +31,11 @@ class Container {
   Container() = default;
 
   // other's raw values are already T's own, so they are copied as they are.
+  // A moved-from other holds no buffer, and the copy is all zeros.
   Container(const Container& other) {
-    std::copy(other.begin(), other.end(), begin());
+    if (other.storage_) {
+      std::copy(other.begin(), other.end(), begin());
+    }
   }
 
   Container& operator=(const Container& other) {
@@ -62,7 +65,7 @@ class Container {
 
   // Takes ownership of ptr, a buffer of Size raw values (see interpret_as),
   // and rewrites each value in place as T reads it.
-  Container(raw_value_type* ptr) : storage_(ptr) {
+  explicit Container(raw_value_type* ptr) : storage_(ptr) {
     std::transform(begin(), end(), begin(),
                    [](raw_value_type v) { return traits::store(v); });
   }
@@ -71,7 +74,7 @@ class Container {
     requires requires(F& f, std::size_t i) {
       { std::invoke(f, i) } -> explicitly_convertible_to_concept<T>;
     }
-  Container(F&& f) {
+  explicit Container(F&& f) {
     std::size_t i = 0;
     std::ranges::generate(begin(), end(),
                           [&] { return traits::store(std::invoke(f, i++)); });
@@ -85,7 +88,7 @@ class Container {
         requires(F& f) {
           { std::invoke(f) } -> explicitly_convertible_to_concept<T>;
         })
-  Container(F&& f) {
+  explicit Container(F&& f) {
     std::ranges::generate(begin(), end(),
                           [&] { return traits::store(std::invoke(f)); });
   }

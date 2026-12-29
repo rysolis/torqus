@@ -39,6 +39,19 @@ TYPED_TEST(VectorBasicTest, ConstructFromPolynomial) {
   }
 }
 
+TYPED_TEST(VectorBasicTest, CopyOfMovedFrom_IsZero) {
+  using T = TypeParam;
+
+  Vector<T, 3> src{T(1), T(2), T(3)};
+  Vector<T, 3> moved = std::move(src);
+
+  // NOLINTNEXTLINE(bugprone-use-after-move,clang-analyzer-cplusplus.Move)
+  Vector<T, 3> copied = src;
+  for (size_t i = 0; i < 3; ++i) {
+    EXPECT_EQ(T(0), copied[i]);
+  }
+}
+
 TYPED_TEST(VectorBasicTest, SubscriptOperator) {
   using T = TypeParam;
   Vector<T, 4> p{T(0), T(1), T(2), T(3)};
