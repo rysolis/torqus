@@ -4,6 +4,8 @@
 #ifndef TORQUS_TEST_SUPPORT_PARAMS_HPP
 #define TORQUS_TEST_SUPPORT_PARAMS_HPP
 
+#include "torqus/primitive/torus.hpp"
+
 #include "torqus/params.hpp"
 
 namespace torqus {

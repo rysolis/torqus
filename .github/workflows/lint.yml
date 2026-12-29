@@ -86,13 +86,14 @@ jobs:
               done
               exit $fail'
 
+      # TORQUS_BUILD_FUZZERS puts test/fuzz/ in compile_commands.json too.
       - name: Configure (for compile_commands.json)
         run: |
           docker run --rm \
             -v "${{ github.workspace }}:/work" \
             -w /work \
             torqus-build \
-            cmake --preset clang-debug
+            cmake --preset clang-debug -DTORQUS_BUILD_FUZZERS=ON
 
       - name: clang-tidy
         run: |

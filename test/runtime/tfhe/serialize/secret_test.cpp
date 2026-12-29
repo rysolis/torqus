@@ -104,7 +104,7 @@ TEST(SerializeSecretTest, RejectsWrongLength) {
 
   std::string s = saved(holder);
   s.pop_back();
-  EXPECT_THROW(loaded<Lwe::n>(s), std::out_of_range);
+  EXPECT_THROW(loaded<Lwe::n>(s), serialize::format_error);
 
   std::vector<std::byte> buf(serialize::secret_size<Lwe::n>() - 1);
   EXPECT_THROW(

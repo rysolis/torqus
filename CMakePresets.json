@@ -148,6 +148,17 @@
       "displayName": "Clang ASan+UBSan",
       "inherits": ["clang-base", "sanitize-base"],
       "binaryDir": "${sourceDir}/build/clang/sanitize"
+    },
+    {
+      "name": "clang-fuzz",
+      "displayName": "Clang libFuzzer harnesses",
+      "inherits": "clang-base",
+      "binaryDir": "${sourceDir}/build/clang/fuzz",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "RelWithDebInfo",
+        "BUILD_TESTING": "OFF",
+        "TORQUS_BUILD_FUZZERS": "ON"
+      }
     }
   ],
   "buildPresets": [
@@ -194,6 +205,10 @@
     {
       "name": "clang-sanitize",
       "configurePreset": "clang-sanitize"
+    },
+    {
+      "name": "clang-fuzz",
+      "configurePreset": "clang-fuzz"
     }
   ]
 }

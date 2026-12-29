@@ -279,7 +279,7 @@ TEST(SerializeBulkTest, TruncatedStreamThrows) {
   std::string s = std::move(oss).str();
   s.pop_back();
   std::istringstream iss(s, std::ios::binary);
-  EXPECT_THROW(serialize::read<decltype(p)>(iss), std::out_of_range);
+  EXPECT_THROW(serialize::read<decltype(p)>(iss), serialize::format_error);
 }
 
 // serialized_size<T>() is the exact length of T's raw encoding.
