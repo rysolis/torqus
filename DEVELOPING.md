@@ -9,6 +9,7 @@ it's not needed just to *use* torqus as a library; see the
   - [In Docker (same environment as CI)](#in-docker-same-environment-as-ci)
   - [Build options](#build-options)
 - [Proofs](#proofs)
+- [Releasing](#releasing)
 - [Performance & Concurrency](#performance--concurrency)
 - [Fixed-Size Collections: `std::array` vs `std::vector`](#fixed-size-collections-stdarray-vs-stdvector)
 - [Project Structure](#project-structure)
@@ -134,6 +135,23 @@ affect the C++ build; CI builds them in
 [`lean.yml`](.github/workflows/lean.yml) when `proofs/lean/` changes. What is
 proved, what the proofs assume, and how to build, review and write them is in
 [`proofs/lean/README.md`](proofs/lean/README.md).
+
+## Releasing
+
+The version is `project(VERSION)` in [`CMakeLists.txt`](CMakeLists.txt):
+[`conanfile.py`](conanfile.py) reads it from there, and
+[`vcpkg.json`](vcpkg.json) repeats it. The
+[`version.yml`](.github/workflows/version.yml) workflow checks that
+`vcpkg.json` agrees, and on a tag push, that the tag names that version.
+
+1. In a pull request, set the version in `CMakeLists.txt` and `vcpkg.json` to
+   the release's `X.Y.Z`, and merge it.
+2. Tag that commit on `main` as `vX.Y.Z` and publish a GitHub release for the
+   tag.
+
+A release candidate keeps the files at `X.Y.Z` (`project(VERSION)` takes no
+pre-release suffix) and is tagged `vX.Y.Z-rc.N`; publish its GitHub release as
+a pre-release. The release itself then tags the same version `vX.Y.Z`.
 
 ## Performance & Concurrency
 
