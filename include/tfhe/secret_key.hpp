@@ -5,7 +5,6 @@
 #define TFHE_SECRET_KEY_HPP
 
 #include <cstdint>
-#include <optional>
 #include <random>
 #include <utility>
 
@@ -39,11 +38,9 @@ class SecretKey {
   using params_type = Params;
   static constexpr uint32_t secret_length = secret_size<Params>::value;
 
-  SecretKey() = default;
-
   template <typename Engine>
     requires std::uniform_random_bit_generator<Engine>
-  explicit SecretKey(Engine& eng) : holder_(std::in_place, eng) {}
+  explicit SecretKey(Engine& eng) : holder_(eng) {}
 
   // From a saved secret (see serialize/secret.hpp).
   explicit SecretKey(SecretHolder<secret_length> holder)
@@ -57,19 +54,12 @@ class SecretKey {
   explicit SecretKey(const SecretKey<OtherParams>& other)
       : holder_(other.holder()) {}
 
-  // holder_ is only ever left unset by SecretKey() = default, used solely as
-  // a placeholder member that gets overwritten by assignment from a properly
-  // constructed SecretKey before this is ever called.
-  // NOLINTNEXTLINE(bugprone-exception-escape)
-  const SecretHolder<secret_length>& holder() const noexcept {
-    // NOLINTNEXTLINE(bugprone-unchecked-optional-access)
-    return holder_.value();
-  }
+  const SecretHolder<secret_length>& holder() const noexcept { return holder_; }
 
   const UInt::raw_value_type* secret() const noexcept { return holder().get(); }
 
  private:
-  std::optional<SecretHolder<secret_length>> holder_;
+  SecretHolder<secret_length> holder_;
 };
 
 #endif  // TFHE_SECRET_KEY_HPP
