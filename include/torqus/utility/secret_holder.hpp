@@ -20,6 +20,14 @@
 #include <sys/mman.h>
 #elif defined(_WIN32)
 #define TORQUS_SECRET_VIRTUALLOCK_ENABLED 1
+// Without NOMINMAX, <windows.h> defines min and max as macros, which break
+// ChaCha20Engine::min()/max() and std::numeric_limits<T>::max().
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
 #include <windows.h>
 #endif
 
