@@ -43,6 +43,11 @@ bits). On read, each raw value goes through the same constructor as
 `T(raw)`, so any bits above `QBit` are masked off rather than rejected.
 This keeps input written by other implementations readable.
 
+`ModInt<P>` values are written as stored, below `P`. On read, a raw value
+at or above `P` is rejected with `format_error` rather than reduced. For
+`ModInt<0, Word>`, which wraps at `Word`'s own width, every raw value is
+valid.
+
 ### Containers
 
 | Type | Encoding | Bytes |
@@ -219,7 +224,7 @@ template parameter:
 
 | Exception | When |
 |---|---|
-| `serialize::format_error` | any input that isn't exactly one encoding: `from_bytes` input of the wrong length or with missing or trailing bytes; a stream passed to `read<T>`, `read_enveloped<T>` or `read_secret` that ends before the value is complete; `from_bytes_enveloped` length mismatch; envelope with a bad magic, an unsupported version or a descriptor mismatch; a secret element other than 0 or 1 |
+| `serialize::format_error` | any input that isn't exactly one encoding: `from_bytes` input of the wrong length or with missing or trailing bytes; a stream passed to `read<T>`, `read_enveloped<T>` or `read_secret` that ends before the value is complete; `from_bytes_enveloped` length mismatch; envelope with a bad magic, an unsupported version or a descriptor mismatch; a `ModInt<P>` value at or above `P`; a secret element other than 0 or 1 |
 
 ## Changing the format
 
