@@ -19,11 +19,9 @@ class TorqusConan(ConanFile):
 
     options = {
         "enable_simd": [True, False],
-        "enable_noise": [True, False],
     }
     default_options = {
         "enable_simd": True,
-        "enable_noise": True,
     }
 
     exports_sources = "CMakeLists.txt", "cmake/*", "include/*", "LICENSE"
@@ -36,12 +34,9 @@ class TorqusConan(ConanFile):
 
     def package_id(self):
         # Header-only, so settings (os/arch/compiler/build_type) don't
-        # affect the package -- nothing here gets compiled. Options are a
-        # different story: enable_simd/enable_noise become INTERFACE
-        # compile definitions exported via
-        # torqusTargets.cmake, so different option values really do
-        # produce different installed package content and must stay part
-        # of the package_id.
+        # affect the package -- nothing here gets compiled. enable_simd does:
+        # it becomes an INTERFACE compile definition exported via
+        # torqusTargets.cmake, so it stays part of the package_id.
         self.info.settings.clear()
 
     def layout(self):
@@ -54,7 +49,6 @@ class TorqusConan(ConanFile):
         # the package doesn't build.
         tc.variables["TORQUS_USE_MIMALLOC"] = False
         tc.variables["TORQUS_ENABLE_SIMD"] = bool(self.options.enable_simd)
-        tc.variables["TFHE_ENABLE_NOISE"] = bool(self.options.enable_noise)
         tc.generate()
         CMakeDeps(self).generate()
 

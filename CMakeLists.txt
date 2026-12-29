@@ -116,18 +116,18 @@ endif()
 # --------------------------------------------
 # Fresh-encryption noise
 # --------------------------------------------
-# tfhe/params.hpp's alpha_of<Params> normally returns a param set's
-# noise_params<AlphaBits>::alpha (0 if none was mixed in), which
-# tlwe_cryptor.hpp/trlwe_cryptor.hpp/trgsw_cryptor.hpp use to sample real
-# Gaussian noise at encryption (see noise.hpp's fresh_noise_bound for the
-# matching analytic tracker side). OFF forces alpha_of<Params>::value to 0
-# for every Params regardless of noise_params, i.e. every torqus-libs consumer
-# reverts to exact/noiseless ciphertexts -- an escape hatch for debugging
-# against the old noiseless behavior without editing every param set.
-option(TFHE_ENABLE_NOISE "Sample real Gaussian noise at TLWE/TRLWE/TRGSW encryption for param sets that opt in via noise_params" ON)
+# tfhe/params.hpp's alpha_of<Params> is a param set's
+# noise_params<AlphaBits>::alpha (0 if none was mixed in), the standard
+# deviation tlwe_cryptor.hpp/trlwe_cryptor.hpp/trgsw_cryptor.hpp sample
+# Gaussian noise with at encryption. ON defines
+# TORQUS_INSECURE_DISABLE_NOISE for every torqus-libs consumer, which makes
+# alpha_of<Params>::value 0 for every Params: ciphertexts carry no noise and
+# give no security. For debugging only.
+option(TORQUS_INSECURE_DISABLE_NOISE "Encrypt without noise, for debugging: ciphertexts give no security" OFF)
 
-if(NOT TFHE_ENABLE_NOISE)
-  target_compile_definitions(torqus-libs INTERFACE TFHE_DISABLE_NOISE)
+if(TORQUS_INSECURE_DISABLE_NOISE)
+  message(WARNING "TORQUS_INSECURE_DISABLE_NOISE is ON: torqus encrypts without noise, and its ciphertexts give no security")
+  target_compile_definitions(torqus-libs INTERFACE TORQUS_INSECURE_DISABLE_NOISE)
 endif()
 
 # --------------------------------------------

@@ -50,21 +50,22 @@ struct noise_params {
 // alpha_of<Params>::value without every Params (including every test
 // fixture's own toy params) needing to opt into noise_params explicitly.
 //
-// Defining TFHE_DISABLE_NOISE (see CMakeLists.txt's TFHE_ENABLE_NOISE
-// option) drops the specialization below entirely, so alpha_of<Params> is
-// always 0 for every Params regardless of noise_params -- a single
-// compile-time switch back to exact/noiseless ciphertexts everywhere.
+// Defining TORQUS_INSECURE_DISABLE_NOISE (CMake option of the same name)
+// drops the specialization below, so alpha_of<Params> is 0 for every Params
+// and every ciphertext is exact: no security, for debugging only. Every
+// translation unit of a program must agree on it, or alpha_of has two
+// definitions.
 template <typename Params>
 struct alpha_of {
   static constexpr double value = 0.0;
 };
-#ifndef TFHE_DISABLE_NOISE
+#ifndef TORQUS_INSECURE_DISABLE_NOISE
 template <typename Params>
   requires requires { Params::alpha; }
 struct alpha_of<Params> {
   static constexpr double value = Params::alpha;
 };
-#endif  // TFHE_DISABLE_NOISE
+#endif  // TORQUS_INSECURE_DISABLE_NOISE
 
 // Deterministic worst-case bound assigned to a freshly-sampled Gaussian(0,
 // alpha^2) error, for tfhe/utility/analysis/tracker_if.hpp's NoiseTracker:
