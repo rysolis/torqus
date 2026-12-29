@@ -49,28 +49,27 @@ noncomputable def cmuxVartheta (N B l : ℕ) (selectorVariance : ℝ) : ℝ :=
   2 * l * N * (beta * beta) * selectorVariance + (1 + N) * eps * eps
 
 /-- `VarianceNoisePolicy<Add<Params>>::compute`, and `Sub`'s, which is the same,
-with the tracked variances of `lhs` and `rhs` as arguments.
+with the variances of `lhs` and `rhs` as arguments.
 ```cpp
-return tracker->get(lhs) + tracker->get(rhs);
+return lhs_variance + rhs_variance;
 ``` -/
 noncomputable def addVariance (lhsVariance rhsVariance : ℝ) : ℝ :=
   lhsVariance + rhsVariance
 
 /-- `VarianceNoisePolicy<ExternalProduct<Rlwe, Decomp>>::compute`, with the
-tracked variances of the TRGSW `lhs` and the TRLWE `rhs` as arguments.
+variances of the TRGSW `lhs` and the TRLWE `rhs` as arguments.
 ```cpp
-return variance_noise_detail::cmux_vartheta<N, B, l>(tracker->get(lhs)) +
-       tracker->get(rhs);
+return variance_noise_detail::cmux_vartheta<N, B, l>(lhs_variance) +
+       rhs_variance;
 ``` -/
 noncomputable def externalProductVariance (N B l : ℕ) (lhsVariance rhsVariance : ℝ) : ℝ :=
   cmuxVartheta N B l lhsVariance + rhsVariance
 
-/-- `VarianceNoisePolicy<CMux<Rlwe, Decomp, ExtProd>>::compute`, with the tracked
+/-- `VarianceNoisePolicy<CMux<Rlwe, Decomp, ExtProd>>::compute`, with the
 variances of `selector`, `lhs` and `rhs` as arguments.
 ```cpp
-return std::max(tracker->get(lhs), tracker->get(rhs)) +
-       variance_noise_detail::cmux_vartheta<N, B, l>(
-           tracker->get(selector));
+return std::max(lhs_variance, rhs_variance) +
+       variance_noise_detail::cmux_vartheta<N, B, l>(selector_variance);
 ``` -/
 noncomputable def cmuxVariance (N B l : ℕ) (selectorVariance lhsVariance rhsVariance : ℝ) : ℝ :=
   max lhsVariance rhsVariance + cmuxVartheta N B l selectorVariance

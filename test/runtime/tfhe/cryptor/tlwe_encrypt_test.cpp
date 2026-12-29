@@ -10,6 +10,8 @@
 #include "tfhe/secret_key.hpp"
 #include "tfhe/structure/ciphertext/tlwe.hpp"
 
+#include "support/tracking.hpp"
+
 namespace tlwe_encrypt_test {
 
 template <typename Context, bool Verbose = true>
@@ -44,8 +46,8 @@ class TlweEncryptionFixture : public ::testing::Test {
   std::mt19937 eng_{0};
 
   SecretKey<Lwe> lwe_key_{eng_};
-  Encryptor<SecretKey<Lwe>, std::mt19937, Tracking> lwe_encryptor_{lwe_key_,
-                                                                   eng_};
+  TrackingEncryptor<SecretKey<Lwe>, std::mt19937> lwe_encryptor_{lwe_key_,
+                                                                 eng_};
   Decryptor<Lwe> lwe_decryptor_{lwe_key_};
 
   void SetUp() override {}

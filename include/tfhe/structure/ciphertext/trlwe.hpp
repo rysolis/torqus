@@ -79,10 +79,6 @@ class TRLWE {
     return *this;
   }
 
-  const void* identity() const noexcept {
-    return static_cast<const void*>(a_.data());
-  }
-
   friend std::ostream& operator<<(std::ostream& os, const TRLWE& trlwe) {
     os << "TRLWE(a: " << trlwe.a_ << ", b: " << trlwe.b_ << ")";
     return os;

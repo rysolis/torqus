@@ -15,15 +15,15 @@
 #include "tfhe/cryptor/detail/trgsw_cryptor.hpp"
 #include "tfhe/decryptor.hpp"
 #include "tfhe/encryptor.hpp"
-#include "tfhe/feature.hpp"
 #include "tfhe/key_generation.hpp"
-#include "tfhe/operation/tracked.hpp"
 #include "tfhe/params.hpp"
 #include "tfhe/secret_key.hpp"
 #include "tfhe/structure/ciphertext/trgsw.hpp"
 #include "tfhe/structure/ciphertext/trlwe.hpp"
 #include "tfhe/structure/key/public_key.hpp"
 #include "tfhe/utility/random_generator.hpp"
+
+#include "support/tracking.hpp"
 
 namespace cmux_test {
 
@@ -66,8 +66,8 @@ class CMuxFixture : public ::testing::Test {
   RandomGenerator<std::mt19937> eng_{0};
 
   SecretKey<ParamsPack<Rlwe, Decomp>> rlwe_key_{eng_};
-  Encryptor<SecretKey<ParamsPack<Rlwe, Decomp>>, RandomGenerator<std::mt19937>,
-            Tracking>
+  TrackingEncryptor<SecretKey<ParamsPack<Rlwe, Decomp>>,
+                    RandomGenerator<std::mt19937>>
       rlwe_encryptor_{rlwe_key_, eng_};
   Decryptor<ParamsPack<Rlwe, Decomp>> rlwe_decryptor_{rlwe_key_};
 
@@ -127,8 +127,8 @@ TYPED_TEST(CMuxCorrectnessTest, VerifyCorrectness) {
     // Act
     // ==================================
     TRLWE<rTorus, N> res_ct =
-        tfhe::operation::Tracked<tfhe::bootstrap::CMux<Rlwe, Decomp>,
-                                 Tracking>::exec(selector_ct, lhs_ct, rhs_ct);
+        Tracked<tfhe::bootstrap::CMux<Rlwe, Decomp>, Tracking>::exec(
+            selector_ct, lhs_ct, rhs_ct);
 
     // ==================================
     // Assert
@@ -152,7 +152,7 @@ TYPED_TEST(CMuxCorrectnessTest, VerifyCorrectness) {
     // stddev, alongside the worst-case NoisePolicy check below --
     // res_ct's error is an N-coefficient polynomial, so
     // confidence_threshold(res_ct, N); see gate_bootstrap_test.cpp and
-    // noise_tracker_interface.hpp for the full rationale.
+    // support/tracking.hpp for the full rationale.
     double variance_threshold =
         get_variance_tracker_if()->confidence_threshold(res_ct, N);
 
@@ -205,7 +205,7 @@ TYPED_TEST(CMuxCorrectnessTest,
     Poly<UInt, N> sl;
     sl[0] = selector;
     PublicKey<TRGSW<rTorus, N, l>, kPkSamples> pk =
-        generate_public_key<Poly<UInt, N>, kPkSamples, Tracking>(
+        tracking::generate_public_key<Poly<UInt, N>, kPkSamples>(
             this->rlwe_key_, this->eng_);
     TRGSW<rTorus, N, l> selector_ct =
         trgsw::public_encrypt<Params, kPkSamples>(pk, this->eng_, sl);
@@ -224,8 +224,8 @@ TYPED_TEST(CMuxCorrectnessTest,
     // those formulas assume. See the plain 0.25 decode-margin check below
     // instead (same hard ceiling cited in README's Bootstrap Noise Bounds).
     TRLWE<rTorus, N> res_ct =
-        tfhe::operation::Tracked<tfhe::bootstrap::CMux<Rlwe, Decomp>>::exec(
-            selector_ct, lhs_ct, rhs_ct);
+        Tracked<tfhe::bootstrap::CMux<Rlwe, Decomp>>::exec(selector_ct, lhs_ct,
+                                                           rhs_ct);
 
     // ==================================
     // Assert

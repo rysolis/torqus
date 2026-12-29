@@ -14,7 +14,6 @@
 
 #include "tfhe/decryptor.hpp"
 #include "tfhe/encryptor.hpp"
-#include "tfhe/feature.hpp"
 #include "tfhe/params.hpp"
 #include "tfhe/secret_key.hpp"
 #include "tfhe/serialize.hpp"

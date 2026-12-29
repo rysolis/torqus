@@ -223,7 +223,7 @@ the same in every translation unit of a program:
 | `TORQUS_DISABLE_SIMD` / `-DTORQUS_ENABLE_SIMD=OFF` | turn off the ARM NEON add/sub path |
 
 The core needs only a C++20 compiler. Boost is needed only for the
-`Tracking` feature (runtime noise tracking).
+worst-case noise bounds of `tfhe/utility/analysis/noise.hpp`.
 
 ## Security status
 

@@ -1,14 +1,14 @@
 #include <gtest/gtest.h>
 
+#include <iomanip>
+
 #include "tfhe/cipher.hpp"
 #include "tfhe/decryptor.hpp"
 #include "tfhe/encryptor.hpp"
-#include "tfhe/feature.hpp"
 #include "tfhe/gate/hom_and_not.hpp"
 #include "tfhe/key_generation.hpp"
 #include "tfhe/operation/leveled/add.hpp"
 #include "tfhe/operation/leveled/sub.hpp"
-#include "tfhe/operation/tracked.hpp"
 #include "tfhe/params.hpp"
 #include "tfhe/secret_key.hpp"
 #include "tfhe/structure/ciphertext/tlwe.hpp"
@@ -56,8 +56,8 @@ class HomAndNotFixture : public ::testing::Test {
   RandomGenerator<std::mt19937> eng_{0};
 
   SecretKey<Lwe> lwe_key_{eng_};
-  Encryptor<SecretKey<Lwe>, RandomGenerator<std::mt19937>, Tracking>
-      lwe_encryptor_{lwe_key_, eng_};
+  Encryptor<SecretKey<Lwe>, RandomGenerator<std::mt19937>> lwe_encryptor_{
+      lwe_key_, eng_};
   SecretKey<ParamsPack<Rlwe, Decomp>> rlwe_key_{eng_};
   Decryptor<ParamsPack<Rlwe, Decomp>> rlwe_decryptor_{rlwe_key_};
 
@@ -65,8 +65,7 @@ class HomAndNotFixture : public ::testing::Test {
 
   void SetUp() override {
     // Prepare Bootstrapkey
-    BK_ = generate_bootstrap_key<Lwe, Rlwe, Decomp, Tracking>(lwe_key_,
-                                                              rlwe_key_, eng_);
+    BK_ = generate_bootstrap_key<Lwe, Rlwe, Decomp>(lwe_key_, rlwe_key_, eng_);
   }
 };
 

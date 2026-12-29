@@ -8,11 +8,12 @@
 
 #include "tfhe/decryptor.hpp"
 #include "tfhe/encryptor.hpp"
-#include "tfhe/feature.hpp"
 #include "tfhe/key_generation.hpp"
 #include "tfhe/params.hpp"
 #include "tfhe/secret_key.hpp"
 #include "tfhe/structure/ciphertext/trlwe.hpp"
+
+#include "support/tracking.hpp"
 
 namespace trlwe_encrypt_test {
 
@@ -48,8 +49,8 @@ class TrlweEncryptionFixture : public ::testing::Test {
   std::mt19937 eng_{0};
 
   SecretKey<Rlwe> rlwe_key_{eng_};
-  Encryptor<SecretKey<Rlwe>, std::mt19937, Tracking> rlwe_encryptor_{rlwe_key_,
-                                                                     eng_};
+  TrackingEncryptor<SecretKey<Rlwe>, std::mt19937> rlwe_encryptor_{rlwe_key_,
+                                                                   eng_};
   Decryptor<Rlwe> rlwe_decryptor_{rlwe_key_};
 
   void SetUp() override {}

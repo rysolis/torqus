@@ -6,7 +6,6 @@
 #include "tfhe/cipher.hpp"
 #include "tfhe/decryptor.hpp"
 #include "tfhe/encryptor.hpp"
-#include "tfhe/feature.hpp"
 #include "tfhe/key_generation.hpp"
 #include "tfhe/params.hpp"
 #include "tfhe/secret_key.hpp"
@@ -49,10 +48,10 @@ class CircuitReslotFixture : public ::testing::Test {
   Engine eng_{0};
 
   Keys<Lwe, Rlwe, Decomp, Kst> keys_ =
-      generate_keys<Lwe, Rlwe, Decomp, Kst, Tracking>(eng_);
+      generate_keys<Lwe, Rlwe, Decomp, Kst>(eng_);
   const SecretKey<Lwe>& secret_key_ = keys_.secret_key;
   const EvalKey<Lwe, Rlwe, Decomp, Kst>& eval_key_ = keys_.eval_key;
-  Encryptor<SecretKey<Lwe>, Engine, Tracking> encryptor_{secret_key_, eng_};
+  Encryptor<SecretKey<Lwe>, Engine> encryptor_{secret_key_, eng_};
   Decryptor<Lwe> decryptor_{secret_key_};
   using Circuit = tfhe::circuit::Reslot<2, 4, Lwe, Rlwe, Decomp, Kst>;
 };

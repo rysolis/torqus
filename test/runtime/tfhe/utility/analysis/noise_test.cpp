@@ -1,14 +1,13 @@
 // "Formula" tests for tfhe/utility/analysis/noise.hpp: each
-// NoisePolicy<Op>::compute() is called directly, with a Tracker fed
-// hand-picked bounds instead of ones observed from a real
-// encrypt/exec/decrypt run. Each test computes its expected value from the
-// same named coefficients (B, l, N, n, t, K, eps, ...) noise.hpp's own NOTE
-// comments describe -- via a plain double expression written independently
-// of noise.hpp's ExactBound machinery -- rather than a pre-collapsed
-// decimal, so the test still fails if a coefficient in noise.hpp drifts
-// from that spec. Every input is chosen so the whole computation stays an
-// exact binary fraction, so ExpectedBound's one-ulp nudge (see below) is
-// the only rounding in play and EXPECT_DOUBLE_EQ is exact.
+// NoisePolicy<Op>::compute() is called directly, with hand-picked bounds
+// instead of ones observed from a real encrypt/exec/decrypt run. Each test
+// computes its expected value from the same named coefficients (B, l, N, n, t,
+// K, eps, ...) noise.hpp's own NOTE comments describe -- via a plain double
+// expression written independently of noise.hpp's ExactBound machinery --
+// rather than a pre-collapsed decimal, so the test still fails if a coefficient
+// in noise.hpp drifts from that spec. Every input is chosen so the whole
+// computation stays an exact binary fraction, so ExpectedBound's one-ulp nudge
+// (see below) is the only rounding in play and EXPECT_DOUBLE_EQ is exact.
 //
 // This only confirms compute() implements its intended formula correctly
 // (right coefficients, right operand, max vs sum, ...). It says nothing
@@ -24,37 +23,8 @@
 #include <limits>
 
 #include "tfhe/params.hpp"
-#include "tfhe/structure/ciphertext/tlwe.hpp"
-#include "tfhe/structure/ciphertext/trgsw.hpp"
-#include "tfhe/structure/ciphertext/trlwe.hpp"
-#include "tfhe/structure/key/bootstrap_key.hpp"
-#include "tfhe/structure/key/key_switch_key.hpp"
-#include "tfhe/utility/analysis/tracker/noise_tracker.hpp"
-#include "tfhe/utility/analysis/tracker_if.hpp"
 
 namespace noise_test {
-
-// NoisePolicy<...>::compute() takes its Tracker as an explicit argument for
-// most ops, but BlindRotate/GateBootstrap/KeySwitch instead read key noise
-// straight off the process-global get_key_noise_tracker_if() singleton (see
-// noise.hpp). This substitutes that singleton with a local NoiseTracker for
-// one test and puts back whatever was installed before it.
-class ScopedKeyNoiseTracker {
- public:
-  ScopedKeyNoiseTracker() : saved_(get_key_noise_tracker_if()) {
-    set_key_noise_tracker_if(&tracker_);
-  }
-  ~ScopedKeyNoiseTracker() { set_key_noise_tracker_if(saved_); }
-
-  template <typename Key>
-  void set(const Key& key, double bound) {
-    tracker_.update(key, bound);
-  }
-
- private:
-  NoiseTracker tracker_;
-  NoiseTrackerInterface* saved_;
-};
 
 // to_round_up() (exact_bound.hpp) always nudges its result one ulp past the
 // exact rational value, even when that value is already an exactly
@@ -77,7 +47,6 @@ double Eps(uint32_t digit_bits, uint32_t rounds) {
 
 using noise_test::Eps;
 using noise_test::ExpectedBound;
-using noise_test::ScopedKeyNoiseTracker;
 
 TEST(NoiseFormulaTest, AddSumsBothInputBounds) {
   using Torus = ModTorus<16>;
@@ -86,13 +55,7 @@ TEST(NoiseFormulaTest, AddSumsBothInputBounds) {
   const double e_lhs = 0.5;
   const double e_rhs = 0.25;
 
-  TRLWE<Torus, 4> lhs, rhs;
-  NoiseTracker tracker;
-  tracker.update(lhs, e_lhs);
-  tracker.update(rhs, e_rhs);
-
-  double bound =
-      NoisePolicy<tfhe::leveled::Add<Rlwe>>::compute(&tracker, lhs, rhs);
+  double bound = NoisePolicy<tfhe::leveled::Add<Rlwe>>::compute(e_lhs, e_rhs);
   EXPECT_DOUBLE_EQ(bound, ExpectedBound(e_lhs + e_rhs));
 }
 
@@ -104,13 +67,7 @@ TEST(NoiseFormulaTest, SubSumsBothInputBounds) {
   const double e_lhs = 0.5;
   const double e_rhs = 0.25;
 
-  TRLWE<Torus, 4> lhs, rhs;
-  NoiseTracker tracker;
-  tracker.update(lhs, e_lhs);
-  tracker.update(rhs, e_rhs);
-
-  double bound =
-      NoisePolicy<tfhe::leveled::Sub<Rlwe>>::compute(&tracker, lhs, rhs);
+  double bound = NoisePolicy<tfhe::leveled::Sub<Rlwe>>::compute(e_lhs, e_rhs);
   EXPECT_DOUBLE_EQ(bound, ExpectedBound(e_lhs + e_rhs));
 }
 
@@ -125,15 +82,9 @@ TEST(NoiseFormulaTest, ExternalProductAppliesDecompositionCoefficients) {
   const double e_gsw = 0.5;
   const double e_rhs = 0.25;
 
-  TRGSW<Torus, N, l> gsw;
-  TRLWE<Torus, N> rhs;
-  NoiseTracker tracker;
-  tracker.update(gsw, e_gsw);
-  tracker.update(rhs, e_rhs);
-
   double bound =
       NoisePolicy<tfhe::bootstrap::ExternalProduct<Rlwe, Decomp>>::compute(
-          &tracker, gsw, rhs);
+          e_gsw, e_rhs);
 
   double expected = (2.0 * l * N * static_cast<double>(B) / 2.0) * e_gsw +
                     (1 + N) * Eps(Bbit, l) + e_rhs;
@@ -152,15 +103,8 @@ TEST(NoiseFormulaTest, CMuxUsesMaxOfInputsWhenRhsLarger) {
   const double e_lhs = 0.125;
   const double e_rhs = 0.375;  // larger than e_lhs
 
-  TRGSW<Torus, N, l> selector;
-  TRLWE<Torus, N> lhs, rhs;
-  NoiseTracker tracker;
-  tracker.update(selector, e_selector);
-  tracker.update(lhs, e_lhs);
-  tracker.update(rhs, e_rhs);
-
   double bound = NoisePolicy<tfhe::bootstrap::CMux<Rlwe, Decomp>>::compute(
-      &tracker, selector, lhs, rhs);
+      e_selector, e_lhs, e_rhs);
 
   double expected = (2.0 * l * N * static_cast<double>(B) / 2.0) * e_selector +
                     (1 + N) * Eps(Bbit, l) + std::max(e_lhs, e_rhs);
@@ -181,15 +125,8 @@ TEST(NoiseFormulaTest, CMuxUsesMaxOfInputsWhenLhsLarger) {
   const double e_lhs = 0.375;  // larger than e_rhs
   const double e_rhs = 0.125;
 
-  TRGSW<Torus, N, l> selector;
-  TRLWE<Torus, N> lhs, rhs;
-  NoiseTracker tracker;
-  tracker.update(selector, e_selector);
-  tracker.update(lhs, e_lhs);
-  tracker.update(rhs, e_rhs);
-
   double bound = NoisePolicy<tfhe::bootstrap::CMux<Rlwe, Decomp>>::compute(
-      &tracker, selector, lhs, rhs);
+      e_selector, e_lhs, e_rhs);
 
   double expected = (2.0 * l * N * static_cast<double>(B) / 2.0) * e_selector +
                     (1 + N) * Eps(Bbit, l) + std::max(e_lhs, e_rhs);
@@ -212,10 +149,7 @@ double ExpectedBlindRotateBound(uint32_t n, uint32_t N, uint32_t B, uint32_t l,
 
 }  // namespace
 
-TEST(NoiseFormulaTest, BlindRotateIgnoresTvAndScalesKeyNoiseByN) {
-  // (the accumulation window's own tv/amount noise is assumed to be 0, per
-  // noise.hpp's "assume that ||Err(tv)|| = 0" comment, so their contents
-  // must not affect the result at all.)
+TEST(NoiseFormulaTest, BlindRotateScalesKeyNoiseByN) {
   constexpr uint32_t n = 3, N = 4, B = 4, l = 2;
   using Torus = ModTorus<16>;
   using Lwe = tlwe_core_params<Torus, n>;
@@ -224,20 +158,9 @@ TEST(NoiseFormulaTest, BlindRotateIgnoresTvAndScalesKeyNoiseByN) {
 
   const double e_bk = 0.5;
 
-  TRLWE<Torus, N> tv;
-  Vector<ModInt<2ULL * N>, n + 1> amount;
-  BootstrapKey<Torus, N, l, n> bk;
-
-  ScopedKeyNoiseTracker key_tracker;
-  key_tracker.set(bk, e_bk);
-
-  // compute()'s Tracker argument is unnamed in noise.hpp's
-  // NoisePolicy<BlindRotate> (key noise comes from get_key_noise_tracker_if()
-  // instead), so it's never dereferenced -- a typed nullptr only exists to
-  // let Tracker be deduced.
   double bound =
       NoisePolicy<tfhe::bootstrap::BlindRotate<Lwe, Rlwe, Decomp>>::compute(
-          static_cast<NoiseTrackerInterface*>(nullptr), tv, amount, bk);
+          e_bk);
   EXPECT_DOUBLE_EQ(bound,
                    ExpectedBound(ExpectedBlindRotateBound(n, N, B, l, e_bk)));
 }
@@ -251,19 +174,9 @@ TEST(NoiseFormulaTest, GateBootstrapMatchesBlindRotateFormula) {
 
   const double e_bk = 0.5;
 
-  Torus mu{};
-  TRLWE<Torus, N> tv;
-  TLWE<Torus, n> tlwe;
-  BootstrapKey<Torus, N, l, n> bk;
-
-  ScopedKeyNoiseTracker key_tracker;
-  key_tracker.set(bk, e_bk);
-
-  // Same reasoning as BlindRotate's compute() call above: this argument is
-  // never dereferenced, only used to deduce Tracker.
   double bound =
       NoisePolicy<tfhe::bootstrap::GateBootstrap<Lwe, Rlwe, Decomp>>::compute(
-          static_cast<NoiseTrackerInterface*>(nullptr), mu, tv, tlwe, bk);
+          e_bk);
   EXPECT_DOUBLE_EQ(bound,
                    ExpectedBound(ExpectedBlindRotateBound(n, N, B, l, e_bk)));
 }
@@ -281,17 +194,8 @@ TEST(NoiseFormulaTest, KeySwitchCombinesSrcBoundAndKeyNoise) {
   const double e_src = 0.5;
   const double e_ksk = 0.25;
 
-  TLWE<Torus, srcN> src;
-  KeySwitchKey<Torus, dstN, t, srcN> ksk;
-
-  NoiseTracker tracker;
-  tracker.update(src, e_src);
-
-  ScopedKeyNoiseTracker key_tracker;
-  key_tracker.set(ksk[0][0], e_ksk);
-
   double bound = NoisePolicy<tfhe::leveled::KeySwitch<Src, Dst, Kst>>::compute(
-      &tracker, src, ksk);
+      e_src, e_ksk);
 
   double expected = e_src +
                     (static_cast<double>(srcN) * t * (0.5 * K)) * e_ksk +
@@ -313,17 +217,8 @@ TEST(NoiseFormulaTest, KeySwitchAddsModSwitchRoundingWhenNarrowing) {
   const double e_src = 0.5;
   const double e_ksk = 0.25;
 
-  TLWE<SrcTorus, srcN> src;
-  KeySwitchKey<DstTorus, dstN, t, srcN> ksk;
-
-  NoiseTracker tracker;
-  tracker.update(src, e_src);
-
-  ScopedKeyNoiseTracker key_tracker;
-  key_tracker.set(ksk[0][0], e_ksk);
-
   double bound = NoisePolicy<tfhe::leveled::KeySwitch<Src, Dst, Kst>>::compute(
-      &tracker, src, ksk);
+      e_src, e_ksk);
 
   double expected = e_src +
                     (static_cast<double>(srcN) * t * (0.5 * K)) * e_ksk +

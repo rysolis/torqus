@@ -67,23 +67,6 @@ struct alpha_of<Params> {
 };
 #endif  // TORQUS_INSECURE_DISABLE_NOISE
 
-// Deterministic worst-case bound assigned to a freshly-sampled Gaussian(0,
-// alpha^2) error, for tfhe/utility/analysis/tracker_if.hpp's NoiseTracker:
-// Pr[|e| > 6*alpha] =~ 3e-8, the same order of magnitude as
-// utility/analysis/noise.hpp's own decomposition eps() terms (2^-25 ..
-// 2^-33), so cutting the tail off here doesn't introduce a new dominant
-// source of (negligible) failure probability. Lives here rather than in
-// noise.hpp since it depends only on alpha_of<Params> above, not on
-// NoisePolicy/ExactBound -- keeps secret_key.hpp's dependency on this file
-// (already needed for Params itself) from having to pull in the whole
-// Op-noise-analysis machinery just to report a fresh ciphertext's bound.
-inline constexpr double kNoiseTailSigma = 6.0;
-
-template <typename Params>
-double fresh_noise_bound() {
-  return kNoiseTailSigma * alpha_of<Params>::value;
-}
-
 template <typename Core, typename... Features>
 struct lwe_params : Core, Features... {};
 

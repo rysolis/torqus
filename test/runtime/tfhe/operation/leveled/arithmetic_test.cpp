@@ -12,15 +12,15 @@
 
 #include "tfhe/decryptor.hpp"
 #include "tfhe/encryptor.hpp"
-#include "tfhe/feature.hpp"
 #include "tfhe/key_generation.hpp"
 #include "tfhe/operation/leveled/add.hpp"
 #include "tfhe/operation/leveled/sub.hpp"
-#include "tfhe/operation/tracked.hpp"
 #include "tfhe/params.hpp"
 #include "tfhe/secret_key.hpp"
 #include "tfhe/structure/ciphertext/trlwe.hpp"
 #include "tfhe/utility/random_generator.hpp"
+
+#include "support/tracking.hpp"
 
 namespace arithmetic_executor_test {
 
@@ -63,7 +63,7 @@ class ArithmeticFixture : public ::testing::Test {
   RandomGenerator<std::mt19937> eng_{0};
 
   SecretKey<Rlwe> rlwe_key_{eng_};
-  Encryptor<SecretKey<Rlwe>, RandomGenerator<std::mt19937>, Tracking>
+  TrackingEncryptor<SecretKey<Rlwe>, RandomGenerator<std::mt19937>>
       rlwe_encryptor_{rlwe_key_, eng_};
   Decryptor<Rlwe> rlwe_decryptor_{rlwe_key_};
 
@@ -106,8 +106,7 @@ TYPED_TEST(ArithmeticFixture, AdditionCorrectness) {
     // Act
     // ==================================
     TRLWE<rTorus, N> res_ct =
-        tfhe::operation::Tracked<tfhe::leveled::Add<Rlwe>, Tracking>::exec(
-            lhs_ct, rhs_ct);
+        Tracked<tfhe::leveled::Add<Rlwe>, Tracking>::exec(lhs_ct, rhs_ct);
     Poly<rTorus, N> res = this->rlwe_decryptor_.decrypt(res_ct);
 
     // ==================================
@@ -119,7 +118,7 @@ TYPED_TEST(ArithmeticFixture, AdditionCorrectness) {
     Poly<rTorus, N> err = res - ref;
     double norm = infinity_norm(err);
 
-    // Union-bound-corrected 99% threshold (see noise_tracker_interface.hpp's
+    // Union-bound-corrected 99% threshold (see support/tracking.hpp's
     // confidence_threshold) on VarianceNoisePolicy's predicted stddev,
     // alongside the worst-case NoisePolicy check below -- necessary because
     // norm is a max over N independent coefficients, not a single sample;
@@ -169,8 +168,7 @@ TYPED_TEST(ArithmeticFixture, SubtractionCorrectness) {
     // Act
     // ==================================
     TRLWE<rTorus, N> res_ct =
-        tfhe::operation::Tracked<tfhe::leveled::Sub<Rlwe>, Tracking>::exec(
-            lhs_ct, rhs_ct);
+        Tracked<tfhe::leveled::Sub<Rlwe>, Tracking>::exec(lhs_ct, rhs_ct);
 
     // ==================================
     // Assert

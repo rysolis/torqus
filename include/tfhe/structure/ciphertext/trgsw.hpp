@@ -50,8 +50,6 @@ class TRGSW {
     return *this;
   }
 
-  const void* identity() const noexcept { return trlwe_rows_[0].identity(); }
-
   uint32_t level() const noexcept { return 2 * l; }
 
   friend std::ostream& operator<<(std::ostream& os, const TRGSW& trgsw) {

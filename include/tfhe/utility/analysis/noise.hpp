@@ -8,8 +8,24 @@
 
 #include "tfhe/concept/tfhe.hpp"
 #include "tfhe/operation.hpp"
+#include "tfhe/params.hpp"
 #include "tfhe/utility/analysis/exact_bound.hpp"
 
+// The worst-case bound NoisePolicy takes for a fresh Gaussian(0, alpha^2)
+// error, such as a fresh encryption's or a key's: Pr[|e| > 6*alpha] =~ 3e-8,
+// the same order as the decomposition eps() terms below (2^-25 .. 2^-33), so
+// cutting the tail off there adds no dominant failure probability.
+inline constexpr double kNoiseTailSigma = 6.0;
+
+template <typename Params>
+double fresh_noise_bound() {
+  return kNoiseTailSigma * alpha_of<Params>::value;
+}
+
+// NoisePolicy<Op>::compute gives a worst-case bound on ||Err||_inf of Op's
+// output, on the Torus, from the same bound on each of Op's noisy inputs:
+// its ciphertexts and keys, in the order Op takes them. Inputs that carry no
+// noise (a test vector, a rotation amount, mu) are not arguments.
 template <typename Op>
 struct NoisePolicy;
 
@@ -20,11 +36,8 @@ template <trlwe_concept Params>
 struct NoisePolicy<tfhe::leveled::Add<Params>> {
   static constexpr uint32_t N = Params::N;
 
-  template <typename Tracker, torus_concept Torus>
-  static double compute(const Tracker* tracker, const TRLWE<Torus, N>& lhs,
-                        const TRLWE<Torus, N>& rhs) {
-    return to_round_up(to_exact(tracker->get(lhs)) +
-                       to_exact(tracker->get(rhs)));
+  static double compute(double lhs_bound, double rhs_bound) {
+    return to_round_up(to_exact(lhs_bound) + to_exact(rhs_bound));
   }
 };
 
@@ -34,11 +47,8 @@ template <trlwe_concept Params>
 struct NoisePolicy<tfhe::leveled::Sub<Params>> {
   static constexpr uint32_t N = Params::N;
 
-  template <typename Tracker, torus_concept Torus>
-  static double compute(const Tracker* tracker, const TRLWE<Torus, N>& lhs,
-                        const TRLWE<Torus, N>& rhs) {
-    return to_round_up(to_exact(tracker->get(lhs)) +
-                       to_exact(tracker->get(rhs)));
+  static double compute(double lhs_bound, double rhs_bound) {
+    return to_round_up(to_exact(lhs_bound) + to_exact(rhs_bound));
   }
 };
 
@@ -70,12 +80,11 @@ struct NoisePolicy<tfhe::bootstrap::ExternalProduct<Rlwe, Decomp>> {
     return ExactBound(1, boost::multiprecision::cpp_int(1) << (Bbit * l + 1));
   }
 
-  template <typename Tracker, torus_concept Torus>
-  static double compute(const Tracker* tracker, const TRGSW<Torus, N, l>& lhs,
-                        const TRLWE<Torus, N>& rhs) {
+  // lhs is the TRGSW, rhs the TRLWE.
+  static double compute(double lhs_bound, double rhs_bound) {
     ExactBound bound =
-        (ExactBound(2 * l * N * (B >> 1)) * to_exact(tracker->get(lhs))) +
-        (ExactBound(1 + N) * eps()) + to_exact(tracker->get(rhs));
+        (ExactBound(2 * l * N * (B >> 1)) * to_exact(lhs_bound)) +
+        (ExactBound(1 + N) * eps()) + to_exact(rhs_bound);
     return to_round_up(bound);
   }
 };
@@ -97,15 +106,11 @@ struct NoisePolicy<tfhe::bootstrap::CMux<Rlwe, Decomp, ExtProd>> {
     return ExactBound(1, boost::multiprecision::cpp_int(1) << (Bbit * l + 1));
   }
 
-  template <typename Tracker, torus_concept Torus>
-  static double compute(const Tracker* tracker,
-                        const TRGSW<Torus, N, l>& selector,
-                        const TRLWE<Torus, N>& lhs,
-                        const TRLWE<Torus, N>& rhs) {
-    ExactBound max_input =
-        std::max(to_exact(tracker->get(lhs)), to_exact(tracker->get(rhs)));
+  static double compute(double selector_bound, double lhs_bound,
+                        double rhs_bound) {
+    ExactBound max_input = std::max(to_exact(lhs_bound), to_exact(rhs_bound));
     ExactBound bound =
-        (ExactBound(2 * l * N * (B >> 1)) * to_exact(tracker->get(selector))) +
+        (ExactBound(2 * l * N * (B >> 1)) * to_exact(selector_bound)) +
         (ExactBound(1 + N) * eps()) + max_input;
     return to_round_up(bound);
   }
@@ -135,14 +140,11 @@ struct NoisePolicy<tfhe::bootstrap::BlindRotate<Lwe, Rlwe, Decomp, ExtProd>> {
     return ExactBound(1, boost::multiprecision::cpp_int(1) << (Bbit * l + 1));
   }
 
-  template <typename Tracker>
-  static double compute(const Tracker*, const TRLWE<Torus, N>&,
-                        const Vector<ModInt<M>, n + 1>&,
-                        const BootstrapKey<Torus, N, l, n>& bk) {
-    // assume that ||Err(tv)|| = 0
-    ExactBound bound = (ExactBound(n * 2 * l * N * (B >> 1)) *
-                        to_exact(get_key_noise_tracker_if()->get(bk))) +
-                       (ExactBound(n * (1 + N)) * eps());
+  // The test vector is noiseless, so only the bootstrap key's noise enters.
+  static double compute(double bk_bound) {
+    ExactBound bound =
+        (ExactBound(n * 2 * l * N * (B >> 1)) * to_exact(bk_bound)) +
+        (ExactBound(n * (1 + N)) * eps());
     return to_round_up(bound);
   }
 };
@@ -174,13 +176,11 @@ struct NoisePolicy<
     return ExactBound(1, boost::multiprecision::cpp_int(1) << (Bbit * l + 1));
   }
 
-  template <typename Tracker>
-  static double compute(const Tracker*, const rTorus, const TRLWE<rTorus, N>&,
-                        const TLWE<Torus, n>&,
-                        const BootstrapKey<rTorus, N, l, n>& bk) {
-    ExactBound bound = (ExactBound(n * 2 * l * N * (B >> 1)) *
-                        to_exact(get_key_noise_tracker_if()->get(bk))) +
-                       (ExactBound(n * (1 + N)) * eps());
+  // The input TLWE's noise moves the rotation, not the output's error.
+  static double compute(double bk_bound) {
+    ExactBound bound =
+        (ExactBound(n * 2 * l * N * (B >> 1)) * to_exact(bk_bound)) +
+        (ExactBound(n * (1 + N)) * eps());
     return to_round_up(bound);
   }
 };
@@ -221,12 +221,9 @@ struct NoisePolicy<tfhe::leveled::KeySwitch<Src, Dst, Kst>> {
     }
   }
 
-  template <typename Tracker>
-  static double compute(const Tracker* tracker, const TLWE<SrcTorus, N>& src,
-                        const KeySwitchKey<DstTorus, n, t, N>& ksk) {
-    ExactBound bound = to_exact(tracker->get(src)) +
-                       (ExactBound(N * t * (K / 2)) *
-                        to_exact(get_key_noise_tracker_if()->get(ksk[0][0]))) +
+  static double compute(double src_bound, double ksk_bound) {
+    ExactBound bound = to_exact(src_bound) +
+                       (ExactBound(N * t * (K / 2)) * to_exact(ksk_bound)) +
                        (ExactBound(N) * eps()) + mod_switch_bound();
     return to_round_up(bound);
   }

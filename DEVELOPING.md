@@ -217,9 +217,8 @@ torqus/
 │   ├── primitive/        # modint, torus, uint, and their concepts
 │   └── tfhe/
 │       ├── params.hpp          # parameter types (tlwe_core_params, dcp_params, noise_params, ...)
-│       ├── feature.hpp         # Tracking feature tag
 │       ├── secret_key.hpp      # SecretKey<Params>: one secret key, data only
-│       ├── encryptor.hpp       # Encryptor<Key, Engine, Feature...>: encrypts under a SecretKey or a PublicKey
+│       ├── encryptor.hpp       # Encryptor<Key, Engine>: encrypts under a SecretKey or a PublicKey
 │       ├── decryptor.hpp       # Decryptor<Params>: decrypts under a SecretKey
 │       ├── key_generation.hpp  # generate_keys, generate_bootstrap_key, generate_key_switch_key, generate_public_key
 │       ├── ciphertext.hpp      # -> structure/ciphertext/: TLWE / TRLWE / TRGSW
