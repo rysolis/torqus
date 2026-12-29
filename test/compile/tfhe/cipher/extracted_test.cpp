@@ -2,13 +2,15 @@
 #include <cstdint>
 #include <utility>
 
-#include "primitive/torus.hpp"
+#include "torqus/primitive/torus.hpp"
 
-#include "tfhe/cipher/cipher.hpp"
-#include "tfhe/cryptor/concepts.hpp"
-#include "tfhe/decryptor.hpp"
-#include "tfhe/gate/hom_and.hpp"
-#include "tfhe/params.hpp"
+#include "torqus/cipher/cipher.hpp"
+#include "torqus/cryptor/concepts.hpp"
+#include "torqus/decryptor.hpp"
+#include "torqus/gate/hom_and.hpp"
+#include "torqus/params.hpp"
+
+using namespace torqus;
 
 // n == N and one Torus on both sides: the TLWE before the KeySwitch and the
 // Cipher after it are then the same TLWE type, but the gate's exec_impl
@@ -18,7 +20,7 @@ using Lwe = lwe_params<tlwe_core_params<Torus, 8>>;
 using Rlwe = rlwe_params<trlwe_core_params<Torus, 8>>;
 using Decomp = dcp_params<4, 2>;
 using Kst = kst_params<2, 4>;
-using And = tfhe::gate::HomAnd<Lwe, Rlwe, Decomp>;
+using And = torqus::gate::HomAnd<Lwe, Rlwe, Decomp>;
 
 static_assert(std::same_as<Extracted<Lwe, Rlwe>::tlwe_type, Cipher<Lwe>>);
 static_assert(std::same_as<decltype(And::exec_impl(

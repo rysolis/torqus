@@ -2,14 +2,16 @@
 
 #include <random>
 
-#include "primitive/torus.hpp"
-#include "primitive/uint.hpp"
+#include "torqus/primitive/torus.hpp"
+#include "torqus/primitive/uint.hpp"
 
-#include "algebra/poly.hpp"
-#include "algebra/vector.hpp"
+#include "torqus/algebra/poly.hpp"
+#include "torqus/algebra/vector.hpp"
 
-#include "tfhe/params.hpp"
-#include "tfhe/utility/secret_holder.hpp"
+#include "torqus/params.hpp"
+#include "torqus/utility/secret_holder.hpp"
+
+using namespace torqus;
 
 namespace secret_holder_test {
 

@@ -10,7 +10,7 @@ public import TorqusProofs.Variance.Gate
 /-!
 # VarianceNoisePolicy computes the variance bounds
 
-`include/tfhe/utility/analysis/variance_noise.hpp` computes the bounds of
+`include/torqus/utility/analysis/variance_noise.hpp` computes the bounds of
 `Variance/Bootstrap.lean` and `Variance/Gate.lean` in `double`, in units of the
 Torus (`1`), where those are in units of `2^-q`. With `double` taken as `ℝ`,
 each of its functions here equals the bound there, divided by `(2^q)^2`, when
@@ -26,7 +26,7 @@ namespace Torqus
 /-! ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 ## REVIEW: model of the C++ code
 
-`include/tfhe/utility/analysis/variance_noise.hpp`, with `double` taken as `ℝ`,
+`include/torqus/utility/analysis/variance_noise.hpp`, with `double` taken as `ℝ`,
 `std::bit_width(x)` as `x.size` and `std::ldexp(1.0, -k)` as `2^(-k)`.
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ -/
 
@@ -123,9 +123,9 @@ variances as arguments: `GateBootstrap`'s `from_key_variance` is
 `BlindRotate`'s, and the key switch is from `ExtractedLwe<Rlwe>` (`N`
 coefficients, `Rlwe`'s Torus) to `Lwe`.
 ```cpp
-return VarianceNoisePolicy<tfhe::bootstrap::GateBootstrap<
+return VarianceNoisePolicy<torqus::bootstrap::GateBootstrap<
            Lwe, Rlwe, Decomp>>::from_key_variance(bk_variance) +
-       VarianceNoisePolicy<tfhe::leveled::KeySwitch<
+       VarianceNoisePolicy<torqus::leveled::KeySwitch<
            ExtractedLwe<Rlwe>, Lwe, Kst>>::from_key_variance(ksk_variance);
 ``` -/
 noncomputable def gateOutputVariance (n N B l K t rQ q : ℕ) (bkVariance kskVariance : ℝ) : ℝ :=

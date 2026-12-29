@@ -151,16 +151,14 @@ IncludeCategories:
   Priority: 0
 - Regex: ^<.*>
   Priority: 1
-- Regex: ^"primitive/
+- Regex: ^"torqus/primitive[/.]
   Priority: 2
-- Regex: ^"algebra/
+- Regex: ^"torqus/algebra[/.]
   Priority: 3
-- Regex: ^"arithmetic/
+- Regex: ^"torqus/
   Priority: 4
-- Regex: ^"tfhe/
-  Priority: 5
 - Regex: ^".*"
-  Priority: 6
+  Priority: 5
 IncludeIsMainRegex: ([-_](test|unittest))?$
 IncludeIsMainSourceRegex: ''
 IndentAccessModifiers: false

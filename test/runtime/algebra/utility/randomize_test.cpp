@@ -1,4 +1,4 @@
-#include "algebra/utility/randomize.hpp"
+#include "torqus/algebra/utility/randomize.hpp"
 #include <gtest/gtest.h>
 
 #include <cmath>
@@ -6,7 +6,9 @@
 #include <cstdlib>
 #include <random>
 
-#include "primitive/torus.hpp"
+#include "torqus/primitive/torus.hpp"
+
+using namespace torqus;
 
 namespace {
 

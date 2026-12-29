@@ -4,23 +4,25 @@
 #include <optional>
 #include <random>
 
-#include "primitive/torus.hpp"
-#include "primitive/uint.hpp"
+#include "torqus/primitive/torus.hpp"
+#include "torqus/primitive/uint.hpp"
 
-#include "algebra/poly.hpp"
-#include "algebra/utility/utility.hpp"
+#include "torqus/algebra/poly.hpp"
+#include "torqus/algebra/utility/utility.hpp"
 
-#include "tfhe/decryptor.hpp"
-#include "tfhe/encryptor.hpp"
-#include "tfhe/key_generation.hpp"
-#include "tfhe/operation/leveled/add.hpp"
-#include "tfhe/operation/leveled/sub.hpp"
-#include "tfhe/params.hpp"
-#include "tfhe/secret_key.hpp"
-#include "tfhe/structure/ciphertext/trlwe.hpp"
-#include "tfhe/utility/random_generator.hpp"
+#include "torqus/decryptor.hpp"
+#include "torqus/encryptor.hpp"
+#include "torqus/key_generation.hpp"
+#include "torqus/operation/leveled/add.hpp"
+#include "torqus/operation/leveled/sub.hpp"
+#include "torqus/params.hpp"
+#include "torqus/secret_key.hpp"
+#include "torqus/structure/ciphertext/trlwe.hpp"
+#include "torqus/utility/random_generator.hpp"
 
 #include "support/tracking.hpp"
+
+using namespace torqus;
 
 namespace arithmetic_executor_test {
 
@@ -106,7 +108,7 @@ TYPED_TEST(ArithmeticFixture, AdditionCorrectness) {
     // Act
     // ==================================
     TRLWE<rTorus, N> res_ct =
-        Tracked<tfhe::leveled::Add<Rlwe>, Tracking>::exec(lhs_ct, rhs_ct);
+        Tracked<torqus::leveled::Add<Rlwe>, Tracking>::exec(lhs_ct, rhs_ct);
     Poly<rTorus, N> res = this->rlwe_decryptor_.decrypt(res_ct);
 
     // ==================================
@@ -168,7 +170,7 @@ TYPED_TEST(ArithmeticFixture, SubtractionCorrectness) {
     // Act
     // ==================================
     TRLWE<rTorus, N> res_ct =
-        Tracked<tfhe::leveled::Sub<Rlwe>, Tracking>::exec(lhs_ct, rhs_ct);
+        Tracked<torqus::leveled::Sub<Rlwe>, Tracking>::exec(lhs_ct, rhs_ct);
 
     // ==================================
     // Assert

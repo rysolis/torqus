@@ -1,6 +1,8 @@
-#include "primitive/concept/convertible.hpp"
-#include "primitive/concept/primitive.hpp"
-#include "primitive/uint.hpp"
+#include "torqus/primitive/concept/convertible.hpp"
+#include "torqus/primitive/concept/primitive.hpp"
+#include "torqus/primitive/uint.hpp"
+
+using namespace torqus;
 
 // UInt ============================
 static_assert(primitive_concept<UInt>);

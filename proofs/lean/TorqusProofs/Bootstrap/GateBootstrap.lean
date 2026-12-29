@@ -29,8 +29,8 @@ variable {N l : ℕ}
 /-! ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 ## REVIEW: model of the C++ code
 
-Compare the definitions with `include/tfhe/utility/testvector.hpp` and
-`include/tfhe/operation/bootstrap/gate_bootstrap.hpp`.
+Compare the definitions with `include/torqus/utility/testvector.hpp` and
+`include/torqus/operation/bootstrap/gate_bootstrap.hpp`.
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ -/
 
 /-- `testvector::generate<Torus, N>(c)`: coefficient `i` is `-c` below `N / 2`

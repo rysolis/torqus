@@ -1,4 +1,4 @@
-#include "tfhe/operation/bootstrap/blindrotate.hpp"
+#include "torqus/operation/bootstrap/blindrotate.hpp"
 #include <gtest/gtest.h>
 
 #include <cmath>
@@ -8,26 +8,28 @@
 #include <optional>
 #include <random>
 
-#include "primitive/modint.hpp"
-#include "primitive/torus.hpp"
-#include "primitive/uint.hpp"
+#include "torqus/primitive/modint.hpp"
+#include "torqus/primitive/torus.hpp"
+#include "torqus/primitive/uint.hpp"
 
-#include "algebra/poly.hpp"
-#include "algebra/utility/randomize.hpp"
-#include "algebra/utility/utility.hpp"
-#include "algebra/vector.hpp"
+#include "torqus/algebra/poly.hpp"
+#include "torqus/algebra/utility/randomize.hpp"
+#include "torqus/algebra/utility/utility.hpp"
+#include "torqus/algebra/vector.hpp"
 
-#include "tfhe/decryptor.hpp"
-#include "tfhe/encryptor.hpp"
-#include "tfhe/key_generation.hpp"
-#include "tfhe/params.hpp"
-#include "tfhe/secret_key.hpp"
-#include "tfhe/structure/ciphertext/trgsw.hpp"
-#include "tfhe/structure/ciphertext/trlwe.hpp"
-#include "tfhe/utility/random_generator.hpp"
-#include "tfhe/utility/testvector.hpp"
+#include "torqus/decryptor.hpp"
+#include "torqus/encryptor.hpp"
+#include "torqus/key_generation.hpp"
+#include "torqus/params.hpp"
+#include "torqus/secret_key.hpp"
+#include "torqus/structure/ciphertext/trgsw.hpp"
+#include "torqus/structure/ciphertext/trlwe.hpp"
+#include "torqus/utility/random_generator.hpp"
+#include "torqus/utility/testvector.hpp"
 
 #include "support/tracking.hpp"
+
+using namespace torqus;
 
 namespace blindrotate_test {
 
@@ -159,7 +161,7 @@ TYPED_TEST(BlindRotateCorrectnessTest, VerifyCorrectness) {
     // Act
     // ==================================
     TRLWE<rTorus, N> res_ct =
-        Tracked<tfhe::bootstrap::BlindRotate<Lwe, Rlwe, Decomp>,
+        Tracked<torqus::bootstrap::BlindRotate<Lwe, Rlwe, Decomp>,
                 Tracking>::exec(tv, phase_ct, this->BK_);
     // ==================================
     // Assert
@@ -236,8 +238,8 @@ TEST(BlindRotateTest, RotatesByMinusBWhenTwoNDoesNotDivideTheWord) {
     Vector<ModInt<M>, Lwe::n + 1> amount;
     amount[Lwe::n] = ModInt<M>(b);
     const TRLWE<rTorus, N> out =
-        tfhe::bootstrap::BlindRotate<Lwe, Rlwe, Decomp>::exec_impl(tv, amount,
-                                                                   bk);
+        torqus::bootstrap::BlindRotate<Lwe, Rlwe, Decomp>::exec_impl(tv, amount,
+                                                                     bk);
     const Poly<rTorus, N> want_a = rotate(tv.a(), (M - b) % M);
     const Poly<rTorus, N> want_b = rotate(tv.b(), (M - b) % M);
     EXPECT_EQ(out.a(), want_a) << "b = " << b;

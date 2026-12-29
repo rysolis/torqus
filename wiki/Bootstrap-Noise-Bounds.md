@@ -43,7 +43,7 @@ encryptions (variance 2⁻³²) are far below it.
 ## Variance of each step
 
 `VarianceNoisePolicy<Op>`
-([`variance_noise.hpp`](https://github.com/rysolis/torqus/blob/main/include/tfhe/utility/analysis/variance_noise.hpp))
+([`variance_noise.hpp`](https://github.com/rysolis/torqus/blob/main/include/torqus/utility/analysis/variance_noise.hpp))
 implements one formula per operation: `compute` takes the variances of the
 operation's noisy inputs (ciphertexts, or the key for `BlindRotate`,
 `GateBootstrap` and `KeySwitch`) and returns the output's.
@@ -172,7 +172,7 @@ eats into the margin on one side. Digits with mean zero would remove it.
 The operation tests (`gate_bootstrap_test.cpp`, `key_switch_test.cpp`,
 `cmux_test.cpp`, ...) check each result against the worst-case bound of
 `NoisePolicy<Op>`
-([`noise.hpp`](https://github.com/rysolis/torqus/blob/main/include/tfhe/utility/analysis/noise.hpp))
+([`noise.hpp`](https://github.com/rysolis/torqus/blob/main/include/torqus/utility/analysis/noise.hpp))
 and a single-sample 99% threshold from the predicted variance,
 `confidence_threshold`
 ([`test/support/tracking.hpp`](https://github.com/rysolis/torqus/blob/main/test/support/tracking.hpp)):

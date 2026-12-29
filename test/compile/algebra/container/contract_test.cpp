@@ -2,11 +2,13 @@
 #include <cstddef>
 #include <type_traits>
 
-#include "primitive/modint.hpp"
-#include "primitive/torus.hpp"
+#include "torqus/primitive/modint.hpp"
+#include "torqus/primitive/torus.hpp"
 
-#include "algebra/poly.hpp"
-#include "algebra/vector.hpp"
+#include "torqus/algebra/poly.hpp"
+#include "torqus/algebra/vector.hpp"
+
+using namespace torqus;
 
 // The constructors that take a raw buffer or a generator are explicit: a raw
 // pointer is owned and freed, so it must not become a Poly or Vector by

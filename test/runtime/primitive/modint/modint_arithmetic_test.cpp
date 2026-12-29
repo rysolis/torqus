@@ -2,7 +2,9 @@
 
 #include <limits>
 
-#include "primitive/modint.hpp"
+#include "torqus/primitive/modint.hpp"
+
+using namespace torqus;
 
 namespace modint_arithmetic_test {
 struct Ctx1 {

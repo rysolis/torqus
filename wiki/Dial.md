@@ -2,7 +2,7 @@
 
 [日本語](Dial-ja)
 
-torqus looks at a plaintext through a **dial**: a `Dial<Resolution>` ([`tfhe/cipher/dial.hpp`](https://github.com/rysolis/torqus/blob/main/include/tfhe/cipher/dial.hpp)) holds a Torus value and reads which of its ticks the value is at.
+torqus looks at a plaintext through a **dial**: a `Dial<Resolution>` ([`torqus/cipher/dial.hpp`](https://github.com/rysolis/torqus/blob/main/include/torqus/cipher/dial.hpp)) holds a Torus value and reads which of its ticks the value is at.
 
 ## The picture
 

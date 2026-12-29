@@ -24,8 +24,8 @@ variable {n : ℕ}
 /-! ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 ## REVIEW: model of the C++ code
 
-Compare the definitions with `include/tfhe/cipher/cipher.hpp` and
-`include/tfhe/cipher/dial.hpp`.
+Compare the definitions with `include/torqus/cipher/cipher.hpp` and
+`include/torqus/cipher/dial.hpp`.
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ -/
 
 /-- `ModTorus<q, Word>(raw, resolution)`: `floor(raw * 2^q / resolution) mod 2^q`,

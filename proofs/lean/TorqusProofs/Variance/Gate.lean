@@ -12,7 +12,7 @@ public import TorqusProofs.Gate.Gates
 # The variance of a gate's output and of its input to GateBootstrap
 
 What `gate_output_variance` and `gate_bootstrap_input_variance`
-(`include/tfhe/utility/analysis/variance_noise.hpp`) compute. A gate's output
+(`include/torqus/utility/analysis/variance_noise.hpp`) compute. A gate's output
 error `gateTailErr` (`Gate/Gates.lean`) is `GateBootstrap`'s, BlindRotate's at one
 coefficient, plus `KeySwitch`'s: its second moment is at most BlindRotate's
 bound (`Variance/Bootstrap.lean`) plus `N * t * (K / 2)^2 * V' + N * ε'^2`,

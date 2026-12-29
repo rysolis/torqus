@@ -1,9 +1,11 @@
 #include <gtest/gtest.h>
 
-#include "primitive/modint.hpp"
-#include "primitive/torus.hpp"
+#include "torqus/primitive/modint.hpp"
+#include "torqus/primitive/torus.hpp"
 
-#include "algebra/vector.hpp"
+#include "torqus/algebra/vector.hpp"
+
+using namespace torqus;
 
 namespace vector_arithmetic_test {
 using TestContexts =

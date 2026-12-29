@@ -36,16 +36,16 @@ a compile-time template argument you choose.
 
 ## Supported operations
 
-What an application uses:
+What an application uses, all in namespace `torqus`:
 
 | What | API | Header |
 | --- | --- | --- |
-| Key generation | `generate_keys` → `SecretKey` + `EvalKey`; `generate_public_key` → `PublicKey` | [`tfhe/key_generation.hpp`](include/tfhe/key_generation.hpp) |
-| Encryption | `Encryptor` (under a `SecretKey` or a `PublicKey`), `Decryptor` (under a `SecretKey`) | [`tfhe/encryptor.hpp`](include/tfhe/encryptor.hpp), [`tfhe/decryptor.hpp`](include/tfhe/decryptor.hpp) |
-| Plaintexts | `Dial<R>`: a value at one of `R` ticks on the torus; a bit is a `Dial<4>` (tick 1 = true) | [`tfhe/cipher.hpp`](include/tfhe/cipher.hpp) |
-| Boolean gates | `Evaluator::hom_and`, `hom_or`, `hom_xor`, `hom_and_not` | [`tfhe/evaluator.hpp`](include/tfhe/evaluator.hpp) |
-| Circuits | `Evaluator::binary_expansion<H>` (one-hot decoding of ⌈log₂H⌉ bits), `Evaluator::reslot<In, Out>` (moves a value from a `Dial<In>` to a `Dial<Out>`) | [`tfhe/evaluator.hpp`](include/tfhe/evaluator.hpp) |
-| Serialization | ciphertexts and keys to bytes and streams | [`tfhe/serialize.hpp`](include/tfhe/serialize.hpp) |
+| Key generation | `generate_keys` → `SecretKey` + `EvalKey`; `generate_public_key` → `PublicKey` | [`torqus/key_generation.hpp`](include/torqus/key_generation.hpp) |
+| Encryption | `Encryptor` (under a `SecretKey` or a `PublicKey`), `Decryptor` (under a `SecretKey`) | [`torqus/encryptor.hpp`](include/torqus/encryptor.hpp), [`torqus/decryptor.hpp`](include/torqus/decryptor.hpp) |
+| Plaintexts | `Dial<R>`: a value at one of `R` ticks on the torus; a bit is a `Dial<4>` (tick 1 = true) | [`torqus/cipher.hpp`](include/torqus/cipher.hpp) |
+| Boolean gates | `Evaluator::hom_and`, `hom_or`, `hom_xor`, `hom_and_not` | [`torqus/evaluator.hpp`](include/torqus/evaluator.hpp) |
+| Circuits | `Evaluator::binary_expansion<H>` (one-hot decoding of ⌈log₂H⌉ bits), `Evaluator::reslot<In, Out>` (moves a value from a `Dial<In>` to a `Dial<Out>`) | [`torqus/evaluator.hpp`](include/torqus/evaluator.hpp) |
+| Serialization | ciphertexts and keys to bytes and streams | [`torqus/serialize.hpp`](include/torqus/serialize.hpp) |
 
 Every gate bootstraps, so its output has fresh noise and gates chain to any
 depth. Each gate takes Lwe-shaped ciphertexts (`Cipher<Lwe>`) and returns
@@ -54,8 +54,8 @@ one.
 The building blocks underneath are public too, for research or for your own
 gates: `TLWE`/`TRLWE`/`TRGSW`, `Add`/`Sub`/`KeySwitch`/`SampleExtract`,
 `ExternalProduct`/`CMux`/`BlindRotate`/`GateBootstrap`, and the gates' own
-`exec`/`exec_impl` ([`tfhe/operation.hpp`](include/tfhe/operation.hpp),
-[`tfhe/gate.hpp`](include/tfhe/gate.hpp)). The polynomial multiplication and
+`exec`/`exec_impl` ([`torqus/operation.hpp`](include/torqus/operation.hpp),
+[`torqus/gate.hpp`](include/torqus/gate.hpp)). The polynomial multiplication and
 the bootstrap backend can be swapped at compile time.
 
 ## Getting started
@@ -88,15 +88,17 @@ A complete program, computing `(true AND false) AND true` on encrypted bits:
 #include <cstdint>
 #include <utility>
 
-#include "primitive.hpp"
+#include "torqus/primitive.hpp"
 
-#include "tfhe/cipher.hpp"
-#include "tfhe/decryptor.hpp"
-#include "tfhe/encryptor.hpp"
-#include "tfhe/evaluator.hpp"
-#include "tfhe/key_generation.hpp"
-#include "tfhe/params.hpp"
-#include "tfhe/utility/random_generator.hpp"
+#include "torqus/cipher.hpp"
+#include "torqus/decryptor.hpp"
+#include "torqus/encryptor.hpp"
+#include "torqus/evaluator.hpp"
+#include "torqus/key_generation.hpp"
+#include "torqus/params.hpp"
+#include "torqus/utility/random_generator.hpp"
+
+using namespace torqus;
 
 // About 132 bits of security (see "Parameters and noise").
 using Torus = ModTorus<32>;
@@ -139,7 +141,7 @@ An `Evaluator` holds the `EvalKey` through a `shared_ptr`, so several
 ciphertexts, send them, and evaluate on the other side:
 
 ```cpp
-#include "tfhe/serialize.hpp"
+#include "torqus/serialize.hpp"
 
 // client
 serialize::write(os, eval_key.bootstrap_key());
@@ -174,7 +176,7 @@ not cryptographically secure.
 **Performance.** A gate costs one bootstrap. The polynomial multiplication
 is the schoolbook O(N²) one today; it can be replaced with an NTT/FFT
 implementation of your own (see `poly_mul_traits` in
-[`algebra/poly_mul.hpp`](include/algebra/poly_mul.hpp)). torqus allocates a
+[`torqus/algebra/poly_mul.hpp`](include/torqus/algebra/poly_mul.hpp)). torqus allocates a
 buffer per polynomial, so linking a fast allocator such as
 [mimalloc](https://github.com/microsoft/mimalloc) into your executable (not
 into a shared library) helps noticeably.
@@ -204,7 +206,7 @@ q = 2³²; error standard deviation alpha · q; Rlwe estimated as LWE of
 dimension N.
 
 `steady_state_gate_log2_failure_probability<Gate, Kst>()`
-([`variance_noise.hpp`](include/tfhe/utility/analysis/variance_noise.hpp))
+([`variance_noise.hpp`](include/torqus/utility/analysis/variance_noise.hpp))
 gives a gate's decryption failure probability from the parameters alone
 (the AND failure column above). Whether that is low enough is your
 call. The formulas, measured noise, and a histogram tool are on the
@@ -223,7 +225,7 @@ the same in every translation unit of a program:
 | `TORQUS_DISABLE_SIMD` / `-DTORQUS_ENABLE_SIMD=OFF` | turn off the ARM NEON add/sub path |
 
 The core needs only a C++20 compiler. Boost is needed only for the
-worst-case noise bounds of `tfhe/utility/analysis/noise.hpp`.
+worst-case noise bounds of `torqus/utility/analysis/noise.hpp`.
 
 ## Security status
 
@@ -236,43 +238,43 @@ accordingly before relying on it for anything security-critical.
 [`proofs/lean/`](proofs/lean) holds Lean 4 proofs, checked in CI, of the
 following:
 
-- `SchoolbookPolyMul` ([`algebra/detail/schoolbook_poly_mul.hpp`](include/algebra/detail/schoolbook_poly_mul.hpp)),
+- `SchoolbookPolyMul` ([`torqus/algebra/detail/schoolbook_poly_mul.hpp`](include/torqus/algebra/detail/schoolbook_poly_mul.hpp)),
   added to or subtracted from a `Poly`, adds or subtracts `a * b` in
   `R[X] / (X^N + 1)`, for every `N` and every commutative ring `R`.
-- `rotate` ([`algebra/rotate.hpp`](include/algebra/rotate.hpp)) computes
+- `rotate` ([`torqus/algebra/rotate.hpp`](include/torqus/algebra/rotate.hpp)) computes
   `X^m * p` in `R[X] / (X^N + 1)`, for every `N` and every commutative ring
   `R`.
 - The balanced gadget decomposition of `GadgetRepr`
-  ([`gadget/gadget_repr.hpp`](include/tfhe/structure/gadget/gadget_repr.hpp))
+  ([`gadget/gadget_repr.hpp`](include/torqus/structure/gadget/gadget_repr.hpp))
   and of `KeySwitch`
-  ([`leveled/key_switch.hpp`](include/tfhe/operation/leveled/key_switch.hpp))
+  ([`leveled/key_switch.hpp`](include/torqus/operation/leveled/key_switch.hpp))
   gives `l` digits in `[-B/2, B/2)` whose weighted sum is the input up to
   `1 / (2 * B^l)` on the torus, the `ε` of the noise analysis, for every base
   `B` that is a power of two.
 - `tlwe::decrypt` and `trlwe::decrypt`
-  ([`cryptor/detail/`](include/tfhe/cryptor/detail)) return the phase
+  ([`cryptor/detail/`](include/torqus/cryptor/detail)) return the phase
   `b - <a, s>` of a TLWE and `b - a * s` in `R[X] / (X^N + 1)` of a TRLWE;
   `leveled::Add` and `leveled::Sub`
-  ([`operation/leveled/`](include/tfhe/operation/leveled)) add and subtract
+  ([`operation/leveled/`](include/torqus/operation/leveled)) add and subtract
   phases, and `rotate` multiplies the phase of a TRLWE by `X^m`.
 - `leveled::SampleExtract`
-  ([`leveled/sample_extract.hpp`](include/tfhe/operation/leveled/sample_extract.hpp))
+  ([`leveled/sample_extract.hpp`](include/torqus/operation/leveled/sample_extract.hpp))
   gives a TLWE, under the TRLWE's secret, whose phase is coefficient `p` of
   the TRLWE's phase.
-- `mod_switch` ([`math/modswitch.hpp`](include/tfhe/math/modswitch.hpp)),
+- `mod_switch` ([`math/modswitch.hpp`](include/torqus/math/modswitch.hpp)),
   from a `ModTorus<q>` to `ModInt<2^m>` as `GateBootstrap` calls it and from
   one `ModTorus` to another as `KeySwitch` calls it, rescales `v / 2^q` on the
   torus to a multiple of `1 / 2^m`: exactly when it widens, and to within
   `1 / (2 * 2^m)` when it narrows.
 - `trgsw::encrypt` and `trgsw::public_encrypt`
-  ([`cryptor/detail/trgsw_cryptor.hpp`](include/tfhe/cryptor/detail/trgsw_cryptor.hpp))
+  ([`cryptor/detail/trgsw_cryptor.hpp`](include/torqus/cryptor/detail/trgsw_cryptor.hpp))
   give a TRGSW of `μ` whose row `j` has phase its noise minus `μ / B^(j + 1)`
   times the secret, and whose row `l + j` has phase its noise plus
   `μ / B^(j + 1)`. `bootstrap_key::generate`
-  ([`key/bootstrap_key.hpp`](include/tfhe/structure/key/bootstrap_key.hpp))
+  ([`key/bootstrap_key.hpp`](include/torqus/structure/key/bootstrap_key.hpp))
   gives, for each coefficient of the LWE secret, the same TRGSW of it.
 - `ExternalProduct`
-  ([`primitives/external_product.hpp`](include/tfhe/operation/bootstrap/primitives/external_product.hpp)),
+  ([`primitives/external_product.hpp`](include/torqus/operation/bootstrap/primitives/external_product.hpp)),
   for any polynomial multiplication that meets the contract in
   [`Algebra/PolyMul.lean`](proofs/lean/TorqusProofs/Algebra/PolyMul.lean) (which
   `SchoolbookPolyMul` does), gives a TRLWE whose phase is the sum of the
@@ -282,35 +284,35 @@ following:
   With rows' noise at most `β` on the torus and a secret with coefficients
   in `[-1, 1]`, the error is at most
   `2 * l * N * (B / 2) * β + μ * (1 + N) / (2 * B^l)` in each coefficient.
-- `CMux` ([`primitives/cmux.hpp`](include/tfhe/operation/bootstrap/primitives/cmux.hpp)),
+- `CMux` ([`primitives/cmux.hpp`](include/torqus/operation/bootstrap/primitives/cmux.hpp)),
   with a TRGSW of `μ`, `0` or `1`, gives a TRLWE whose phase is that of
   `cand0` if `μ = 0` and of `cand1` if `μ = 1`, plus the external product's
   error.
-- `BlindRotate` ([`blindrotate.hpp`](include/tfhe/operation/bootstrap/blindrotate.hpp)),
+- `BlindRotate` ([`blindrotate.hpp`](include/torqus/operation/bootstrap/blindrotate.hpp)),
   with a bootstrap key of TRGSWs of the LWE secret's bits `z i`, gives a
   TRLWE whose phase is `X^(-b + ∑ i, a_i * z i)` times the test vector's
   phase, plus the `n` CMuxes' errors added up.
-- `GateBootstrap` ([`gate_bootstrap.hpp`](include/tfhe/operation/bootstrap/gate_bootstrap.hpp)),
+- `GateBootstrap` ([`gate_bootstrap.hpp`](include/torqus/operation/bootstrap/gate_bootstrap.hpp)),
   with the gates' test vector `testvector::generate(c)`, gives a TLWE whose
   phase is `mu / 2 + c` if the input's phase, rounded to a multiple of
   `1 / (2N)`, is in `[1/4, 3/4)`, and `mu / 2 - c` otherwise, plus
   `BlindRotate`'s error.
 - `key_switch_key::generate`
-  ([`key/key_switch_key.hpp`](include/tfhe/structure/key/key_switch_key.hpp))
+  ([`key/key_switch_key.hpp`](include/torqus/structure/key/key_switch_key.hpp))
   gives, in entry `[i][j]`, a TLWE of `z i / K^(j + 1)`, `z` the source
   secret. `KeySwitch`
-  ([`leveled/key_switch.hpp`](include/tfhe/operation/leveled/key_switch.hpp))
+  ([`leveled/key_switch.hpp`](include/torqus/operation/leveled/key_switch.hpp))
   with it gives a TLWE under the key's secret whose phase is the source's
   phase, switched to the destination Torus by `mod_switch` (rounded when it
   narrows), plus an error of at most
   `m * t * (K / 2) * β + (∑ i, z i) / (2 * K^t)` for a source of dimension
   `m` and entries' noise at most `β`.
-- `HomAnd`, `HomOr`, `HomAndNot` and `HomXor` ([`tfhe/gate/`](include/tfhe/gate)),
+- `HomAnd`, `HomOr`, `HomAndNot` and `HomXor` ([`torqus/gate/`](include/torqus/gate)),
   run as their `exec` runs them, take inputs of phase `x1 / 4` and `x2 / 4`
   plus small errors to a TLWE of phase the gate's bit `/ 4`, plus
   `BlindRotate`'s and `KeySwitch`'s errors, provided the inputs' errors and
   the rounding to multiples of `1 / (2N)` stay within the margin. While that
-  error is below `1 / 8`, `Dial<4>` ([`cipher/dial.hpp`](include/tfhe/cipher/dial.hpp))
+  error is below `1 / 8`, `Dial<4>` ([`cipher/dial.hpp`](include/torqus/cipher/dial.hpp))
   reads the decrypted output as the gate's bit.
 - Each of these errors is also written out as an expression, for the
   variance analysis: the keys' noise weighted by the digits, plus each
@@ -322,7 +324,7 @@ following:
   the second moment of `ExternalProduct`'s, `CMux`'s, `BlindRotate`'s (`n`
   CMuxes) and a gate's error is at most the
   average-case formulas
-  [`variance_noise.hpp`](include/tfhe/utility/analysis/variance_noise.hpp)
+  [`variance_noise.hpp`](include/torqus/utility/analysis/variance_noise.hpp)
   computes.
 - With the inputs' errors and the rounding to multiples of `1 / (2N)`
   uncorrelated, the error a gate's `GateBootstrap` rotates by has second

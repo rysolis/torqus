@@ -2,10 +2,12 @@
 
 #include <cstdint>
 
-#include "primitive/torus.hpp"
+#include "torqus/primitive/torus.hpp"
 
-#include "algebra/poly.hpp"
-#include "algebra/rotate.hpp"
+#include "torqus/algebra/poly.hpp"
+#include "torqus/algebra/rotate.hpp"
+
+using namespace torqus;
 
 namespace poly_expression_test {
 

@@ -28,11 +28,11 @@ variable {R : Type*} [CommRing R] {N l : ℕ}
 /-! ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 ## REVIEW: model of the C++ code
 
-Compare each definition with `include/tfhe/cryptor/detail/trgsw_cryptor.hpp`,
-`include/tfhe/cryptor/detail/trlwe_cryptor.hpp`,
-`include/tfhe/structure/ciphertext/trgsw.hpp`,
-`include/tfhe/structure/gadget/gadget_matrix.hpp`,
-`include/primitive/torus.hpp` and `include/primitive/uint.hpp`.
+Compare each definition with `include/torqus/cryptor/detail/trgsw_cryptor.hpp`,
+`include/torqus/cryptor/detail/trlwe_cryptor.hpp`,
+`include/torqus/structure/ciphertext/trgsw.hpp`,
+`include/torqus/structure/gadget/gadget_matrix.hpp`,
+`include/torqus/primitive/torus.hpp` and `include/torqus/primitive/uint.hpp`.
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ -/
 
 /-- A `TRGSW<Torus, N, l>`: row `r` is `ct[r]`. -/

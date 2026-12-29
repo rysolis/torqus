@@ -4,7 +4,9 @@
 #include <future>
 #include <vector>
 
-#include "tfhe/utility/thread_pool.hpp"
+#include "torqus/utility/thread_pool.hpp"
+
+using namespace torqus;
 
 TEST(ThreadPoolTest, RunsJobsAndReturnsPerJobResults) {
   ThreadPool pool(4);

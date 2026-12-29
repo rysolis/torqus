@@ -1,0 +1,187 @@
+// Copyright 2026 Ryuhei Morita
+// SPDX-License-Identifier: Apache-2.0
+
+#ifndef TORQUS_PRIMITIVE_TORUS_HPP
+#define TORQUS_PRIMITIVE_TORUS_HPP
+
+#include <algorithm>
+#include <cassert>
+#include <cmath>
+#include <concepts>
+#include <cstdint>
+#include <iostream>
+#include <limits>
+#include <type_traits>
+
+#include "torqus/primitive/uint.hpp"
+#include "torqus/primitive/word.hpp"
+
+namespace torqus {
+
+template <uint32_t QBit, typename Word = torus_default_word_t<QBit>>
+class ModTorus;
+
+/**
+ * \brief Represents the integer torus $\hat{\mathbb{T}}$.
+ *
+ * The following correspondence holds:
+ *
+ * $\hat{\mathbb{T}} \ni c \sim q \cdot t \in (1/q)\mathbb{R}/\mathbb{Z}$.
+ */
+template <uint32_t QBit, typename Word>
+class ModTorus {
+ public:
+  using value_type = ModTorus;
+  using raw_value_type = Word;
+  static constexpr uint32_t qbit = QBit;
+
+  static_assert(QBit <= std::numeric_limits<raw_value_type>::digits,
+                "QBit must fit within Word's bit width");
+
+  explicit ModTorus() noexcept = default;
+
+  template <std::integral Raw>
+  constexpr explicit ModTorus(Raw raw = 0) noexcept
+      : value_(static_cast<raw_value_type>(raw) & mask()) {}
+
+  // Constructs from a value `raw` given as a numerator over `resolution`
+  // (i.e. representing raw/resolution mod 1). `resolution` may be any
+  // positive integer, not just a power of two -- a power-of-two
+  // resolution divides evenly into 2^qbit and so is represented exactly;
+  // any other resolution is rounded down to the nearest representable
+  // qbit-bit value, same as any other torus quantization.
+  //
+  // Computes floor(raw * 2^qbit / resolution) mod 2^qbit via binary long
+  // division (one quotient bit per iteration) rather than forming
+  // raw * 2^qbit directly, since that product generally doesn't fit in
+  // raw_value_type once qbit is large -- this way every intermediate
+  // stays within raw_value_type's own width.
+  template <std::integral Raw>
+  constexpr ModTorus(Raw raw, Raw resolution) noexcept {
+    assert(resolution > 0);
+    raw_value_type divisor = static_cast<raw_value_type>(resolution);
+    raw_value_type remainder = static_cast<raw_value_type>(raw) % divisor;
+    raw_value_type quotient = 0;
+    for (uint32_t i = 0; i < qbit; ++i) {
+      // remainder is always < divisor going in, so doubling it can only
+      // ever overflow raw_value_type by the one bit captured here.
+      bool overflowed =
+          (remainder >> (std::numeric_limits<raw_value_type>::digits - 1)) != 0;
+      remainder = static_cast<raw_value_type>(remainder << 1);
+      quotient = static_cast<raw_value_type>(quotient << 1);
+      if (overflowed || remainder >= divisor) {
+        remainder = static_cast<raw_value_type>(remainder - divisor);
+        quotient |= 1;
+      }
+    }
+    value_ = quotient & mask();
+  }
+
+  static constexpr raw_value_type raw_min() { return 0; }
+  static constexpr raw_value_type raw_max() {
+    return static_cast<raw_value_type>(-1) & mask();
+  }
+
+  constexpr explicit operator double() const noexcept {
+    return static_cast<double>(value_) / std::pow(2., qbit);
+  }
+
+  constexpr explicit operator raw_value_type() const noexcept { return value_; }
+  constexpr raw_value_type value() const noexcept { return value_; }
+
+  bool operator==(const ModTorus& other) const noexcept {
+    return value_ == other.value_;
+  }
+
+  constexpr ModTorus& operator+=(const ModTorus& other) noexcept {
+    value_ += other.value_;
+    value_ &= mask();
+    return *this;
+  }
+
+  constexpr ModTorus& operator-=(const ModTorus& other) noexcept {
+    value_ -= other.value_;  // Since Q is a power of two, using an unsigned
+                             // integer for value_ is safe.
+    value_ &= mask();
+    return *this;
+  }
+
+  static constexpr raw_value_type mask() noexcept {
+    return std::numeric_limits<raw_value_type>::max() >>
+           (std::numeric_limits<raw_value_type>::digits - qbit);
+  }
+
+  friend std::ostream& operator<<(std::ostream& os, const ModTorus& t) {
+    return os << t.value_;
+  }
+
+ private:
+  raw_value_type value_ = 0;
+};
+
+// ModTorus counterpart to torqus/math/modswitch.hpp's own mod_switch for
+// ModInt -- same shift-and-round. DstModTorus is the only explicit
+// template argument (SrcModTorus deduces from `t`): mod_switch<DstTorus>(v).
+template <typename DstModTorus, typename SrcModTorus>
+inline constexpr DstModTorus mod_switch(const SrcModTorus& t) {
+  using DstWord = typename DstModTorus::raw_value_type;
+  constexpr uint32_t DstQBit = DstModTorus::qbit;
+  constexpr uint32_t SrcQBit = SrcModTorus::qbit;
+  static_assert(SrcQBit <= 64 && DstQBit <= 64,
+                "mod_switch computes in uint64_t");
+
+  const uint64_t raw = static_cast<uint64_t>(t.value());
+
+  if constexpr (DstQBit >= SrcQBit) {
+    return DstModTorus(static_cast<DstWord>(raw << (DstQBit - SrcQBit)));
+  } else {
+    // Round to nearest before dropping the low bits.
+    constexpr uint32_t drop = SrcQBit - DstQBit;
+    constexpr uint64_t half = uint64_t{1} << (drop - 1);
+    return DstModTorus(static_cast<DstWord>((raw + half) >> drop));
+  }
+}
+
+// lhs is a residue modulo 2^w of the same word as rhs, so the product is
+// exact modulo 2^QBit; a BasicUInt of another word does not match. The
+// product is taken in at least unsigned int, so a word narrower than int is
+// not promoted to int, where it could overflow.
+template <uint32_t QBit, typename Word>
+inline constexpr ModTorus<QBit, Word> operator*(
+    BasicUInt<Word> lhs, const ModTorus<QBit, Word>& rhs) noexcept {
+  using Wide = std::common_type_t<Word, unsigned int>;
+  return ModTorus<QBit, Word>(static_cast<Wide>(static_cast<Word>(lhs)) *
+                              static_cast<Wide>(rhs.value()));
+}
+
+template <uint32_t QBit, typename Word>
+inline constexpr ModTorus<QBit, Word> operator+(
+    ModTorus<QBit, Word> lhs, const ModTorus<QBit, Word>& rhs) noexcept {
+  return lhs += rhs;
+}
+
+template <uint32_t QBit, typename Word>
+inline constexpr ModTorus<QBit, Word> operator-(
+    ModTorus<QBit, Word> lhs, const ModTorus<QBit, Word>& rhs) noexcept {
+  return lhs -= rhs;
+}
+
+template <uint32_t QBit, typename Word>
+inline constexpr ModTorus<QBit, Word> operator-(
+    const ModTorus<QBit, Word>& x) noexcept {
+  return ModTorus<QBit, Word>{} - x;
+}
+
+// The distance from t to 0 on the torus, min(v, 2^QBit - v) * 2^-QBit for
+// t's raw value v. The distance is taken in Word, so it is exact before the
+// one conversion to double.
+template <uint32_t QBit, typename Word>
+inline constexpr double infinity_norm(const ModTorus<QBit, Word>& t) {
+  const Word v = t.value();
+  const Word neg = static_cast<Word>(-v) & ModTorus<QBit, Word>::mask();
+  return static_cast<double>(ModTorus<QBit, Word>(std::min(v, neg)));
+}
+
+}  // namespace torqus
+
+#endif  // TORQUS_PRIMITIVE_TORUS_HPP

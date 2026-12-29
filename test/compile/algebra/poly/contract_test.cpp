@@ -3,12 +3,14 @@
 #include <type_traits>
 #include <utility>
 
-#include "primitive/modint.hpp"
-#include "primitive/torus.hpp"
-#include "primitive/uint.hpp"
+#include "torqus/primitive/modint.hpp"
+#include "torqus/primitive/torus.hpp"
+#include "torqus/primitive/uint.hpp"
 
-#include "algebra/detail/schoolbook_poly_mul.hpp"
-#include "algebra/poly.hpp"
+#include "torqus/algebra/detail/schoolbook_poly_mul.hpp"
+#include "torqus/algebra/poly.hpp"
+
+using namespace torqus;
 
 static_assert(std::ranges::contiguous_range<Poly<UInt, 4>>);
 static_assert(std::ranges::contiguous_range<Poly<ModTorus<16>, 4>>);

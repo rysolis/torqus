@@ -1,8 +1,8 @@
 find_package(GTest REQUIRED)
 
 # Boost.Rational + Boost.Multiprecision (header-only) back the exact-rational
-# noise bound computation in tfhe/utility/analysis/exact_bound.hpp, which
-# tfhe/utility/analysis/noise.hpp includes; the runtime tests reach it through
+# noise bound computation in torqus/utility/analysis/exact_bound.hpp, which
+# torqus/utility/analysis/noise.hpp includes; the runtime tests reach it through
 # support/tracking.hpp.
 find_package(Boost REQUIRED)
 
@@ -109,7 +109,7 @@ endif()
 # the Debug preset, at -O3 as Release does: GCC vectorizes the schoolbook
 # product's loops at -O3 but not at -O2. Debug's default flags don't define
 # NDEBUG, so invariant checks like assert(other.size() == this->size())
-# (algebra/vector.hpp) and friends stay active; only codegen speed changes. Flip this off when
+# (torqus/algebra/vector.hpp) and friends stay active; only codegen speed changes. Flip this off when
 # you actually need to single-step through a test in a debugger, where O0
 # keeps variables inspectable.
 option(TORQUS_TEST_FAST_DEBUG "Optimize test-${PROJECT_NAME} under Debug builds for speed, at the cost of debuggability" ON)

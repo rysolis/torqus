@@ -1,11 +1,13 @@
 #include <random>
 #include <type_traits>
 
-#include "primitive/torus.hpp"
+#include "torqus/primitive/torus.hpp"
 
-#include "tfhe/params.hpp"
-#include "tfhe/secret_key.hpp"
-#include "tfhe/utility/random_generator.hpp"
+#include "torqus/params.hpp"
+#include "torqus/secret_key.hpp"
+#include "torqus/utility/random_generator.hpp"
+
+using namespace torqus;
 
 // A SecretKey always holds a secret: it is made from an Engine, a saved
 // secret, or another SecretKey of the same length, never empty.

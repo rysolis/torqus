@@ -1,4 +1,4 @@
-#include "tfhe/operation/bootstrap/primitives/external_product.hpp"
+#include "torqus/operation/bootstrap/primitives/external_product.hpp"
 #include <gtest/gtest.h>
 
 #include <cmath>
@@ -6,19 +6,21 @@
 #include <optional>
 #include <random>
 
-#include "algebra/poly.hpp"
-#include "algebra/utility/utility.hpp"
+#include "torqus/algebra/poly.hpp"
+#include "torqus/algebra/utility/utility.hpp"
 
-#include "tfhe/decryptor.hpp"
-#include "tfhe/encryptor.hpp"
-#include "tfhe/key_generation.hpp"
-#include "tfhe/params.hpp"
-#include "tfhe/secret_key.hpp"
-#include "tfhe/structure/ciphertext/trgsw.hpp"
-#include "tfhe/structure/ciphertext/trlwe.hpp"
-#include "tfhe/utility/random_generator.hpp"
+#include "torqus/decryptor.hpp"
+#include "torqus/encryptor.hpp"
+#include "torqus/key_generation.hpp"
+#include "torqus/params.hpp"
+#include "torqus/secret_key.hpp"
+#include "torqus/structure/ciphertext/trgsw.hpp"
+#include "torqus/structure/ciphertext/trlwe.hpp"
+#include "torqus/utility/random_generator.hpp"
 
 #include "support/tracking.hpp"
+
+using namespace torqus;
 
 namespace external_product_test {
 
@@ -123,8 +125,8 @@ TYPED_TEST(ExternalProductCorrectnessTest, VerifyCorrectness) {
     // Act
     // ==================================
     TRLWE<rTorus, N> res_ct =
-        Tracked<tfhe::bootstrap::ExternalProduct<Rlwe, Decomp>, Tracking>::exec(
-            mp_ct, rhs_ct);
+        Tracked<torqus::bootstrap::ExternalProduct<Rlwe, Decomp>,
+                Tracking>::exec(mp_ct, rhs_ct);
 
     // ==================================
     // Assert

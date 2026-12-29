@@ -23,9 +23,9 @@ namespace Torqus
 /-! ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 ## REVIEW: model of the C++ code
 
-Compare each definition with `include/tfhe/math/modswitch.hpp`,
-`include/tfhe/operation/bootstrap/gate_bootstrap.hpp` and
-`include/primitive/torus.hpp`.
+Compare each definition with `include/torqus/math/modswitch.hpp`,
+`include/torqus/operation/bootstrap/gate_bootstrap.hpp` and
+`include/torqus/primitive/torus.hpp`.
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ -/
 
 /-- `mod_switch<M>(t)` for a `ModInt<N, Word>` `t` with value `v`, `word` the
@@ -74,7 +74,7 @@ def modSwitchTorus (word q M v : ℕ) : ℕ :=
 
 /-- `mod_switch<DstModTorus>(t)` for a `ModTorus<srcQ>` `t` with value `v`, to a
 `ModTorus<dstQ, DstWord>`, `dstWord` the width of `DstWord`
-(`primitive/torus.hpp`): the value of the `ModTorus` it returns. Its
+(`torqus/primitive/torus.hpp`): the value of the `ModTorus` it returns. Its
 constructor masks the `DstWord` it is given with `mask()`.
 
 ```cpp

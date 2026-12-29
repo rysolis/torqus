@@ -1,8 +1,8 @@
 // Copyright 2026 Ryuhei Morita
 // SPDX-License-Identifier: Apache-2.0
 
-#ifndef TEST_SUPPORT_TRACKING_HPP
-#define TEST_SUPPORT_TRACKING_HPP
+#ifndef TORQUS_TEST_SUPPORT_TRACKING_HPP
+#define TORQUS_TEST_SUPPORT_TRACKING_HPP
 
 #include <boost/math/distributions/normal.hpp>
 #include <cassert>
@@ -13,13 +13,15 @@
 #include <unordered_map>
 #include <utility>
 
-#include "tfhe/encryptor.hpp"
-#include "tfhe/key_generation.hpp"
-#include "tfhe/operation.hpp"
-#include "tfhe/params.hpp"
-#include "tfhe/secret_key.hpp"
-#include "tfhe/utility/analysis/noise.hpp"
-#include "tfhe/utility/analysis/variance_noise.hpp"
+#include "torqus/encryptor.hpp"
+#include "torqus/key_generation.hpp"
+#include "torqus/operation.hpp"
+#include "torqus/params.hpp"
+#include "torqus/secret_key.hpp"
+#include "torqus/utility/analysis/noise.hpp"
+#include "torqus/utility/analysis/variance_noise.hpp"
+
+namespace torqus {
 
 // The tests' noise trackers: a worst-case bound (NoisePolicy) and a variance
 // (VarianceNoisePolicy) recorded for each ciphertext and key, so a test can
@@ -199,7 +201,7 @@ template <typename Params, typename Engine>
 TrackingEncryptor(const SecretKey<Params>&, Engine&)
     -> TrackingEncryptor<SecretKey<Params>, Engine>;
 
-// The key generation functions of tfhe/key_generation.hpp, recording the keys
+// The key generation functions of torqus/key_generation.hpp, recording the keys
 // they make.
 namespace tracking {
 
@@ -208,7 +210,8 @@ template <typename Lwe, typename Rlwe, typename Decomp, typename LweParams,
 auto generate_bootstrap_key(const SecretKey<LweParams>& lwe_key,
                             const SecretKey<RlweParams>& rlwe_key,
                             Engine& eng) {
-  auto bk = ::generate_bootstrap_key<Lwe, Rlwe, Decomp>(lwe_key, rlwe_key, eng);
+  auto bk =
+      torqus::generate_bootstrap_key<Lwe, Rlwe, Decomp>(lwe_key, rlwe_key, eng);
   track_fresh_key<RlweParams>(bk);
   return bk;
 }
@@ -217,8 +220,8 @@ template <typename SrcLwe, typename DstLwe, typename Kst, typename SrcParams,
           typename DstParams, typename Engine>
 auto generate_key_switch_key(const SecretKey<SrcParams>& src_key,
                              const SecretKey<DstParams>& dst_key, Engine& eng) {
-  auto ksk =
-      ::generate_key_switch_key<SrcLwe, DstLwe, Kst>(src_key, dst_key, eng);
+  auto ksk = torqus::generate_key_switch_key<SrcLwe, DstLwe, Kst>(src_key,
+                                                                  dst_key, eng);
   track_fresh_key<DstParams>(ksk);
   return ksk;
 }
@@ -226,7 +229,7 @@ auto generate_key_switch_key(const SecretKey<SrcParams>& src_key,
 template <typename Plaintext, uint32_t PkSamples, typename Params,
           typename Engine>
 auto generate_public_key(const SecretKey<Params>& key, Engine& eng) {
-  auto pk = ::generate_public_key<Plaintext, PkSamples>(key, eng);
+  auto pk = torqus::generate_public_key<Plaintext, PkSamples>(key, eng);
   for (uint32_t i = 0; i < PkSamples; ++i) {
     track_fresh<Params>(pk[i]);
   }
@@ -236,7 +239,7 @@ auto generate_public_key(const SecretKey<Params>& key, Engine& eng) {
 template <typename Lwe, typename Rlwe, typename Decomp, typename Kst,
           typename Engine>
 auto generate_keys(Engine& eng) {
-  auto keys = ::generate_keys<Lwe, Rlwe, Decomp, Kst>(eng);
+  auto keys = torqus::generate_keys<Lwe, Rlwe, Decomp, Kst>(eng);
   track_fresh_key<Rlwe>(keys.eval_key.bootstrap_key());
   track_fresh_key<Lwe>(keys.eval_key.key_switch_key());
   return keys;
@@ -263,18 +266,18 @@ struct TwoCiphertexts {
 };
 
 template <typename Params>
-struct Inputs<tfhe::leveled::Add<Params>> : TwoCiphertexts {};
+struct Inputs<torqus::leveled::Add<Params>> : TwoCiphertexts {};
 
 template <typename Params>
-struct Inputs<tfhe::leveled::Sub<Params>> : TwoCiphertexts {};
+struct Inputs<torqus::leveled::Sub<Params>> : TwoCiphertexts {};
 
 template <typename Rlwe, typename Decomp>
-struct Inputs<tfhe::bootstrap::ExternalProduct<Rlwe, Decomp>> : TwoCiphertexts {
-};
+struct Inputs<torqus::bootstrap::ExternalProduct<Rlwe, Decomp>>
+    : TwoCiphertexts {};
 
 template <typename Rlwe, typename Decomp,
           template <typename, typename> class ExtProd>
-struct Inputs<tfhe::bootstrap::CMux<Rlwe, Decomp, ExtProd>> {
+struct Inputs<torqus::bootstrap::CMux<Rlwe, Decomp, ExtProd>> {
   template <typename Selector, typename Lhs, typename Rhs>
   static auto of(const NoiseTrackerInterface* ct,
                  const NoiseTrackerInterface* /*key*/, const Selector& selector,
@@ -285,7 +288,7 @@ struct Inputs<tfhe::bootstrap::CMux<Rlwe, Decomp, ExtProd>> {
 
 template <typename Lwe, typename Rlwe, typename Decomp,
           template <typename, typename> class ExtProd>
-struct Inputs<tfhe::bootstrap::BlindRotate<Lwe, Rlwe, Decomp, ExtProd>> {
+struct Inputs<torqus::bootstrap::BlindRotate<Lwe, Rlwe, Decomp, ExtProd>> {
   template <typename Tv, typename Amount, typename Key>
   static auto of(const NoiseTrackerInterface* /*ct*/,
                  const NoiseTrackerInterface* key, const Tv& /*tv*/,
@@ -296,7 +299,8 @@ struct Inputs<tfhe::bootstrap::BlindRotate<Lwe, Rlwe, Decomp, ExtProd>> {
 
 template <typename Lwe, typename Rlwe, typename Decomp,
           template <typename, typename> class ExtProd>
-struct Inputs<tfhe::bootstrap::BasicGateBootstrap<Lwe, Rlwe, Decomp, ExtProd>> {
+struct Inputs<
+    torqus::bootstrap::BasicGateBootstrap<Lwe, Rlwe, Decomp, ExtProd>> {
   template <typename Mu, typename Tv, typename Tlwe, typename Key>
   static auto of(const NoiseTrackerInterface* /*ct*/,
                  const NoiseTrackerInterface* key, const Mu& /*mu*/,
@@ -306,7 +310,7 @@ struct Inputs<tfhe::bootstrap::BasicGateBootstrap<Lwe, Rlwe, Decomp, ExtProd>> {
 };
 
 template <typename Src, typename Dst, typename Kst>
-struct Inputs<tfhe::leveled::KeySwitch<Src, Dst, Kst>> {
+struct Inputs<torqus::leveled::KeySwitch<Src, Dst, Kst>> {
   template <typename Ciphertext, typename Key>
   static auto of(const NoiseTrackerInterface* ct,
                  const NoiseTrackerInterface* key, const Ciphertext& src,
@@ -355,4 +359,6 @@ double tracked_gate_log2_failure_probability(const Ciphertext& lhs,
                                              tracker->get(rhs));
 }
 
-#endif  // TEST_SUPPORT_TRACKING_HPP
+}  // namespace torqus
+
+#endif  // TORQUS_TEST_SUPPORT_TRACKING_HPP

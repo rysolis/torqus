@@ -30,7 +30,7 @@ build produces is the test binary `test-torqus`.
 - CMake 3.22+ and a C++20 compiler (GCC or Clang)
 - GoogleTest
 - Boost (header-only: Rational, Multiprecision and Math, used by the noise
-  analysis in `tfhe/utility/analysis/`)
+  analysis in `torqus/utility/analysis/`)
 - mimalloc (optional; see [Build options](#build-options))
 
 On macOS:
@@ -121,11 +121,11 @@ These apply to both ways above; pass them at configure time, e.g.
   and GCC vectorizes the schoolbook product's loops at `-O3` but not at
   `-O2`. Debug's flags still leave
   `NDEBUG` undefined, so assertions such as `assert(other.size() ==
-  this->size())` (`algebra/vector.hpp`) stay active. Set `OFF` to step
+  this->size())` (`torqus/algebra/vector.hpp`) stay active. Set `OFF` to step
   through a test in a debugger at `-O0`.
 - **`TORQUS_INSECURE_DISABLE_NOISE`** (default `OFF`): `encrypt()` samples
   Gaussian noise for parameter sets that opt in via `noise_params<AlphaBits>`
-  (`tfhe/params.hpp`). Set `ON` to make every ciphertext exact, which gives
+  (`torqus/params.hpp`). Set `ON` to make every ciphertext exact, which gives
   no security; for debugging only.
 
 ## Proofs
@@ -158,12 +158,12 @@ a pre-release. The release itself then tags the same version `vX.Y.Z`.
 
 Poly/Vector add-sub -- and so every ciphertext type built on them
 (TLWE/TRLWE/TRGSW's own `+`/`-`) -- use ARM NEON when available
-(`algebra/detail/simd_ops.hpp`), falling back to scalar elsewhere; on by
+(`torqus/algebra/detail/simd_ops.hpp`), falling back to scalar elsewhere; on by
 default, this can be switched off by defining `TORQUS_DISABLE_SIMD`
 before including any torqus header (in this repository's own CMake
 build, `-DTORQUS_ENABLE_SIMD=OFF` does the same).
 
-Separately, a fixed-size `ThreadPool` (`tfhe/utility/thread_pool.hpp`) is
+Separately, a fixed-size `ThreadPool` (`torqus/utility/thread_pool.hpp`) is
 available but not yet wired into any operation in this repository --
 usable as-is by a downstream implementation wanting to batch independent
 gate/ciphertext work across threads. Beyond SIMD add-sub, further
@@ -176,7 +176,7 @@ raw throughput.
 
 Several types hold a count of elements that's fixed at compile time via a
 template parameter, but the element type isn't a numeric primitive
-`Vector<T,Size>` (`algebra/vector.hpp`) can store inline (e.g. `TRLWE`,
+`Vector<T,Size>` (`torqus/algebra/vector.hpp`) can store inline (e.g. `TRLWE`,
 `TRGSW`) -- so `Vector<T,Size>` itself isn't an option, and the
 choice is between `std::array<T,Size>` and `std::vector<T>`.
 
@@ -211,11 +211,11 @@ torqus/
 │   └── torqusConfig.cmake.in   # find_package(torqus) support
 ├── Dockerfile
 ├── include/
-│   ├── algebra.hpp       # umbrella: Poly / Vector ring arithmetic
-│   ├── primitive.hpp     # umbrella: modint, torus, uint
-│   ├── algebra/          # polynomials, vectors, ring arithmetic (detail/: SIMD, schoolbook polynomial multiplication)
-│   ├── primitive/        # modint, torus, uint, and their concepts
-│   └── tfhe/
+│   └── torqus/                 # everything is in namespace torqus
+│       ├── algebra.hpp         # umbrella: Poly / Vector ring arithmetic
+│       ├── primitive.hpp       # umbrella: modint, torus, uint
+│       ├── algebra/            # polynomials, vectors, ring arithmetic (detail/: SIMD, schoolbook polynomial multiplication)
+│       ├── primitive/          # modint, torus, uint, and their concepts
 │       ├── params.hpp          # parameter types (tlwe_core_params, dcp_params, noise_params, ...)
 │       ├── secret_key.hpp      # SecretKey<Params>: one secret key, data only
 │       ├── encryptor.hpp       # Encryptor<Key, Engine>: encrypts under a SecretKey or a PublicKey
@@ -233,7 +233,7 @@ torqus/
 │       ├── transport.hpp       # direct vs. serialized hand-off between protocol roles
 │       ├── cryptor.hpp         # Cryptor<Params, Engine>, used internally by Encryptor and key generation
 │       ├── concept/            # tlwe_concept/trlwe_concept/... constraints on Params types
-│       └── utility/            # noise tracking, secret holder, random generator, ...
+│       └── utility/            # noise analysis, secret holder, random generator, ...
 ├── proofs/
 │   └── lean/             # Lean 4 proofs of the algorithms (see proofs/lean/README.md)
 ├── test/

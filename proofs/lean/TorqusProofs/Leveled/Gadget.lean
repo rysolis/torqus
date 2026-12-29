@@ -23,8 +23,8 @@ namespace Torqus
 /-! ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 ## REVIEW: model of the C++ code
 
-Compare each definition with `include/tfhe/structure/gadget/gadget_repr.hpp`
-and `include/tfhe/operation/leveled/key_switch.hpp`.
+Compare each definition with `include/torqus/structure/gadget/gadget_repr.hpp`
+and `include/torqus/operation/leveled/key_switch.hpp`.
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ -/
 
 /-- Digit `i` of `v` with base `B` and `l` digits, as `GadgetRepr` computes it.

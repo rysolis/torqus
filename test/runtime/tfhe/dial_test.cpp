@@ -3,9 +3,11 @@
 #include <cstdint>
 #include <stdexcept>
 
-#include "primitive/torus.hpp"
+#include "torqus/primitive/torus.hpp"
 
-#include "tfhe/cipher.hpp"
+#include "torqus/cipher.hpp"
+
+using namespace torqus;
 
 namespace dial_test {
 struct Ctx1 {
@@ -28,7 +30,7 @@ class DialTest : public ::testing::Test {};
 
 TYPED_TEST_SUITE(DialTest, dial_test::TestContexts);
 
-// Dial<4>'s ticks 0 and 1 are the {0, 1/4} encoding tfhe/gate/Hom* use (see
+// Dial<4>'s ticks 0 and 1 are the {0, 1/4} encoding torqus/gate/Hom* use (see
 // hom_and_test.cpp's Torus(0u) / Torus(1u, 4u) literals).
 TYPED_TEST(DialTest, BoolMatchesExistingGateConvention) {
   using Torus = typename TypeParam::torus_type;

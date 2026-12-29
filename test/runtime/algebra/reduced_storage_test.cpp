@@ -2,12 +2,14 @@
 
 #include <cstdint>
 
-#include "primitive/modint.hpp"
-#include "primitive/torus.hpp"
+#include "torqus/primitive/modint.hpp"
+#include "torqus/primitive/torus.hpp"
 
-#include "algebra/poly.hpp"
-#include "algebra/utility/utility.hpp"
-#include "algebra/vector.hpp"
+#include "torqus/algebra/poly.hpp"
+#include "torqus/algebra/utility/utility.hpp"
+#include "torqus/algebra/vector.hpp"
+
+using namespace torqus;
 
 // A Vector or Poly of ModInt<P> holds every raw value below P, however its
 // elements were written.

@@ -4,17 +4,19 @@
 #include <cstdint>
 #include <random>
 
-#include "algebra/poly.hpp"
+#include "torqus/algebra/poly.hpp"
 
-#include "tfhe/cryptor/detail/trgsw_cryptor.hpp"
-#include "tfhe/decryptor.hpp"
-#include "tfhe/encryptor.hpp"
-#include "tfhe/key_generation.hpp"
-#include "tfhe/params.hpp"
-#include "tfhe/secret_key.hpp"
-#include "tfhe/structure/ciphertext/trgsw.hpp"
-#include "tfhe/structure/ciphertext/trlwe.hpp"
-#include "tfhe/utility/random_generator.hpp"
+#include "torqus/cryptor/detail/trgsw_cryptor.hpp"
+#include "torqus/decryptor.hpp"
+#include "torqus/encryptor.hpp"
+#include "torqus/key_generation.hpp"
+#include "torqus/params.hpp"
+#include "torqus/secret_key.hpp"
+#include "torqus/structure/ciphertext/trgsw.hpp"
+#include "torqus/structure/ciphertext/trlwe.hpp"
+#include "torqus/utility/random_generator.hpp"
+
+using namespace torqus;
 
 namespace trgsw_encrypt_test {
 

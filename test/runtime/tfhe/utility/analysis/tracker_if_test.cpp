@@ -6,11 +6,13 @@
 // NoisePolicy/VarianceNoisePolicy formula.
 #include <gtest/gtest.h>
 
-#include "primitive/torus.hpp"
+#include "torqus/primitive/torus.hpp"
 
-#include "tfhe/structure/ciphertext/tlwe.hpp"
+#include "torqus/structure/ciphertext/tlwe.hpp"
 
 #include "support/tracking.hpp"
+
+using namespace torqus;
 
 TEST(TrackerIfTest, EachRoleStoresItsOwnValueForTheSameCiphertext) {
   TLWE<ModTorus<16>, 4> ct;

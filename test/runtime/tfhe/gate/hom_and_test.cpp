@@ -2,18 +2,20 @@
 
 #include <iomanip>
 
-#include "tfhe/cipher.hpp"
-#include "tfhe/decryptor.hpp"
-#include "tfhe/encryptor.hpp"
-#include "tfhe/gate/hom_and.hpp"
-#include "tfhe/key_generation.hpp"
-#include "tfhe/operation/leveled/add.hpp"
-#include "tfhe/params.hpp"
-#include "tfhe/secret_key.hpp"
-#include "tfhe/structure/ciphertext/tlwe.hpp"
-#include "tfhe/utility/random_generator.hpp"
+#include "torqus/cipher.hpp"
+#include "torqus/decryptor.hpp"
+#include "torqus/encryptor.hpp"
+#include "torqus/gate/hom_and.hpp"
+#include "torqus/key_generation.hpp"
+#include "torqus/operation/leveled/add.hpp"
+#include "torqus/params.hpp"
+#include "torqus/secret_key.hpp"
+#include "torqus/structure/ciphertext/tlwe.hpp"
+#include "torqus/utility/random_generator.hpp"
 
 #include "support/params.hpp"
+
+using namespace torqus;
 
 namespace hom_and_test {
 template <typename Context, bool Verbose = true>
@@ -104,7 +106,7 @@ TYPED_TEST(HomAndCorrectnessTest, VerifyCorrectness) {
     // ==================================
     // Act
     // ==================================
-    const auto res_ct = tfhe::gate::HomAnd<Lwe, Rlwe, Decomp>::exec_impl(
+    const auto res_ct = torqus::gate::HomAnd<Lwe, Rlwe, Decomp>::exec_impl(
         lhs_ct, rhs_ct, this->BK_);
 
     // ==================================

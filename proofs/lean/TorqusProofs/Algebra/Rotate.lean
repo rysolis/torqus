@@ -24,7 +24,7 @@ variable {R : Type*} [CommRing R] {N : ℕ} [NeZero N]
 /-! ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 ## REVIEW: model of the C++ code
 
-Compare each definition with `include/algebra/rotate.hpp`.
+Compare each definition with `include/torqus/algebra/rotate.hpp`.
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ -/
 
 /-- Coefficient `i` of `X^m * p mod (X^N + 1)`, read as `RotateExpr` reads it.

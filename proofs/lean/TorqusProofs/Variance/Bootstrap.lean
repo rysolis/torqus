@@ -11,7 +11,7 @@ public import TorqusProofs.Variance.Probability
 /-!
 # The variance of the TRLWE operations' and BlindRotate's error
 
-The average-case bounds `include/tfhe/utility/analysis/variance_noise.hpp`
+The average-case bounds `include/torqus/utility/analysis/variance_noise.hpp`
 computes. `Add` and `Sub` of uncorrelated errors add their second moments.
 With a TRGSW's noise random, independent of what came before, mean `0`,
 pairwise uncorrelated and of second moment at most `V`, the external product
