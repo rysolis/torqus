@@ -127,6 +127,30 @@ These apply to both ways above; pass them at configure time, e.g.
   Gaussian noise for parameter sets that opt in via `noise_params<AlphaBits>`
   (`torqus/params.hpp`). Set `ON` to make every ciphertext exact, which gives
   no security; for debugging only.
+- **`TORQUS_BUILD_FUZZERS`** (default `OFF`): builds the fuzzers below.
+
+### Fuzzing
+
+`test/fuzz/` holds libFuzzer harnesses for the deserializers, the only code
+that reads untrusted input: `from_bytes` of each ciphertext and key type,
+`read_enveloped`, and `read_secret` from a span and from a stream. Each one
+must reject anything but a valid encoding with `serialize::format_error`,
+without crashing, reading out of bounds or running out of memory. They need
+Clang's libFuzzer, which the Docker image has and Apple Clang lacks:
+
+```bash
+docker run --rm -v "$(pwd):/work" -w /work torqus-libs \
+  bash -lc "cmake --preset clang-fuzz && cmake --build --preset clang-fuzz -j\$(nproc) &&
+            ctest --test-dir build/clang/fuzz -j11 --output-on-failure"
+```
+
+ctest first runs `fuzz-corpus`, which writes a valid encoding of each type as
+the starting corpus, then runs every fuzzer at once for
+`TORQUS_FUZZ_SECONDS` (default 60; set it at configure time). A failing
+input is kept under `build/clang/fuzz/test/fuzz/artifacts/<target>/`; re-run
+it with `build/clang/fuzz/test/fuzz/fuzz-<target> <input>`. CI runs them for
+60 seconds a target on pull requests that touch serialization, and for 10
+minutes a target every week (`.github/workflows/fuzz.yml`).
 
 ## Proofs
 
@@ -238,6 +262,7 @@ torqus/
 ├── test/
 │   ├── compile/          # compile-only interface/contract tests
 │   ├── consumer/         # an application's CMake project; CI builds the README example with it
+│   ├── fuzz/             # libFuzzer harnesses for the deserializers (see Fuzzing)
 │   ├── runtime/          # GoogleTest runtime tests
 │   └── test.cpp
 └── README.md

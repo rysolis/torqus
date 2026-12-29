@@ -219,8 +219,7 @@ template parameter:
 
 | Exception | When |
 |---|---|
-| `serialize::format_error` | `from_bytes` input that isn't exactly one encoding (wrong length, missing bytes or trailing bytes); `from_bytes_enveloped` length mismatch; envelope with a bad magic, an unsupported version or a descriptor mismatch |
-| `std::out_of_range` | a stream passed to `read<T>` that ends before the value is complete |
+| `serialize::format_error` | any input that isn't exactly one encoding: `from_bytes` input of the wrong length or with missing or trailing bytes; a stream passed to `read<T>`, `read_enveloped<T>` or `read_secret` that ends before the value is complete; `from_bytes_enveloped` length mismatch; envelope with a bad magic, an unsupported version or a descriptor mismatch; a secret element other than 0 or 1 |
 
 ## Changing the format
 

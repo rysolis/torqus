@@ -11,7 +11,8 @@
 #include <istream>
 #include <ostream>
 #include <span>
-#include <stdexcept>
+
+#include "torqus/serialize/error.hpp"
 
 namespace torqus::serialize {
 
@@ -112,7 +113,8 @@ class Reader {
     is_.read(reinterpret_cast<char*>(bytes.data()),
              static_cast<std::streamsize>(bytes.size()));
     if (static_cast<size_t>(is_.gcount()) != bytes.size()) {
-      throw std::out_of_range("serialize::Reader: buffer underrun");
+      throw format_error(
+          "serialize::Reader: input ends in the middle of the encoded value");
     }
   }
 

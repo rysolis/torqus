@@ -220,6 +220,16 @@ if(BUILD_TESTING AND PROJECT_IS_TOP_LEVEL)
   add_subdirectory(test)
 endif()
 # --------------------------------------------
+# fuzzers
+# --------------------------------------------
+option(TORQUS_BUILD_FUZZERS "Build the libFuzzer harnesses under test/fuzz/ (Clang only)" OFF)
+
+if(TORQUS_BUILD_FUZZERS AND PROJECT_IS_TOP_LEVEL)
+  enable_testing()
+  add_subdirectory(test/fuzz)
+endif()
+
+# --------------------------------------------
 # tools
 # --------------------------------------------
 option(TORQUS_BUILD_TOOLS "Build developer tools under tools/ (needs Boost)" OFF)

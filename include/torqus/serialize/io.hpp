@@ -7,7 +7,6 @@
 #include <concepts>
 #include <cstddef>
 #include <sstream>
-#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -101,7 +100,8 @@ std::vector<std::byte> to_bytes(const T& value) {
 // decoding must neither run out of bytes nor leave any over. For a
 // fixed_size_serializable T the length is also checked up front, so a
 // wrong-sized buffer fails before any decoding. The stream read<T> above
-// checks neither, since more data may legitimately follow.
+// throws format_error only if the stream ends early: it checks neither the
+// length up front nor for bytes left over, since more data may follow.
 template <typename T>
 T from_bytes(const std::vector<std::byte>& bytes) {
   if constexpr (fixed_size_serializable<T>) {
@@ -113,15 +113,7 @@ T from_bytes(const std::vector<std::byte>& bytes) {
   }
   std::istringstream iss = detail::as_istringstream(bytes);
   Reader r(iss);
-  T value = [&] {
-    try {
-      return Serde<T>::deserialize(r);
-    } catch (const std::out_of_range&) {
-      throw format_error(
-          "serialize::from_bytes: input ends in the middle of the encoded "
-          "value");
-    }
-  }();
+  T value = Serde<T>::deserialize(r);
   if (iss.peek() != std::istringstream::traits_type::eof()) {
     throw format_error(
         "serialize::from_bytes: " +
