@@ -163,10 +163,9 @@ default, this can be switched off by defining `TORQUS_DISABLE_SIMD`
 before including any torqus header (in this repository's own CMake
 build, `-DTORQUS_ENABLE_SIMD=OFF` does the same).
 
-Separately, a fixed-size `ThreadPool` (`torqus/utility/thread_pool.hpp`) is
-available but not yet wired into any operation in this repository --
-usable as-is by a downstream implementation wanting to batch independent
-gate/ciphertext work across threads. Beyond SIMD add-sub, further
+Separately, a fixed-size `detail::ThreadPool` (`torqus/utility/thread_pool.hpp`)
+is not wired into any operation in this repository and is not part of the
+stable API (see the README's API stability section). Beyond SIMD add-sub, further
 computational acceleration (GPU, ...) is intentionally left to
 downstream forks -- this repository optimizes for
 the correctness and readability of the reference implementation, not for
