@@ -134,6 +134,43 @@ TYPED_TEST(PolyBasicTest, MoveAssignOperator_MovesBuffer) {
   EXPECT_EQ(dst.data(), raw_ptr);
 }
 
+TYPED_TEST(PolyBasicTest, CopyOfMovedFrom_IsZero) {
+  using T = TypeParam;
+
+  Poly<T, 3> src{T(1), T(2), T(3)};
+  Poly<T, 3> moved = std::move(src);
+
+  // NOLINTBEGIN(bugprone-use-after-move,clang-analyzer-cplusplus.Move)
+  Poly<T, 3> copied = src;
+  Poly<T, 3> assigned{T(4), T(5), T(6)};
+  assigned = src;
+  // NOLINTEND(bugprone-use-after-move,clang-analyzer-cplusplus.Move)
+
+  for (size_t i = 0; i < 3; ++i) {
+    EXPECT_EQ(T(0), copied[i]);
+    EXPECT_EQ(T(0), assigned[i]);
+  }
+}
+
+TYPED_TEST(PolyBasicTest, MovedFrom_CanBeAssignedTo) {
+  using T = TypeParam;
+
+  Poly<T, 3> src{T(1), T(2), T(3)};
+  Poly<T, 3> moved = std::move(src);
+
+  src = Poly<T, 3>{T(4), T(5), T(6)};
+  EXPECT_EQ(T(4), src[0]);
+  EXPECT_EQ(T(5), src[1]);
+  EXPECT_EQ(T(6), src[2]);
+
+  const Poly<T, 3> other{T(7), T(8), T(9)};
+  Poly<T, 3> moved_again = std::move(src);
+  src = other;
+  EXPECT_EQ(T(7), src[0]);
+  EXPECT_EQ(T(8), src[1]);
+  EXPECT_EQ(T(9), src[2]);
+}
+
 TYPED_TEST(PolyBasicTest, SubscriptOperator) {
   using T = TypeParam;
 
