@@ -31,6 +31,8 @@ a compile-time template argument you choose.
 - [Package managers](#package-managers)
 - [Developing torqus](DEVELOPING.md)
 - [References](#references)
+- [Citing torqus](#citing-torqus)
+- [Acknowledgments](#acknowledgments)
 
 ## Supported operations
 
@@ -360,3 +362,24 @@ Packaging is in progress and not published yet.
   source of the n=630, N=1024 parameter set.
 - [*lattice-estimator*](https://github.com/malb/lattice-estimator) --
   the security estimates above.
+
+## Citing torqus
+
+To cite torqus in academic papers, please use the following BibTeX entry.
+
+```bibtex
+@misc{torqus,
+  author       = {Ryuhei Morita},
+  title        = {torqus},
+  howpublished = {\url{https://github.com/rysolis/torqus}},
+  year         = {2026},
+}
+```
+
+Please also state in the text the release version (such as 0.7.1) or the
+commit ID of torqus you used, so that readers can reproduce your results.
+
+## Acknowledgments
+
+Special thanks to [EmotionX Inc.](https://www.emotionx.co.jp/) for its
+ongoing support of torqus.
