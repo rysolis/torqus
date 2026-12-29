@@ -6,9 +6,6 @@
 
 #include "tfhe/utility/analysis/tracker/noise_tracker.hpp"
 
-// forward declaration
-class NoiseTrackerInterface;
-
 // Each Tracker type (NoiseTracker, KeyNoiseTracker, VarianceTracker,
 // KeyVarianceTracker, ...) gets its own independent instance slot here --
 // a single shared `instance` (as this used to be) would make whichever

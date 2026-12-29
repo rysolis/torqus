@@ -6,6 +6,7 @@
 
 #include <bit>
 #include <bitset>
+#include <cassert>
 #include <concepts>
 #include <cstdint>
 #include <iostream>

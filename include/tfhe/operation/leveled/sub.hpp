@@ -5,6 +5,7 @@
 #define TFHE_SUB_HPP
 
 #include "tfhe/concept/tfhe.hpp"
+#include "tfhe/structure/ciphertext/tlwe.hpp"
 #include "tfhe/structure/ciphertext/trlwe.hpp"
 
 namespace tfhe::leveled {

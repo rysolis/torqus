@@ -119,7 +119,7 @@ TYPED_TEST(ArithmeticFixture, AdditionCorrectness) {
     Poly<rTorus, N> err = res - ref;
     double norm = infinity_norm(err);
 
-    // Union-bound-corrected 99% threshold (see tracker_if.hpp's
+    // Union-bound-corrected 99% threshold (see noise_tracker_interface.hpp's
     // confidence_threshold) on VarianceNoisePolicy's predicted stddev,
     // alongside the worst-case NoisePolicy check below -- necessary because
     // norm is a max over N independent coefficients, not a single sample;

@@ -140,7 +140,7 @@ TYPED_TEST(GateBootstrapCorrectnessTest, VerifyCorrectness) {
   // single-shot 99% two-sided confidence threshold -- cheaper than a
   // many-trial statistical suite, at the cost of less power. res_ct's error
   // is a single scalar (sample-extracted LWE, not a polynomial), so
-  // confidence_threshold(res_ct, 1) here (see tracker_if.hpp).
+  // confidence_threshold(res_ct, 1) here (see noise_tracker_interface.hpp).
 
   for (const auto& tc : TestFixture::cases()) {
     // ==================================

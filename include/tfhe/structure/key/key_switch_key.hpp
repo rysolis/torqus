@@ -9,6 +9,7 @@
 #include "primitive/concept/torus.hpp"
 #include "primitive/uint.hpp"
 
+#include "tfhe/concept/tfhe.hpp"
 #include "tfhe/structure/ciphertext/tlwe.hpp"
 #include "tfhe/structure/gadget/gadget_matrix.hpp"
 

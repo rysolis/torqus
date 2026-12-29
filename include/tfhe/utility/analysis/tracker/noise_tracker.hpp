@@ -7,6 +7,8 @@
 #include <cassert>
 #include <unordered_map>
 
+#include "tfhe/utility/analysis/tracker/noise_tracker_interface.hpp"
+
 class NoiseTracker : public NoiseTrackerInterface {
  public:
   void do_update(const void* key, double bound) override { db_[key] = bound; }
