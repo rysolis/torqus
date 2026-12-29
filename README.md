@@ -331,6 +331,10 @@ following:
 - `VarianceNoisePolicy` for `Add`, `Sub`, `ExternalProduct`, `CMux` and
   `BlindRotate`, `gate_output_variance` and `gate_bootstrap_input_variance`
   compute exactly these bounds, `double`'s rounding aside.
+- Put together, one theorem per operation: the output's phase is its
+  message plus an error, and the second moment of each coefficient of that
+  error is at most what `VarianceNoisePolicy` computes from the keys' and
+  the inputs' bounds.
 
 The proofs are about
 Lean models of the C++, which review compares with the code; nothing else in

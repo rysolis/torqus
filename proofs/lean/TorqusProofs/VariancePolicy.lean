@@ -209,7 +209,10 @@ private theorem half_cast {B b : ℕ} (hB : B = 2 ^ b) (hb : 1 ≤ b) :
   ring
 
 /-! ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-## REVIEW: results
+## NOT FOR REVIEW: steps of `VarianceSoundness.lean`
+
+The results of `VarianceSoundness.lean` use these to turn the bounds into the
+models' values. A review reads those instead; Lean checks these.
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ -/
 
 /-- `cmux_vartheta` at `V / (2^q)^2` is the `vartheta` of

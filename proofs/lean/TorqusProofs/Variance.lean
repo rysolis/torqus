@@ -451,7 +451,7 @@ private theorem rotate_zero_eq [NeZero N] (p : Fin N → ℤ) : rotate p 0 = p :
 independent of `P`, and the rounding errors uncorrelated with each other and
 with `y`: square integrable, second moment at most `E[y^2]` plus
 `2 * l * N * (B / 2)^2 * V + (1 + N) * ε^2`. -/
-private theorem extProdErr_sq_aux {α : Type*} [MeasurableSpace α] [Countable α]
+theorem extProdErr_sq_aux {α : Type*} [MeasurableSpace α] [Countable α]
     [MeasurableSingletonClass α] {word q B b μm : ℕ} (hB : B = 2 ^ b) (hb : 1 ≤ b)
     (hl : b * l ≤ q) (hq : q ≤ word) (hμ : μm ≤ 1) (s : Fin N → ℤ) (hs : ∀ j, |s j| ≤ 1)
     {P : Ω → α} (hP : Measurable P) {E : Ω → Fin (2 * l) → Fin N → ℤ} (hEm : Measurable E)
@@ -546,7 +546,7 @@ private theorem extProdErr_sq_aux {α : Type*} [MeasurableSpace α] [Countable �
 `μm = 1`, plus the external product's new error on `cand1 - cand0`: square
 integrable, second moment at most `max v0 v1` plus
 `2 * l * N * (B / 2)^2 * V + (1 + N) * ε^2`. -/
-private theorem cmuxErr_sq_aux {word q B b μm : ℕ} (hB : B = 2 ^ b) (hb : 1 ≤ b)
+theorem cmuxErr_sq_aux {word q B b μm : ℕ} (hB : B = 2 ^ b) (hb : 1 ≤ b)
     (hl : b * l ≤ q) (hq : q ≤ word) (hμ : μm ≤ 1) (s : Fin N → ℤ) (hs : ∀ j, |s j| ≤ 1)
     (d0 d1 : Ω → Trlwe (ZMod (2 ^ q)) N) (e0 e1 : Ω → Fin N → ℤ)
     (hdm : Measurable fun ω => (d0 ω, d1 ω, e0 ω, e1 ω))
@@ -594,7 +594,7 @@ private theorem cmuxErr_sq_aux {word q B b μm : ℕ} (hB : B = 2 ^ b) (hb : 1 �
   simp only [e]
   exact ⟨hL, by linarith⟩
 
-private theorem blindRotateErr_sq_aux [NeZero N] {n word q B b : ℕ}
+theorem blindRotateErr_sq_aux [NeZero N] {n word q B b : ℕ}
     (hB : B = 2 ^ b) (hb : 1 ≤ b) (hl : b * l ≤ q) (hq : q ≤ word) (P : PolyMul (ZMod (2 ^ q)) N)
     (s : Fin N → ℤ) (hs : ∀ j, |s j| ≤ 1) (tv : Trlwe (ZMod (2 ^ q)) N)
     (amount : Fin (n + 1) → ℕ) (z : Fin n → ℕ) (hz : ∀ i, z i ≤ 1)
@@ -708,8 +708,176 @@ private theorem blindRotateErr_sq_aux [NeZero N] {n word q B b : ℕ}
 
 end BlindRotateMain
 
+section GateTail
+
+variable {N l : ℕ} [IsProbabilityMeasure μ]
+
+/-- `gateTailErr` is square integrable, of second moment at most
+`integral_gateTailErr_sq_le`'s bound. -/
+theorem gateTailErr_sq_aux [NeZero N] {n word q B b K kb t : ℕ}
+    (hB : B = 2 ^ b) (hb : 1 ≤ b) (hl : b * l ≤ q) (hq : q ≤ word) (P : PolyMul (ZMod (2 ^ q)) N)
+    (hK : K = 2 ^ kb) (hkb : 1 ≤ kb) (ht : kb * t ≤ q)
+    (s : Fin N → ℕ) (hs : ∀ j, s j ≤ 1) (z : Fin n → ℕ) (hz : ∀ i, z i ≤ 1)
+    (combined : Tlwe (ZMod (2 ^ q)) n)
+    (bk : Ω → Fin n → Trgsw (ZMod (2 ^ q)) N l) (E : Ω → Fin n → Fin (2 * l) → Fin N → ℤ)
+    (E' : Ω → Fin N → Fin t → ℤ)
+    (hbk : Measurable bk) (hEm : Measurable E) (hE'm : Measurable E') {V V' : ℝ}
+    (hind : ∀ k, (fun ω => roundsBefore (bk ω) (E ω) k) ⟂ᵢ[μ] fun ω => E ω k)
+    (hE0 : ∀ k r m, ∫ ω, (E ω k r m : ℝ) ∂μ = 0)
+    (hEE : ∀ k r m r' m', (r, m) ≠ (r', m') → ∫ ω, (E ω k r m : ℝ) * E ω k r' m' ∂μ = 0)
+    (hE2 : ∀ k r m, ∫ ω, (E ω k r m : ℝ) ^ 2 ∂μ ≤ V)
+    (hEL : ∀ k r m, MemLp (fun ω => (E ω k r m : ℝ)) 2 μ)
+    (hind' : (fun ω => (bk ω, E ω)) ⟂ᵢ[μ] E')
+    (hE'0 : ∀ i j, ∫ ω, (E' ω i j : ℝ) ∂μ = 0)
+    (hE'E : ∀ i j i' j', (i, j) ≠ (i', j') → ∫ ω, (E' ω i j : ℝ) * E' ω i' j' ∂μ = 0)
+    (hE'2 : ∀ i j, ∫ ω, (E' ω i j : ℝ) ^ 2 ∂μ ≤ V')
+    (hE'L : ∀ i j, MemLp (fun ω => (E' ω i j : ℝ)) 2 μ)
+    (hρρ : ∀ k x y, x ≠ y → ∫ ω, (trlweDigitRound word q B b l (blindRotateDiff q P word B l
+      (gateTestVector q) (gateAmount (N := N) word q combined) (bk ω) k) x : ℝ) *
+        trlweDigitRound word q B b l (blindRotateDiff q P word B l (gateTestVector q)
+          (gateAmount (N := N) word q combined) (bk ω) k) y ∂μ = 0)
+    (hρe : ∀ (k : Fin n) x j, ∫ ω, (trlweDigitRound word q B b l (blindRotateDiff q P word B l
+      (gateTestVector q) (gateAmount (N := N) word q combined) (bk ω) k) x : ℝ) *
+        blindRotateErr q P word B b l (fun j => (s j : ℤ)) (gateTestVector q)
+          (gateAmount (N := N) word q combined) z (bk ω) (E ω) k j ∂μ = 0)
+    (hκκ : ∀ i i', i ≠ i' → ∫ ω, (gateKeySwitchRound q P word B l K kb t combined (bk ω) i : ℝ) *
+      gateKeySwitchRound q P word B l K kb t combined (bk ω) i' ∂μ = 0)
+    (hκe : ∀ i, ∫ ω, (gateKeySwitchRound q P word B l K kb t combined (bk ω) i : ℝ) *
+      gateBootstrapErr q P word B b l word q (fun j => (s j : ℤ))
+        (((torusOf q 1 4).val / 2 : ℕ) : ZMod (2 ^ q)) combined z (bk ω) (E ω) ∂μ = 0) :
+    MemLp (fun ω => (gateTailErr q P word B b l K kb t s z combined (bk ω) (E ω) (E' ω) : ℝ))
+      2 μ ∧
+    ∫ ω, (gateTailErr q P word B b l K kb t s z combined (bk ω) (E ω) (E' ω) : ℝ) ^ 2 ∂μ ≤
+      n * (2 * l * N * (((B / 2 : ℕ) : ℝ) ^ 2 * V) + (1 + N) * ((2 : ℝ) ^ (q - b * l) / 2) ^ 2) +
+        (N * t * (((K / 2 : ℕ) : ℝ) ^ 2 * V') + N * ((2 : ℝ) ^ (q - kb * t) / 2) ^ 2) := by
+  classical
+  let c0 : ZMod (2 ^ q) := ((torusOf q 1 4).val / 2 : ℕ)
+  let W : Ω → (Fin n → Trgsw (ZMod (2 ^ q)) N l) × (Fin n → Fin (2 * l) → Fin N → ℤ) :=
+    fun ω => (bk ω, E ω)
+  have hW : Measurable W := hbk.prodMk hEm
+  let out := fun w : (Fin n → Trgsw (ZMod (2 ^ q)) N l) × (Fin n → Fin (2 * l) → Fin N → ℤ) =>
+    gateBootstrap q P word B l word q (torusOf q 1 4) (gateTestVector q) combined w.1
+  let bs := fun w : (Fin n → Trgsw (ZMod (2 ^ q)) N l) × (Fin n → Fin (2 * l) → Fin N → ℤ) =>
+    (gateBootstrapErr q P word B b l word q (fun j => (s j : ℤ)) c0 combined z w.1 w.2 : ℝ)
+  let κ := fun w : (Fin n → Trgsw (ZMod (2 ^ q)) N l) × (Fin n → Fin (2 * l) → Fin N → ℤ) =>
+    fun i => gateKeySwitchRound q P word B l K kb t combined w.1 i
+  let y := fun w => bs w + -∑ i, (s i : ℝ) * κ w i
+  let c := fun (w : (Fin n → Trgsw (ZMod (2 ^ q)) N l) × (Fin n → Fin (2 * l) → Fin N → ℤ))
+    (a : Fin N × Fin t) => -(keySwitchDigit word q K t
+      (modSwitchTorusTorus word q q ((out w).a a.1).val) a.2 : ℝ)
+  let Ef : Ω → Fin N × Fin t → ℤ := fun ω a => E' ω a.1 a.2
+  have hEf : Measurable Ef := (measurable_of_countable
+    (fun e : Fin N → Fin t → ℤ => fun a : Fin N × Fin t => e a.1 a.2)).comp hE'm
+  have hindF : W ⟂ᵢ[μ] Ef := hind'.comp measurable_id (measurable_of_countable
+    (fun e : Fin N → Fin t → ℤ => fun a : Fin N × Fin t => e a.1 a.2))
+  have heq : ∀ ω, (gateTailErr q P word B b l K kb t s z combined (bk ω) (E ω) (E' ω) : ℝ) =
+      y (W ω) + ∑ a, c (W ω) a * Ef ω (id a) := by
+    intro ω
+    simp only [gateTailErr, keySwitchNoise, keySwitchRound, y, bs, κ, c, Ef, out, W, c0,
+      gateKeySwitchRound, gateTestVector, id, Fintype.sum_prod_type]
+    push_cast
+    simp only [Finset.sum_neg_distrib, neg_mul]
+    ring
+  -- the bootstrap's error
+  have hbr := blindRotateErr_sq_aux (μ := μ) hB hb hl hq P (fun j => (s j : ℤ))
+    (fun j => by have := hs j; rw [abs_le]; constructor <;> omega)
+    (gateTestVector q) (gateAmount (N := N) word q combined) z hz bk E hbk hEm hind hE0 hEE hE2 hEL
+    hρρ hρe n le_rfl ⟨0, NeZero.pos N⟩
+  have hbsω : ∀ ω, bs (W ω) = (blindRotateErr q P word B b l (fun j => (s j : ℤ))
+      (gateTestVector q) (gateAmount (N := N) word q combined) z (bk ω) (E ω) n
+        ⟨0, NeZero.pos N⟩ : ℝ) :=
+    fun ω => rfl
+  obtain ⟨hbsL, hbs2⟩ := hbr
+  -- the key switch's rounding
+  let ε' : ℝ := (2 : ℝ) ^ (q - kb * t) / 2
+  have hκε : ∀ w i, |(κ w i : ℝ)| ≤ ε' := fun w i => by
+    have h := keySwitchDigitRound_abs hK hkb ht hq
+      (modSwitchTorusTorus word q q ((out w).a i).val)
+    have h' : (2 : ℝ) * |(κ w i : ℝ)| ≤ (2 : ℝ) ^ (q - kb * t) := by exact_mod_cast h
+    simp only [ε']; linarith
+  have hκL : ∀ i, MemLp (fun ω => (κ (W ω) i : ℝ)) 2 μ := fun i => memLp_of_abs_le
+    ((measurable_of_countable (fun w => (κ w i : ℝ))).comp hW).aestronglyMeasurable
+      (fun ω => hκε (W ω) i) 2
+  have hsκL : ∀ i, MemLp (fun ω => -((s i : ℝ) * κ (W ω) i)) 2 μ := fun i =>
+    ((hκL i).const_mul _).neg
+  have hyL : MemLp (fun ω => y (W ω)) 2 μ := by
+    have : (fun ω => y (W ω)) = fun ω => bs (W ω) + ∑ i, -((s i : ℝ) * κ (W ω) i) := by
+      funext ω; simp only [y, Finset.sum_neg_distrib]
+    rw [this]
+    exact (hbsL : MemLp (fun ω => bs (W ω)) 2 μ).add (memLp_finsetSum _ fun i _ => hsκL i)
+  have hcb : ∀ w a, |c w a| ≤ ((K / 2 : ℕ) : ℝ) := fun w a => by
+    have h := keySwitchDigit_abs_le hK hkb ht hq
+      (modSwitchTorusTorus word q q ((out w).a a.1).val) a.2
+    change |-((keySwitchDigit word q K t (modSwitchTorusTorus word q q ((out w).a a.1).val)
+      a.2 : ℤ) : ℝ)| ≤ _
+    rw [abs_neg, ← Int.cast_abs]
+    have h' : ((|keySwitchDigit word q K t (modSwitchTorusTorus word q q ((out w).a a.1).val)
+      a.2| : ℤ) : ℝ) ≤ (((K / 2 : ℕ) : ℤ) : ℝ) := Int.cast_le.mpr h
+    rwa [Int.cast_natCast] at h'
+  have hcore := integral_sq_add_noise_le (μ := μ) hW hEf hindF (V := V') (D := ((K / 2 : ℕ) : ℝ))
+    (fun a => hE'0 a.1 a.2) (fun a a' haa => hE'E a.1 a.2 a'.1 a'.2 haa)
+    (fun a => hE'2 a.1 a.2) (fun a => hE'L a.1 a.2) id Function.injective_id y hyL c hcb
+  have hy2 : ∫ ω, y (W ω) ^ 2 ∂μ ≤
+      n * (2 * l * N * (((B / 2 : ℕ) : ℝ) ^ 2 * V) + (1 + N) * ((2 : ℝ) ^ (q - b * l) / 2) ^ 2) +
+        N * ε' ^ 2 := by
+    have e : (fun ω => y (W ω) ^ 2) =
+        fun ω => (bs (W ω) + ∑ i, -((s i : ℝ) * κ (W ω) i)) ^ 2 := by
+      funext ω; simp only [y, Finset.sum_neg_distrib]
+    have hbsL' : MemLp (fun ω => bs (W ω)) 2 μ := hbsL
+    rw [e, integral_sq_add_of_integral_mul_eq_zero hbsL' (memLp_finsetSum _ fun i _ => hsκL i),
+      integral_sq_sum_of_uncorrelated _ _ hsκL]
+    · have h2 : ∑ i, ∫ ω, (-((s i : ℝ) * κ (W ω) i)) ^ 2 ∂μ ≤ ∑ _i : Fin N, ε' ^ 2 := by
+        refine Finset.sum_le_sum fun i _ => integral_sq_le_of_abs_le fun ω => ?_
+        rw [abs_neg, abs_mul]
+        have hs1 : |(s i : ℝ)| ≤ 1 := by
+          rw [Nat.abs_cast]; exact_mod_cast hs i
+        calc |(s i : ℝ)| * |(κ (W ω) i : ℝ)| ≤ 1 * ε' :=
+              mul_le_mul hs1 (hκε _ i) (abs_nonneg _) zero_le_one
+          _ = ε' := one_mul ε'
+      simp only [Finset.sum_const, Finset.card_univ, Fintype.card_fin, nsmul_eq_mul] at h2
+      have hbs2' : ∫ ω, bs (W ω) ^ 2 ∂μ ≤ n * (2 * l * N * (((B / 2 : ℕ) : ℝ) ^ 2 * V) +
+          (1 + N) * ((2 : ℝ) ^ (q - b * l) / 2) ^ 2) := hbs2
+      linarith
+    · intro i _ i' _ hii
+      rw [show (fun ω => -((s i : ℝ) * κ (W ω) i) * -((s i' : ℝ) * κ (W ω) i')) =
+        fun ω => ((s i : ℝ) * s i') * ((κ (W ω) i : ℝ) * κ (W ω) i') by funext ω; ring,
+        integral_const_mul]
+      have := hκκ i i' hii
+      simp only [κ, W] at this ⊢
+      rw [this, mul_zero]
+    · simp only [Finset.mul_sum]
+      rw [integral_finsetSum (f := fun i ω => bs (W ω) * -((s i : ℝ) * κ (W ω) i)) _
+        fun i _ => (hbsL'.integrable_mul (hsκL i) :
+          Integrable (fun ω => bs (W ω) * -((s i : ℝ) * κ (W ω) i)) μ)]
+      refine Finset.sum_eq_zero fun i _ => ?_
+      rw [show (fun ω => bs (W ω) * -((s i : ℝ) * κ (W ω) i)) =
+        fun ω => -(s i : ℝ) * ((κ (W ω) i : ℝ) * bs (W ω)) by funext ω; ring,
+        integral_const_mul]
+      have := hκe i
+      simp only [κ, W, bs] at this ⊢
+      rw [this, mul_zero]
+  have hcm : ∀ a, MemLp (fun ω => c (W ω) a) ⊤ μ := fun a =>
+    memLp_top_of_bound ((measurable_of_countable (fun w => c w a)).comp hW).aestronglyMeasurable
+      _ (Filter.Eventually.of_forall fun ω => by simpa [Real.norm_eq_abs] using hcb (W ω) a)
+  refine ⟨?_, ?_⟩
+  · rw [show (fun ω => (gateTailErr q P word B b l K kb t s z combined (bk ω) (E ω) (E' ω) : ℝ))
+      = fun ω => y (W ω) + ∑ a, c (W ω) a * Ef ω (id a) from funext heq]
+    exact hyL.add (memLp_finsetSum _ fun a _ => (hcm a).mul (hE'L a.1 a.2))
+  rw [show (fun ω => (gateTailErr q P word B b l K kb t s z combined (bk ω) (E ω) (E' ω) : ℝ) ^ 2)
+    = fun ω => (y (W ω) + ∑ a, c (W ω) a * Ef ω (id a)) ^ 2 from funext fun ω => by rw [heq ω]]
+  have hcard : (Fintype.card (Fin N × Fin t) : ℝ) = N * t := by
+    push_cast [Fintype.card_prod, Fintype.card_fin]; ring
+  rw [hcard] at hcore
+  simp only [ε'] at hy2
+  linarith [hcore, hy2]
+
+end GateTail
+
 /-! ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-## REVIEW: results
+## NOT FOR REVIEW: steps of `VarianceSoundness.lean`
+
+The results of `VarianceSoundness.lean` are proved from these, in units of
+`2^-q`. A review reads those instead; Lean checks these.
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ -/
 
 section Results
@@ -955,120 +1123,9 @@ theorem integral_gateTailErr_sq_le [NeZero N] {n word q B b K kb t : ℕ}
         (((torusOf q 1 4).val / 2 : ℕ) : ZMod (2 ^ q)) combined z (bk ω) (E ω) ∂μ = 0) :
     ∫ ω, (gateTailErr q P word B b l K kb t s z combined (bk ω) (E ω) (E' ω) : ℝ) ^ 2 ∂μ ≤
       n * (2 * l * N * (((B / 2 : ℕ) : ℝ) ^ 2 * V) + (1 + N) * ((2 : ℝ) ^ (q - b * l) / 2) ^ 2) +
-        (N * t * (((K / 2 : ℕ) : ℝ) ^ 2 * V') + N * ((2 : ℝ) ^ (q - kb * t) / 2) ^ 2) := by
-  classical
-  let c0 : ZMod (2 ^ q) := ((torusOf q 1 4).val / 2 : ℕ)
-  let W : Ω → (Fin n → Trgsw (ZMod (2 ^ q)) N l) × (Fin n → Fin (2 * l) → Fin N → ℤ) :=
-    fun ω => (bk ω, E ω)
-  have hW : Measurable W := hbk.prodMk hEm
-  let out := fun w : (Fin n → Trgsw (ZMod (2 ^ q)) N l) × (Fin n → Fin (2 * l) → Fin N → ℤ) =>
-    gateBootstrap q P word B l word q (torusOf q 1 4) (gateTestVector q) combined w.1
-  let bs := fun w : (Fin n → Trgsw (ZMod (2 ^ q)) N l) × (Fin n → Fin (2 * l) → Fin N → ℤ) =>
-    (gateBootstrapErr q P word B b l word q (fun j => (s j : ℤ)) c0 combined z w.1 w.2 : ℝ)
-  let κ := fun w : (Fin n → Trgsw (ZMod (2 ^ q)) N l) × (Fin n → Fin (2 * l) → Fin N → ℤ) =>
-    fun i => gateKeySwitchRound q P word B l K kb t combined w.1 i
-  let y := fun w => bs w + -∑ i, (s i : ℝ) * κ w i
-  let c := fun (w : (Fin n → Trgsw (ZMod (2 ^ q)) N l) × (Fin n → Fin (2 * l) → Fin N → ℤ))
-    (a : Fin N × Fin t) => -(keySwitchDigit word q K t
-      (modSwitchTorusTorus word q q ((out w).a a.1).val) a.2 : ℝ)
-  let Ef : Ω → Fin N × Fin t → ℤ := fun ω a => E' ω a.1 a.2
-  have hEf : Measurable Ef := (measurable_of_countable
-    (fun e : Fin N → Fin t → ℤ => fun a : Fin N × Fin t => e a.1 a.2)).comp hE'm
-  have hindF : W ⟂ᵢ[μ] Ef := hind'.comp measurable_id (measurable_of_countable
-    (fun e : Fin N → Fin t → ℤ => fun a : Fin N × Fin t => e a.1 a.2))
-  have heq : ∀ ω, (gateTailErr q P word B b l K kb t s z combined (bk ω) (E ω) (E' ω) : ℝ) =
-      y (W ω) + ∑ a, c (W ω) a * Ef ω (id a) := by
-    intro ω
-    simp only [gateTailErr, keySwitchNoise, keySwitchRound, y, bs, κ, c, Ef, out, W, c0,
-      gateKeySwitchRound, gateTestVector, id, Fintype.sum_prod_type]
-    push_cast
-    simp only [Finset.sum_neg_distrib, neg_mul]
-    ring
-  -- the bootstrap's error
-  have hbr := blindRotateErr_sq_aux (μ := μ) hB hb hl hq P (fun j => (s j : ℤ))
-    (fun j => by have := hs j; rw [abs_le]; constructor <;> omega)
-    (gateTestVector q) (gateAmount (N := N) word q combined) z hz bk E hbk hEm hind hE0 hEE hE2 hEL
-    hρρ hρe n le_rfl ⟨0, NeZero.pos N⟩
-  have hbsω : ∀ ω, bs (W ω) = (blindRotateErr q P word B b l (fun j => (s j : ℤ))
-      (gateTestVector q) (gateAmount (N := N) word q combined) z (bk ω) (E ω) n
-        ⟨0, NeZero.pos N⟩ : ℝ) :=
-    fun ω => rfl
-  obtain ⟨hbsL, hbs2⟩ := hbr
-  -- the key switch's rounding
-  let ε' : ℝ := (2 : ℝ) ^ (q - kb * t) / 2
-  have hκε : ∀ w i, |(κ w i : ℝ)| ≤ ε' := fun w i => by
-    have h := keySwitchDigitRound_abs hK hkb ht hq
-      (modSwitchTorusTorus word q q ((out w).a i).val)
-    have h' : (2 : ℝ) * |(κ w i : ℝ)| ≤ (2 : ℝ) ^ (q - kb * t) := by exact_mod_cast h
-    simp only [ε']; linarith
-  have hκL : ∀ i, MemLp (fun ω => (κ (W ω) i : ℝ)) 2 μ := fun i => memLp_of_abs_le
-    ((measurable_of_countable (fun w => (κ w i : ℝ))).comp hW).aestronglyMeasurable
-      (fun ω => hκε (W ω) i) 2
-  have hsκL : ∀ i, MemLp (fun ω => -((s i : ℝ) * κ (W ω) i)) 2 μ := fun i =>
-    ((hκL i).const_mul _).neg
-  have hyL : MemLp (fun ω => y (W ω)) 2 μ := by
-    have : (fun ω => y (W ω)) = fun ω => bs (W ω) + ∑ i, -((s i : ℝ) * κ (W ω) i) := by
-      funext ω; simp only [y, Finset.sum_neg_distrib]
-    rw [this]
-    exact (hbsL : MemLp (fun ω => bs (W ω)) 2 μ).add (memLp_finsetSum _ fun i _ => hsκL i)
-  have hcb : ∀ w a, |c w a| ≤ ((K / 2 : ℕ) : ℝ) := fun w a => by
-    have h := keySwitchDigit_abs_le hK hkb ht hq
-      (modSwitchTorusTorus word q q ((out w).a a.1).val) a.2
-    change |-((keySwitchDigit word q K t (modSwitchTorusTorus word q q ((out w).a a.1).val)
-      a.2 : ℤ) : ℝ)| ≤ _
-    rw [abs_neg, ← Int.cast_abs]
-    have h' : ((|keySwitchDigit word q K t (modSwitchTorusTorus word q q ((out w).a a.1).val)
-      a.2| : ℤ) : ℝ) ≤ (((K / 2 : ℕ) : ℤ) : ℝ) := Int.cast_le.mpr h
-    rwa [Int.cast_natCast] at h'
-  have hcore := integral_sq_add_noise_le (μ := μ) hW hEf hindF (V := V') (D := ((K / 2 : ℕ) : ℝ))
-    (fun a => hE'0 a.1 a.2) (fun a a' haa => hE'E a.1 a.2 a'.1 a'.2 haa)
-    (fun a => hE'2 a.1 a.2) (fun a => hE'L a.1 a.2) id Function.injective_id y hyL c hcb
-  have hy2 : ∫ ω, y (W ω) ^ 2 ∂μ ≤
-      n * (2 * l * N * (((B / 2 : ℕ) : ℝ) ^ 2 * V) + (1 + N) * ((2 : ℝ) ^ (q - b * l) / 2) ^ 2) +
-        N * ε' ^ 2 := by
-    have e : (fun ω => y (W ω) ^ 2) =
-        fun ω => (bs (W ω) + ∑ i, -((s i : ℝ) * κ (W ω) i)) ^ 2 := by
-      funext ω; simp only [y, Finset.sum_neg_distrib]
-    have hbsL' : MemLp (fun ω => bs (W ω)) 2 μ := hbsL
-    rw [e, integral_sq_add_of_integral_mul_eq_zero hbsL' (memLp_finsetSum _ fun i _ => hsκL i),
-      integral_sq_sum_of_uncorrelated _ _ hsκL]
-    · have h2 : ∑ i, ∫ ω, (-((s i : ℝ) * κ (W ω) i)) ^ 2 ∂μ ≤ ∑ _i : Fin N, ε' ^ 2 := by
-        refine Finset.sum_le_sum fun i _ => integral_sq_le_of_abs_le fun ω => ?_
-        rw [abs_neg, abs_mul]
-        have hs1 : |(s i : ℝ)| ≤ 1 := by
-          rw [Nat.abs_cast]; exact_mod_cast hs i
-        calc |(s i : ℝ)| * |(κ (W ω) i : ℝ)| ≤ 1 * ε' :=
-              mul_le_mul hs1 (hκε _ i) (abs_nonneg _) zero_le_one
-          _ = ε' := one_mul ε'
-      simp only [Finset.sum_const, Finset.card_univ, Fintype.card_fin, nsmul_eq_mul] at h2
-      have hbs2' : ∫ ω, bs (W ω) ^ 2 ∂μ ≤ n * (2 * l * N * (((B / 2 : ℕ) : ℝ) ^ 2 * V) +
-          (1 + N) * ((2 : ℝ) ^ (q - b * l) / 2) ^ 2) := hbs2
-      linarith
-    · intro i _ i' _ hii
-      rw [show (fun ω => -((s i : ℝ) * κ (W ω) i) * -((s i' : ℝ) * κ (W ω) i')) =
-        fun ω => ((s i : ℝ) * s i') * ((κ (W ω) i : ℝ) * κ (W ω) i') by funext ω; ring,
-        integral_const_mul]
-      have := hκκ i i' hii
-      simp only [κ, W] at this ⊢
-      rw [this, mul_zero]
-    · simp only [Finset.mul_sum]
-      rw [integral_finsetSum (f := fun i ω => bs (W ω) * -((s i : ℝ) * κ (W ω) i)) _
-        fun i _ => (hbsL'.integrable_mul (hsκL i) :
-          Integrable (fun ω => bs (W ω) * -((s i : ℝ) * κ (W ω) i)) μ)]
-      refine Finset.sum_eq_zero fun i _ => ?_
-      rw [show (fun ω => bs (W ω) * -((s i : ℝ) * κ (W ω) i)) =
-        fun ω => -(s i : ℝ) * ((κ (W ω) i : ℝ) * bs (W ω)) by funext ω; ring,
-        integral_const_mul]
-      have := hκe i
-      simp only [κ, W, bs] at this ⊢
-      rw [this, mul_zero]
-  rw [show (fun ω => (gateTailErr q P word B b l K kb t s z combined (bk ω) (E ω) (E' ω) : ℝ) ^ 2)
-    = fun ω => (y (W ω) + ∑ a, c (W ω) a * Ef ω (id a)) ^ 2 from funext fun ω => by rw [heq ω]]
-  have hcard : (Fintype.card (Fin N × Fin t) : ℝ) = N * t := by
-    push_cast [Fintype.card_prod, Fintype.card_fin]; ring
-  rw [hcard] at hcore
-  simp only [ε'] at hy2
-  linarith [hcore, hy2]
+        (N * t * (((K / 2 : ℕ) : ℝ) ^ 2 * V') + N * ((2 : ℝ) ^ (q - kb * t) / 2) ^ 2) :=
+  (gateTailErr_sq_aux hB hb hl hq P hK hkb ht s hs z hz combined bk E E' hbk hEm hE'm hind hE0
+    hEE hE2 hEL hind' hE'0 hE'E hE'2 hE'L hρρ hρe hκκ hκe).2
 
 end Results
 

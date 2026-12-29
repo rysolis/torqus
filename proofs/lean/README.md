@@ -43,6 +43,7 @@ flowchart LR
   variance["Variance bounds<br/>Variance.lean"]
   gateinput["Gate input variance<br/>GateInputVariance.lean"]
   policy["VarianceNoisePolicy<br/>VariancePolicy.lean"]
+  sound["VarianceNoisePolicy bounds the errors<br/>VarianceSoundness.lean"]
 
   negacyclic --> schoolbook
   negacyclic --> rotate
@@ -84,9 +85,10 @@ flowchart LR
   modswitch --> gateinput
   variance --> policy
   gateinput --> policy
+  policy --> sound
 
   classDef proved fill:#dcefdc,stroke:#2e7d32,color:#1b1b1b
-  class negacyclic,schoolbook,rotate,gadget,phase,extract,modswitch,trgsw,bk,contract,ep,epbound,cmux,br,gb,ks,gates,variance,gateinput,policy proved
+  class negacyclic,schoolbook,rotate,gadget,phase,extract,modswitch,trgsw,bk,contract,ep,epbound,cmux,br,gb,ks,gates,variance,gateinput,policy,sound proved
 ```
 
 The proved results, with the C++ each model mirrors:
@@ -130,6 +132,45 @@ with the results that use them.
 
 The bounded results in the table above follow from these.
 
+The variance results a review reads are in
+[`VarianceSoundness.lean`](TorqusProofs/VarianceSoundness.lean), one theorem
+per operation. Each says that, under the hypotheses below, the output's phase
+is its message plus an error, and that each coefficient of that error, as a
+fraction of the Torus, has second moment at most what `VarianceNoisePolicy`
+([`variance_noise.hpp`](../../include/tfhe/utility/analysis/variance_noise.hpp))
+computes. The first half proves that the error named is the output's error,
+and the bound is the model of the C++ function, so neither needs checking by
+hand: what is left to review is the hypotheses and the C++ models in
+`VariancePolicy.lean`. `μ[f]` is the expectation of `f`, `ω` an outcome of the
+random keys, and `μm` the message of a TRGSW (`μ` is the measure).
+
+| Hypothesis | Says |
+| --- | --- |
+| `GadgetParams word q B b l` | `B = 2^b`, `b ≥ 1`, `b * l ≤ q ≤ word` |
+| `HasError s c m e` | the phase of `c` under `s` is `m + e` |
+| `IsTrgsw b s μm E bk` | `bk` is a TRGSW of `μm` under `s` with rows' noise `E`, as `trgsw::encrypt` makes |
+| `KeyNoise μ q E V` | each coefficient of `E` has mean 0, any two are uncorrelated, and each has `μ[(E / 2^q)^2] ≤ V` |
+| `SecondMomentLe μ q X v` | `μ[(X / 2^q)^2] ≤ v`, with `X` square integrable (Lean's integral of a function that is not is 0, so without it the bound would say nothing) |
+| `Uncorrelated μ X Y` | `μ[X * Y] = 0` |
+| `IndependenceHeuristic μ ρ X` | the rounding errors `ρ` are pairwise uncorrelated and each uncorrelated with `X` (Chillotti et al., Assumption 3.11) |
+| `A ⟂ᵢ[μ] E` | `A` and `E` are independent |
+
+With `σ²` the second moment of each coefficient of the output's error, as a
+fraction of the Torus, `V` and `V'` the bounds of the bootstrap key's and the
+key-switching key's noise, and `ϑ(V) = 2 l N (B / 2)^2 V + (1 + N) ε^2`,
+`ε = 2^-(b l + 1)` (`cmux_vartheta`):
+
+| Theorem | Output | `σ²` at most | C++ | Chillotti et al. |
+| --- | --- | --- | --- | --- |
+| `add_variance`, `sub_variance` | message `m1 ± m2`, error `e1 ± e2` | `v1 + v2` | `VarianceNoisePolicy<Add>`, `<Sub>` | none |
+| `externalProduct_variance` | message `μm * m`, error `externalProductErr` | `v + ϑ(V)` | `VarianceNoisePolicy<ExternalProduct>` | Corollary 3.14 |
+| `cmux_variance` | the message `μm` selects, error `cmuxErr` | `max(v0, v1) + ϑ(V)` | `VarianceNoisePolicy<CMux>` | Lemma 3.16 |
+| `blindRotate_variance` | message `X^((2N - b) % 2N + ∑ a_i z_i)` times `tv`'s phase, error `blindRotateErr` | `n ϑ(V)` | `VarianceNoisePolicy<BlindRotate>::from_key_variance` | Theorem 4.3 |
+| `gateOutput_variance` | the gate's error `gateTailErr` | `n ϑ(V) + N t (K / 2)^2 V' + N ε'^2`, `ε' = 2^-(kb t + 1)` | `gate_output_variance` | Theorems 6.2 and 4.1 |
+| `gateInput_variance` | the error `GateBootstrap` rotates by | `a1^2 v1 + a2^2 v2 + (n + 1) (1 / (4N))^2` | `gate_bootstrap_input_variance` | Section 6.1, Algorithm 9 |
+
+The files below hold the steps of these, which a review need not read.
+
 [`Variance.lean`](TorqusProofs/Variance.lean) takes the keys' noise as random
 variables (Mathlib's `ProbabilityTheory`) and bounds the second moment of
 these errors by the average-case formulas of
@@ -168,6 +209,8 @@ needs to check:
   Lean checks them; they need not be read.
 - **REVIEW: results**: the theorems. Read each statement up to `:= by`; the
   proof after it need not be read.
+- **NOT FOR REVIEW: steps of `VarianceSoundness.lean`**: the variance bounds
+  in units of `2^-q`, which that file's results are proved from.
 
 A result's statement mentions only definitions under a REVIEW banner, so a
 review that checks those definitions and the statements covers everything.
@@ -204,10 +247,10 @@ what in the C++ makes each one hold: a concept or `requires` clause, a
 | `SampleExtract`'s `p` is below `N`; the model takes `p` in `Fin N`. | `sampleExtract` | exception: `std::out_of_range` |
 | Index arithmetic does not overflow `size_t`: `i + j` in the schoolbook product, `i + 2N - m'` in `rotate` and `N + p - i` in `SampleExtract`, with `N` a ring dimension. | `schoolbookAccumulate`, `rotate`, `sampleExtract` | nothing: review |
 | `rotate`'s `uint32_t m` and the model's natural number `m` agree, as only `m % (2N)` is used. | `rotate`, `trlweRotate` | nothing: review |
-| Each round's bootstrap-key noise is independent of the rounds before it, the key-switching key's of the bootstrap key's, and each key's noise coefficients have mean 0, are pairwise uncorrelated and have second moment at most `V` (or `V'`). `gaussian_noise` ([`randomize.hpp`](../../include/algebra/utility/randomize.hpp)) draws each coefficient afresh and rounds it to `2^-q`; `VarianceNoisePolicy` takes `V` as `alpha^2`, leaving out that rounding's at most `2^-2q / 4`. | `integral_extProdErr_sq_le`, `integral_externalProductErr_sq_le`, `integral_cmuxErr_sq_le`: `hind`, `hE0`, `hEE`, `hE2`; `integral_blindRotateErr_sq_le`, `integral_gateTailErr_sq_le`: `hind`, `hE0`, `hEE`, `hE2`, `hind'`, `hE'0`, `hE'E`, `hE'2` | nothing: review; the samples' independence rests on the random engine |
-| The Independence Heuristic (Chillotti et al., Assumption 3.11): the rounding errors of each round's gadget decomposition are pairwise uncorrelated and uncorrelated with the error so far, and so are the key switch's with `GateBootstrap`'s error. They are determined by the noise before them, so this is not proved. | `integral_extProdErr_sq_le`: `hρρ`, `hρy`; `integral_externalProductErr_sq_le`, `integral_cmuxErr_sq_le`: `hρρ`, `hρe`; `integral_blindRotateErr_sq_le`, `integral_gateTailErr_sq_le`: `hρρ`, `hρe`, `hκκ`, `hκe` | nothing: a heuristic, as in the paper |
-| The two inputs of `Add` and `Sub` have uncorrelated errors. They may be earlier results under the same keys, so this is not proved; `VarianceNoisePolicy<Add>` and `<Sub>` add the variances as if it held. | `integral_trlweAddErr_sq_le`, `integral_trlweSubErr_sq_le`: `he12` | nothing: an assumption on the inputs |
-| A gate's two inputs' errors are uncorrelated, and `mod_switch<2N>`'s rounding errors of the gate's sum of them are pairwise uncorrelated and uncorrelated with both inputs' errors. The inputs are earlier gates' outputs, often under the same keys, and the rounding errors are determined by them, so this is not proved; `gate_bootstrap_input_variance` adds the variances as if it held. | `integral_gateInput_sq_le`: `he12`, `hρρ`, `hρe1`, `hρe2` | nothing: a heuristic, as in the paper |
+| Each round's bootstrap-key noise is independent of the rounds before it, the key-switching key's of the bootstrap key's, and each key's noise coefficients have mean 0, are pairwise uncorrelated and have second moment at most `V` (or `V'`). `gaussian_noise` ([`randomize.hpp`](../../include/algebra/utility/randomize.hpp)) draws each coefficient afresh and rounds it to `2^-q`; `VarianceNoisePolicy` takes `V` as `alpha^2`, leaving out that rounding's at most `2^-2q / 4`. | `externalProduct_variance`, `cmux_variance`, `blindRotate_variance`: `hE` (`KeyNoise`), `hind`; `gateOutput_variance`: `hE`, `hind`, `hE'`, `hind'` | nothing: review; the samples' independence rests on the random engine |
+| The Independence Heuristic (Chillotti et al., Assumption 3.11): the rounding errors of each round's gadget decomposition are pairwise uncorrelated and uncorrelated with the error so far, and so are the key switch's with `GateBootstrap`'s error. They are determined by the noise before them, so this is not proved. | `externalProduct_variance`, `cmux_variance`, `blindRotate_variance`: `hH` (`IndependenceHeuristic`); `gateOutput_variance`: `hH`, `hH'` | nothing: a heuristic, as in the paper |
+| The two inputs of `Add` and `Sub` have uncorrelated errors. They may be earlier results under the same keys, so this is not proved; `VarianceNoisePolicy<Add>` and `<Sub>` add the variances as if it held. | `add_variance`, `sub_variance`: `h12` | nothing: an assumption on the inputs |
+| A gate's two inputs' errors are uncorrelated, and `mod_switch<2N>`'s rounding errors of the gate's sum of them are pairwise uncorrelated and uncorrelated with both inputs' errors. The inputs are earlier gates' outputs, often under the same keys, and the rounding errors are determined by them, so this is not proved; `gate_bootstrap_input_variance` adds the variances as if it held. | `gateInput_variance`: `h12`, `hH1`, `hH2` | nothing: a heuristic, as in the paper |
 | `VarianceNoisePolicy`'s `double` arithmetic computes the real numbers it stands for: its rounding is not modeled, `std::ldexp(1.0, -k)` is `2^-k`, and `uint32_t` products such as `N * t` do not wrap. | `gadgetEps`, `cmuxVartheta`, `blindRotateVariance`, `keySwitchEps`, `keySwitchModSwitchVariance`, `keySwitchVariance`, `gateOutputVariance`, `gateModswitchVariance`, `gateBootstrapInputVariance` | nothing: review; `double`'s rounding error is relative, about `2^-53` per operation |
 | Lean's kernel and Mathlib are sound, at the versions pinned in [`lean-toolchain`](lean-toolchain) and [`lake-manifest.json`](lake-manifest.json). | all | not a C++ matter |
 

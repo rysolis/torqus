@@ -20,3 +20,4 @@ public import TorqusProofs.BootstrapKey
 public import TorqusProofs.Variance
 public import TorqusProofs.GateInputVariance
 public import TorqusProofs.VariancePolicy
+public import TorqusProofs.VarianceSoundness

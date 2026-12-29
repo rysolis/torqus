@@ -128,7 +128,7 @@ private theorem integral_sq_add_round_le {X : Ω → ℝ} (hX : MemLp X 2 μ)
 rounding errors `ρ` of `c` uncorrelated with each other, `e1` and `e2`, and
 `e1` and `e2` uncorrelated: square integrable, second moment at most
 `a1^2 v1 + a2^2 v2 + (1 + n) ε^2`. -/
-private theorem gateInput_sq_aux {N word q m : ℕ} (hq : q ≤ word) (hw : word ≤ 64)
+theorem gateInput_sq_aux {N word q m : ℕ} (hq : q ≤ word) (hw : word ≤ 64)
     (hM : 2 * N = 2 ^ m) (hmq : m < q) (z : Fin n → ℕ) (hz : ∀ i, z i ≤ 1)
     (c : Ω → Tlwe (ZMod (2 ^ q)) n) (hcm : Measurable c) (a1 a2 : ℤ) (e1 e2 : Ω → ℤ)
     (he1L : MemLp (fun ω => (e1 ω : ℝ)) 2 μ) (he2L : MemLp (fun ω => (e2 ω : ℝ)) 2 μ)
@@ -194,7 +194,10 @@ private theorem gateInput_sq_aux {N word q m : ℕ} (hq : q ≤ word) (hw : word
 end Proofs
 
 /-! ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-## REVIEW: results
+## NOT FOR REVIEW: steps of `VarianceSoundness.lean`
+
+The results of `VarianceSoundness.lean` are proved from these, in units of
+`2^-q`. A review reads those instead; Lean checks these.
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ -/
 
 /-- `gate_bootstrap_input_variance`: a gate's sum `c` of its inputs, of errors
