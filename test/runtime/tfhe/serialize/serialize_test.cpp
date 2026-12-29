@@ -12,7 +12,6 @@
 
 #include "tfhe/decryptor.hpp"
 #include "tfhe/encryptor.hpp"
-#include "tfhe/feature.hpp"
 #include "tfhe/key_generation.hpp"
 #include "tfhe/operation/bootstrap/gate_bootstrap.hpp"
 #include "tfhe/params.hpp"
@@ -92,7 +91,7 @@ TYPED_TEST(SerializeRoundtripTest, Tlwe) {
   using Torus = typename Lwe::torus_type;
 
   SecretKey<Lwe> secret_key(this->eng_);
-  Encryptor<SecretKey<Lwe>, RandomGenerator<std::mt19937>, Tracking> encryptor(
+  Encryptor<SecretKey<Lwe>, RandomGenerator<std::mt19937>> encryptor(
       secret_key, this->eng_);
   TLWE<Torus, Lwe::n> ct = encryptor.encrypt(Torus(1u, 2u));
 
@@ -106,8 +105,7 @@ TYPED_TEST(SerializeRoundtripTest, PublicKey) {
   using Torus = typename Lwe::torus_type;
 
   SecretKey<Lwe> secret_key(this->eng_);
-  auto pk =
-      generate_public_key<Torus, 2 * Lwe::n, Tracking>(secret_key, this->eng_);
+  auto pk = generate_public_key<Torus, 2 * Lwe::n>(secret_key, this->eng_);
 
   auto bytes = serialize::to_bytes(pk);
   auto back = serialize::from_bytes<decltype(pk)>(bytes);
@@ -124,13 +122,13 @@ TYPED_TEST(SerializeRoundtripTest, BootstrapKeyAndKeySwitchKey) {
   SecretKey<Lwe> lwe_key(this->eng_);
   RlweKey rlwe_key(this->eng_);
 
-  auto bk = generate_bootstrap_key<Lwe, Rlwe, Decomp, Tracking>(
-      lwe_key, rlwe_key, this->eng_);
+  auto bk =
+      generate_bootstrap_key<Lwe, Rlwe, Decomp>(lwe_key, rlwe_key, this->eng_);
   auto bk_bytes = serialize::to_bytes(bk);
   auto bk_back = serialize::from_bytes<decltype(bk)>(bk_bytes);
   EXPECT_EQ(bk_bytes, serialize::to_bytes(bk_back));
 
-  auto ksk = generate_key_switch_key<ExtractedLwe<Rlwe>, Lwe, Kst, Tracking>(
+  auto ksk = generate_key_switch_key<ExtractedLwe<Rlwe>, Lwe, Kst>(
       rlwe_key, lwe_key, this->eng_);
   auto ksk_bytes = serialize::to_bytes(ksk);
   auto ksk_back = serialize::from_bytes<decltype(ksk)>(ksk_bytes);
@@ -181,7 +179,7 @@ TYPED_TEST(SerializeRoundtripTest, StreamRoundtrip) {
   using Torus = typename Lwe::torus_type;
 
   SecretKey<Lwe> secret_key(this->eng_);
-  Encryptor<SecretKey<Lwe>, RandomGenerator<std::mt19937>, Tracking> encryptor(
+  Encryptor<SecretKey<Lwe>, RandomGenerator<std::mt19937>> encryptor(
       secret_key, this->eng_);
   TLWE<Torus, Lwe::n> ct = encryptor.encrypt(Torus(1u, 2u));
 
@@ -201,7 +199,7 @@ TYPED_TEST(SerializeRoundtripTest, StreamRoundtripViaFile) {
   using Torus = typename Lwe::torus_type;
 
   SecretKey<Lwe> secret_key(this->eng_);
-  Encryptor<SecretKey<Lwe>, RandomGenerator<std::mt19937>, Tracking> encryptor(
+  Encryptor<SecretKey<Lwe>, RandomGenerator<std::mt19937>> encryptor(
       secret_key, this->eng_);
   TLWE<Torus, Lwe::n> ct = encryptor.encrypt(Torus(1u, 2u));
 
@@ -292,25 +290,24 @@ TYPED_TEST(SerializeRoundtripTest, SerializedSizeMatchesEncoding) {
   using RlweKey = SecretKey<ParamsPack<Rlwe, Decomp>>;
 
   SecretKey<Lwe> lwe_key(this->eng_);
-  Encryptor<SecretKey<Lwe>, RandomGenerator<std::mt19937>, Tracking>
-      lwe_encryptor(lwe_key, this->eng_);
+  Encryptor<SecretKey<Lwe>, RandomGenerator<std::mt19937>> lwe_encryptor(
+      lwe_key, this->eng_);
   RlweKey rlwe_key(this->eng_);
 
   auto ct = lwe_encryptor.encrypt(Torus(1u, 2u));
   EXPECT_EQ(serialize::to_bytes(ct).size(),
             serialize::serialized_size<decltype(ct)>());
 
-  auto pk =
-      generate_public_key<Torus, 2 * Lwe::n, Tracking>(lwe_key, this->eng_);
+  auto pk = generate_public_key<Torus, 2 * Lwe::n>(lwe_key, this->eng_);
   EXPECT_EQ(serialize::to_bytes(pk).size(),
             serialize::serialized_size<decltype(pk)>());
 
-  auto bk = generate_bootstrap_key<Lwe, Rlwe, Decomp, Tracking>(
-      lwe_key, rlwe_key, this->eng_);
+  auto bk =
+      generate_bootstrap_key<Lwe, Rlwe, Decomp>(lwe_key, rlwe_key, this->eng_);
   EXPECT_EQ(serialize::to_bytes(bk).size(),
             serialize::serialized_size<decltype(bk)>());
 
-  auto ksk = generate_key_switch_key<ExtractedLwe<Rlwe>, Lwe, Kst, Tracking>(
+  auto ksk = generate_key_switch_key<ExtractedLwe<Rlwe>, Lwe, Kst>(
       rlwe_key, lwe_key, this->eng_);
   EXPECT_EQ(serialize::to_bytes(ksk).size(),
             serialize::serialized_size<decltype(ksk)>());
@@ -357,7 +354,7 @@ TYPED_TEST(SerializeRoundtripTest, StdVectorOfCiphertexts) {
   using Torus = typename Lwe::torus_type;
 
   SecretKey<Lwe> secret_key(this->eng_);
-  Encryptor<SecretKey<Lwe>, RandomGenerator<std::mt19937>, Tracking> encryptor(
+  Encryptor<SecretKey<Lwe>, RandomGenerator<std::mt19937>> encryptor(
       secret_key, this->eng_);
   std::vector<TLWE<Torus, Lwe::n>> cts;
   cts.reserve(3);
@@ -468,7 +465,7 @@ TYPED_TEST(SerializeRoundtripTest, EnvelopeRoundtrip) {
   using Torus = typename Lwe::torus_type;
 
   SecretKey<Lwe> secret_key(this->eng_);
-  Encryptor<SecretKey<Lwe>, RandomGenerator<std::mt19937>, Tracking> encryptor(
+  Encryptor<SecretKey<Lwe>, RandomGenerator<std::mt19937>> encryptor(
       secret_key, this->eng_);
   Decryptor<Lwe> decryptor(secret_key);
   auto ct = encryptor.encrypt(Torus(1u, 2u));

@@ -9,7 +9,6 @@
 
 #include "tfhe/decryptor.hpp"
 #include "tfhe/encryptor.hpp"
-#include "tfhe/feature.hpp"
 #include "tfhe/key_generation.hpp"
 #include "tfhe/params.hpp"
 #include "tfhe/secret_key.hpp"
@@ -20,7 +19,7 @@ namespace {
 using Lwe = lwe_params<tlwe_core_params<ModTorus<16>, 4>>;
 using Torus = Lwe::torus_type;
 using Engine = RandomGenerator<std::mt19937>;
-using LweEncryptor = Encryptor<SecretKey<Lwe>, Engine, Tracking>;
+using LweEncryptor = Encryptor<SecretKey<Lwe>, Engine>;
 
 }  // namespace
 
@@ -51,8 +50,7 @@ TYPED_TEST(TransportTest, CiphertextRoundtrip) {
 
 TYPED_TEST(TransportTest, PublicKeyRoundtrip) {
   SecretKey<Lwe> secret_key(this->eng_);
-  auto pk =
-      generate_public_key<Torus, 2 * Lwe::n, Tracking>(secret_key, this->eng_);
+  auto pk = generate_public_key<Torus, 2 * Lwe::n>(secret_key, this->eng_);
   using Pk = decltype(pk);
 
   Pk back = TypeParam::template receive<Pk>(TypeParam::send(pk));

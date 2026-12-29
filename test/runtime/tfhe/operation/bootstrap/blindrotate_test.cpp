@@ -19,15 +19,15 @@
 
 #include "tfhe/decryptor.hpp"
 #include "tfhe/encryptor.hpp"
-#include "tfhe/feature.hpp"
 #include "tfhe/key_generation.hpp"
-#include "tfhe/operation/tracked.hpp"
 #include "tfhe/params.hpp"
 #include "tfhe/secret_key.hpp"
 #include "tfhe/structure/ciphertext/trgsw.hpp"
 #include "tfhe/structure/ciphertext/trlwe.hpp"
 #include "tfhe/utility/random_generator.hpp"
 #include "tfhe/utility/testvector.hpp"
+
+#include "support/tracking.hpp"
 
 namespace blindrotate_test {
 
@@ -89,7 +89,7 @@ class BlindRotateFixture : public ::testing::Test {
     SecretKey<Lwe> lwe_key(eng_);
 
     // Prepare Bootstrapkey
-    BK_ = generate_bootstrap_key<Lwe, Rlwe, Decomp, Tracking>(lwe_key,
+    BK_ = tracking::generate_bootstrap_key<Lwe, Rlwe, Decomp>(lwe_key,
                                                               rlwe_key_, eng_);
 
     // Prepare Vector<ModInt<M>, n + 1> phase_ct;
@@ -158,9 +158,9 @@ TYPED_TEST(BlindRotateCorrectnessTest, VerifyCorrectness) {
     // ==================================
     // Act
     // ==================================
-    TRLWE<rTorus, N> res_ct = tfhe::operation::Tracked<
-        tfhe::bootstrap::BlindRotate<Lwe, Rlwe, Decomp>,
-        Tracking>::exec(tv, phase_ct, this->BK_);
+    TRLWE<rTorus, N> res_ct =
+        Tracked<tfhe::bootstrap::BlindRotate<Lwe, Rlwe, Decomp>,
+                Tracking>::exec(tv, phase_ct, this->BK_);
     // ==================================
     // Assert
     // ==================================
@@ -178,7 +178,7 @@ TYPED_TEST(BlindRotateCorrectnessTest, VerifyCorrectness) {
     // stddev, alongside the worst-case NoisePolicy check below --
     // res_ct's error is an N-coefficient polynomial, so
     // confidence_threshold(res_ct, N); see gate_bootstrap_test.cpp and
-    // noise_tracker_interface.hpp for the full rationale.
+    // support/tracking.hpp for the full rationale.
     double variance_threshold =
         get_variance_tracker_if()->confidence_threshold(res_ct, N);
 

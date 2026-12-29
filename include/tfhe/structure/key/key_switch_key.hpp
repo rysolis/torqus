@@ -27,8 +27,6 @@ class KeySwitchKey {
     return ks_[idx];
   }
 
-  const void* identity() const noexcept { return ks_[0][0].identity(); }
-
  private:
   // TLWE isn't a numeric primitive Vector<T,Size> is built for -- see
   // trgsw.hpp's own comment.

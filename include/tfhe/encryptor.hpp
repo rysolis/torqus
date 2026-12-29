@@ -14,11 +14,9 @@
 #include "tfhe/cipher/dial.hpp"
 #include "tfhe/cryptor.hpp"
 #include "tfhe/cryptor/traits.hpp"
-#include "tfhe/feature.hpp"
 #include "tfhe/params.hpp"
 #include "tfhe/secret_key.hpp"
 #include "tfhe/structure/key/public_key.hpp"
-#include "tfhe/utility/analysis/tracker_if.hpp"
 
 // Encryptor encrypts under a key, drawing its randomness from Engine. Key is
 // a SecretKey or a PublicKey; both take the same encrypt() calls, and only a
@@ -26,12 +24,12 @@
 //
 //   Encryptor encryptor(secret_key, eng);
 //   Cipher<Lwe> ct = encryptor.encrypt(Dial<4>(true));
-template <typename Key, typename Engine, typename... Feature>
+template <typename Key, typename Engine>
 class Encryptor;
 
-template <typename Params, typename Engine, typename... Feature>
+template <typename Params, typename Engine>
   requires std::uniform_random_bit_generator<Engine>
-class Encryptor<SecretKey<Params>, Engine, Feature...> {
+class Encryptor<SecretKey<Params>, Engine> {
  private:
   using cryptor_type = Cryptor<Params, Engine>;
 
@@ -43,17 +41,7 @@ class Encryptor<SecretKey<Params>, Engine, Feature...> {
 
   template <typename Plaintext>
   ciphertext_t<cryptor_type, Plaintext> encrypt(const Plaintext& pt) {
-    ciphertext_t<cryptor_type, Plaintext> res = cryptor_.encrypt(pt);
-    if constexpr ((std::same_as<Tracking, Feature> || ...)) {
-      get_noise_tracker_if()->update(res, fresh_noise_bound<Params>());
-      // The real variance behind that same worst-case bound (alpha^2, not
-      // the 6-sigma-tail-cutoff bound above it) -- see
-      // tfhe/utility/analysis/variance_noise.hpp's VarianceNoisePolicy, the
-      // one intended reader.
-      get_variance_tracker_if()->update(
-          res, alpha_of<Params>::value * alpha_of<Params>::value);
-    }
-    return res;
+    return cryptor_.encrypt(pt);
   }
 
   // Encrypts the Torus value at dial's tick (see tfhe/cipher/dial.hpp). Only
@@ -72,10 +60,9 @@ class Encryptor<SecretKey<Params>, Engine, Feature...> {
 // of zero) with the message folded into the phase. A TRGSW message needs a
 // gadget-scaled fold instead -- see trgsw::public_encrypt
 // (cryptor/detail/trgsw_cryptor.hpp).
-template <typename Ciphertext, uint32_t PkSamples, typename Engine,
-          typename... Feature>
+template <typename Ciphertext, uint32_t PkSamples, typename Engine>
   requires std::uniform_random_bit_generator<Engine>
-class Encryptor<PublicKey<Ciphertext, PkSamples>, Engine, Feature...> {
+class Encryptor<PublicKey<Ciphertext, PkSamples>, Engine> {
  public:
   using key_type = PublicKey<Ciphertext, PkSamples>;
 

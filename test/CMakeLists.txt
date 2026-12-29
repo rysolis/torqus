@@ -1,9 +1,9 @@
 find_package(GTest REQUIRED)
 
 # Boost.Rational + Boost.Multiprecision (header-only) back the exact-rational
-# noise bound computation in tfhe/utility/analysis/exact_bound.hpp, which is
-# only pulled in via tfhe/operation/tracked.hpp -- included by the runtime
-# tests below, not by any production/wasm code path.
+# noise bound computation in tfhe/utility/analysis/exact_bound.hpp, which
+# tfhe/utility/analysis/noise.hpp includes; the runtime tests reach it through
+# support/tracking.hpp.
 find_package(Boost REQUIRED)
 
 # --------------------------------------------

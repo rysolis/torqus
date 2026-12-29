@@ -10,15 +10,15 @@
 
 #include "tfhe/decryptor.hpp"
 #include "tfhe/encryptor.hpp"
-#include "tfhe/feature.hpp"
 #include "tfhe/key_generation.hpp"
-#include "tfhe/operation/tracked.hpp"
 #include "tfhe/params.hpp"
 #include "tfhe/secret_key.hpp"
 #include "tfhe/structure/ciphertext/tlwe.hpp"
 #include "tfhe/structure/gadget/gadget_repr.hpp"
 #include "tfhe/structure/key/key_switch_key.hpp"
 #include "tfhe/utility/random_generator.hpp"
+
+#include "support/tracking.hpp"
 
 namespace key_switch_test {
 
@@ -81,7 +81,7 @@ class KeySwitchFixture : public ::testing::Test {
   RandomGenerator<std::mt19937> eng_{1};
 
   SecretKey<SrcLwe> src_lwe_key_{eng_};
-  Encryptor<SecretKey<SrcLwe>, RandomGenerator<std::mt19937>, Tracking>
+  TrackingEncryptor<SecretKey<SrcLwe>, RandomGenerator<std::mt19937>>
       src_lwe_encryptor_{src_lwe_key_, eng_};
 
   SecretKey<DstLwe> dst_lwe_key_{eng_};
@@ -90,7 +90,7 @@ class KeySwitchFixture : public ::testing::Test {
 
   void SetUp() override {
     // Prepare Key Switch Key
-    KSK_ = generate_key_switch_key<SrcLwe, DstLwe, Kst, Tracking>(
+    KSK_ = tracking::generate_key_switch_key<SrcLwe, DstLwe, Kst>(
         src_lwe_key_, dst_lwe_key_, eng_);
   }
 };
@@ -139,8 +139,8 @@ TYPED_TEST(KeySwitchCorrectnessTest, VerifyCorrectness) {
     // // Act
     // // ==================================
     TLWE<Torus, n> res_ct =
-        tfhe::operation::Tracked<tfhe::leveled::KeySwitch<SrcLwe, DstLwe, Kst>,
-                                 Tracking>::exec(tlwe, this->KSK_);
+        Tracked<tfhe::leveled::KeySwitch<SrcLwe, DstLwe, Kst>, Tracking>::exec(
+            tlwe, this->KSK_);
     // ==================================
     // Assert
     // ==================================
@@ -156,7 +156,7 @@ TYPED_TEST(KeySwitchCorrectnessTest, VerifyCorrectness) {
     // 99% two-sided normal threshold on VarianceNoisePolicy's predicted
     // stddev, alongside the worst-case NoisePolicy check below -- res_ct's
     // error is a single scalar, so confidence_threshold(res_ct, 1); see
-    // gate_bootstrap_test.cpp and noise_tracker_interface.hpp for the full
+    // gate_bootstrap_test.cpp and support/tracking.hpp for the full
     // rationale.
     double variance_threshold =
         get_variance_tracker_if()->confidence_threshold(res_ct, 1);

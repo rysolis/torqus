@@ -44,8 +44,9 @@ encryptions (variance 2⁻³²) are far below it.
 
 `VarianceNoisePolicy<Op>`
 ([`variance_noise.hpp`](https://github.com/rysolis/torqus/blob/main/include/tfhe/utility/analysis/variance_noise.hpp))
-implements one formula per operation; with the `Tracking` feature,
-`Encryptor`, the key generation functions and `operation::Tracked` record the result for every ciphertext.
+implements one formula per operation: `compute` takes the variances of the
+operation's noisy inputs (ciphertexts, or the key for `BlindRotate`,
+`GateBootstrap` and `KeySwitch`) and returns the output's.
 
 | Step | Variance added | Source |
 | --- | --- | --- |
@@ -105,7 +106,6 @@ example 2⁻⁶⁴ or 2⁻¹²⁸).
 | --- | --- |
 | `steady_state_gate_log2_failure_probability<Gate, Kst>()` | the circuit-wide rate, from the parameter sets |
 | `gate_log2_failure_probability<Gate>(var1, var2)` | the rate for given input variances |
-| `tracked_gate_log2_failure_probability<Gate>(ct1, ct2)` | the rate from the variances tracked for two ciphertexts |
 | `gate_output_variance<Lwe, Rlwe, Decomp, Kst>()` | the gate output variance |
 | `modswitch_variance<Lwe, Rlwe>()` | the modulus-switch term |
 | `log2_failure_probability(variance, margin)` | the formula above, using erfc's asymptotic expansion where erfc underflows |
@@ -175,7 +175,7 @@ The operation tests (`gate_bootstrap_test.cpp`, `key_switch_test.cpp`,
 ([`noise.hpp`](https://github.com/rysolis/torqus/blob/main/include/tfhe/utility/analysis/noise.hpp))
 and a single-sample 99% threshold from the predicted variance,
 `confidence_threshold`
-([`noise_tracker_interface.hpp`](https://github.com/rysolis/torqus/blob/main/include/tfhe/utility/analysis/tracker/noise_tracker_interface.hpp)):
+([`test/support/tracking.hpp`](https://github.com/rysolis/torqus/blob/main/test/support/tracking.hpp)):
 the sub-Gaussian tail bound P(|X| > t) ≤ 2·exp(-t²/(2σ²)) with a union
 bound over the coefficients. They catch a broken operation or formula,
 not a parameter set that is too weak.

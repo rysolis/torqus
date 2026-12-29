@@ -58,10 +58,6 @@ class TLWE {
 
   constexpr uint32_t dimension() const noexcept { return n; }
 
-  const void* identity() const noexcept {
-    return static_cast<const void*>(a_.data());
-  }
-
   friend std::ostream& operator<<(std::ostream& os, const TLWE& tlwe) {
     os << "TLWE(a: ";
     for (size_t i = 0; i < n; ++i) {

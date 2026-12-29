@@ -6,7 +6,6 @@
 
 #include <algorithm>
 #include <bit>
-#include <boost/math/distributions/normal.hpp>
 #include <cmath>
 #include <limits>
 #include <numbers>
@@ -15,7 +14,6 @@
 #include "tfhe/gate.hpp"
 #include "tfhe/operation.hpp"
 #include "tfhe/params.hpp"
-#include "tfhe/utility/analysis/tracker_if.hpp"
 
 // Variance-based ("average-case") noise analysis, alongside noise.hpp's
 // worst-case NoisePolicy. Every formula is the average-case
@@ -27,9 +25,10 @@
 // bounds on the variance under the Independence Heuristic (Assumption
 // 3.11), not exact predictions.
 //
-// Tracker arguments carry variances (Var(Err(ct))); key variances are read
-// from get_key_variance_tracker_if(). Encryptor/key generation/Tracked register
-// both automatically under the Tracking feature.
+// VarianceNoisePolicy<Op>::compute gives a bound on Var(Err) of Op's output,
+// on the Torus, from Var(Err) of each of Op's noisy inputs: its ciphertexts
+// and keys, in the order Op takes them. Inputs that carry no noise (a test
+// vector, a rotation amount, mu) are not arguments.
 template <typename Op>
 struct VarianceNoisePolicy;
 
@@ -37,10 +36,8 @@ template <trlwe_concept Params>
 struct VarianceNoisePolicy<tfhe::leveled::Add<Params>> {
   static constexpr uint32_t N = Params::N;
 
-  template <typename Tracker, torus_concept Torus>
-  static double compute(const Tracker* tracker, const TRLWE<Torus, N>& lhs,
-                        const TRLWE<Torus, N>& rhs) {
-    return tracker->get(lhs) + tracker->get(rhs);
+  static double compute(double lhs_variance, double rhs_variance) {
+    return lhs_variance + rhs_variance;
   }
 };
 
@@ -48,10 +45,8 @@ template <trlwe_concept Params>
 struct VarianceNoisePolicy<tfhe::leveled::Sub<Params>> {
   static constexpr uint32_t N = Params::N;
 
-  template <typename Tracker, torus_concept Torus>
-  static double compute(const Tracker* tracker, const TRLWE<Torus, N>& lhs,
-                        const TRLWE<Torus, N>& rhs) {
-    return tracker->get(lhs) + tracker->get(rhs);
+  static double compute(double lhs_variance, double rhs_variance) {
+    return lhs_variance + rhs_variance;
   }
 };
 
@@ -93,11 +88,10 @@ struct VarianceNoisePolicy<tfhe::bootstrap::ExternalProduct<Rlwe, Decomp>> {
   static constexpr uint32_t B = Decomp::B;
   static constexpr uint32_t l = Decomp::l;
 
-  template <typename Tracker, torus_concept Torus>
-  static double compute(const Tracker* tracker, const TRGSW<Torus, N, l>& lhs,
-                        const TRLWE<Torus, N>& rhs) {
-    return variance_noise_detail::cmux_vartheta<N, B, l>(tracker->get(lhs)) +
-           tracker->get(rhs);
+  // lhs is the TRGSW, rhs the TRLWE.
+  static double compute(double lhs_variance, double rhs_variance) {
+    return variance_noise_detail::cmux_vartheta<N, B, l>(lhs_variance) +
+           rhs_variance;
   }
 };
 
@@ -111,14 +105,10 @@ struct VarianceNoisePolicy<tfhe::bootstrap::CMux<Rlwe, Decomp, ExtProd>> {
   static constexpr uint32_t B = Decomp::B;
   static constexpr uint32_t l = Decomp::l;
 
-  template <typename Tracker, torus_concept Torus>
-  static double compute(const Tracker* tracker,
-                        const TRGSW<Torus, N, l>& selector,
-                        const TRLWE<Torus, N>& lhs,
-                        const TRLWE<Torus, N>& rhs) {
-    return std::max(tracker->get(lhs), tracker->get(rhs)) +
-           variance_noise_detail::cmux_vartheta<N, B, l>(
-               tracker->get(selector));
+  static double compute(double selector_variance, double lhs_variance,
+                        double rhs_variance) {
+    return std::max(lhs_variance, rhs_variance) +
+           variance_noise_detail::cmux_vartheta<N, B, l>(selector_variance);
   }
 };
 
@@ -142,11 +132,8 @@ struct VarianceNoisePolicy<
            variance_noise_detail::cmux_vartheta<N, B, l>(bk_variance);
   }
 
-  template <typename Tracker>
-  static double compute(const Tracker*, const TRLWE<Torus, N>&,
-                        const Vector<ModInt<M>, n + 1>&,
-                        const BootstrapKey<Torus, N, l, n>& bk) {
-    return from_key_variance(get_key_variance_tracker_if()->get(bk));
+  static double compute(double bk_variance) {
+    return from_key_variance(bk_variance);
   }
 };
 
@@ -168,11 +155,8 @@ struct VarianceNoisePolicy<
         Lwe, Rlwe, Decomp, ExtProd>>::from_key_variance(bk_variance);
   }
 
-  template <typename Tracker>
-  static double compute(const Tracker*, const rTorus, const TRLWE<rTorus, N>&,
-                        const TLWE<Torus, n>&,
-                        const BootstrapKey<rTorus, N, l, n>& bk) {
-    return from_key_variance(get_key_variance_tracker_if()->get(bk));
+  static double compute(double bk_variance) {
+    return from_key_variance(bk_variance);
   }
 };
 
@@ -217,11 +201,8 @@ struct VarianceNoisePolicy<tfhe::leveled::KeySwitch<Src, Dst, Kst>> {
            mod_switch_variance();
   }
 
-  template <typename Tracker>
-  static double compute(const Tracker* tracker, const TLWE<SrcTorus, N>& src,
-                        const KeySwitchKey<DstTorus, n, t, N>& ksk) {
-    return tracker->get(src) +
-           from_key_variance(get_key_variance_tracker_if()->get(ksk[0][0]));
+  static double compute(double src_variance, double ksk_variance) {
+    return src_variance + from_key_variance(ksk_variance);
   }
 };
 
@@ -330,15 +311,6 @@ double gate_log2_failure_probability(double lhs_variance, double rhs_variance) {
       GateNoiseShape<Gate>::margin);
 }
 
-// Same, reading both inputs' variances off the variance tracker.
-template <typename Gate, typename Ciphertext>
-double tracked_gate_log2_failure_probability(const Ciphertext& lhs,
-                                             const Ciphertext& rhs) {
-  const auto* tracker = get_variance_tracker_if();
-  return gate_log2_failure_probability<Gate>(tracker->get(lhs),
-                                             tracker->get(rhs));
-}
-
 // Variance of a gate's output after GateBootstrap and the KeySwitch back to
 // Lwe, from the parameter sets alone: the bootstrap key is generated under
 // Rlwe's alpha and the key-switch key under Lwe's (the destination
@@ -367,20 +339,6 @@ double steady_state_gate_log2_failure_probability() {
   using Decomp = typename gate_params<Gate>::decomp;
   double v = gate_output_variance<Lwe, Rlwe, Decomp, Kst>();
   return gate_log2_failure_probability<Gate>(v, v);
-}
-
-// Declared in tracker_if.hpp; defined here since it needs boost::math. The
-// Bonferroni-adjusted multiplier reduces to the ordinary single-sample
-// Gaussian z (~2.576) at coefficient_count=1, lambda=log2(100) (99%
-// two-sided); K is that multiplier times `stddev`.
-inline double gaussian_amplitude_for_max_of(uint32_t coefficient_count,
-                                            double lambda, double stddev) {
-  boost::math::normal_distribution<double> standard_normal(0.0, 1.0);
-  double tail_probability =
-      std::pow(2.0, -lambda) / (2.0 * static_cast<double>(coefficient_count));
-  double multiplier = boost::math::quantile(
-      boost::math::complement(standard_normal, tail_probability));
-  return multiplier * stddev;
 }
 
 #endif  // TFHE_VARIANCE_NOISE_HPP

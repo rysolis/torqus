@@ -13,7 +13,6 @@
 #include "algebra/poly_mul.hpp"
 
 #include "tfhe/structure/ciphertext/trgsw.hpp"
-#include "tfhe/utility/analysis/tracker_if.hpp"
 
 // PolyMul is the polynomial multiplication the key's TRGSWs are for (see
 // TRGSW). The key as generated is for SchoolbookPolyMul;
@@ -33,8 +32,6 @@ class BootstrapKey {
   const TRGSW<Torus, N, l, PolyMul>& operator[](size_t idx) const noexcept {
     return bks_[idx];
   }
-
-  const void* identity() const noexcept { return bks_[0].identity(); }
 
  private:
   // n is fixed at compile time but, unlike TRGSW's own 2*l rows (see
@@ -76,9 +73,6 @@ BootstrapKey<typename Rlwe::torus_type, Rlwe::N, Decomp::l,
 // otherwise a key whose row polynomials PolyMul::forward has transformed
 // (or copied as they are, for a PolyMul that does not transform). Gates and
 // circuits run with the multiplication the key they are given is for.
-//
-// The noise trackers know the key as generated, so a key prepared for
-// another PolyMul is not tracked.
 template <typename PolyMul, torus_concept Torus, uint32_t N, uint32_t l,
           uint32_t n>
 decltype(auto) prepare(const BootstrapKey<Torus, N, l, n>& bk) {
