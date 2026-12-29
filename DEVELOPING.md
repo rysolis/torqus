@@ -115,7 +115,7 @@ These apply to both ways above; pass them at configure time, e.g.
   noticeably faster with it. It never reaches programs that use
   `torqus::torqus` (see [Performance](README.md#using-torqus-in-your-application)). Set `OFF` to run
   the tests on the system allocator.
-- **`TFHE_TEST_FAST_DEBUG`** (default `ON`): builds `test-torqus` with
+- **`TORQUS_TEST_FAST_DEBUG`** (default `ON`): builds `test-torqus` with
   `-O3` even under the debug presets, because the bootstrap and
   key-switch tests are unusably slow at `-O0`. `-O3` is what Release uses,
   and GCC vectorizes the schoolbook product's loops at `-O3` but not at
@@ -123,9 +123,10 @@ These apply to both ways above; pass them at configure time, e.g.
   `NDEBUG` undefined, so assertions such as `assert(other.size() ==
   this->size())` (`algebra/vector.hpp`) stay active. Set `OFF` to step
   through a test in a debugger at `-O0`.
-- **`TFHE_ENABLE_NOISE`** (default `ON`): `encrypt()` samples real Gaussian
-  noise for parameter sets that opt in via `noise_params<AlphaBits>`
-  (`tfhe/params.hpp`). Set `OFF` to make every ciphertext exact.
+- **`TORQUS_INSECURE_DISABLE_NOISE`** (default `OFF`): `encrypt()` samples
+  Gaussian noise for parameter sets that opt in via `noise_params<AlphaBits>`
+  (`tfhe/params.hpp`). Set `ON` to make every ciphertext exact, which gives
+  no security; for debugging only.
 
 ## Proofs
 

@@ -214,11 +214,12 @@ call. The formulas, measured noise, and a histogram tool are on the
 ## Build options
 
 torqus sets no optimization or debug flags; build it like the rest of your
-project. Define these before including any header (or pass the CMake option):
+project. Define these before including any header (or pass the CMake option),
+the same in every translation unit of a program:
 
 | Macro / CMake option | Effect |
 | --- | --- |
-| `TFHE_DISABLE_NOISE` / `-DTFHE_ENABLE_NOISE=OFF` | encrypt without noise, for debugging |
+| `TORQUS_INSECURE_DISABLE_NOISE` / `-DTORQUS_INSECURE_DISABLE_NOISE=ON` | encrypt without noise, for debugging only: the ciphertexts give no security |
 | `TORQUS_DISABLE_SIMD` / `-DTORQUS_ENABLE_SIMD=OFF` | turn off the ARM NEON add/sub path |
 
 The core needs only a C++20 compiler. Boost is needed only for the
@@ -349,7 +350,7 @@ Packaging is in progress and not published yet.
 
 - **Conan**: [`conanfile.py`](conanfile.py) builds a local package
   (`conan create . --build=missing`) exposing `find_package(torqus)` /
-  `torqus::torqus`, with options `enable_simd` and `enable_noise`.
+  `torqus::torqus`, with the option `enable_simd`.
 - **vcpkg**: [`vcpkg.json`](vcpkg.json) is the manifest; the port file lives
   in a separate registry.
 

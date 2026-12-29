@@ -112,9 +112,9 @@ endif()
 # (algebra/vector.hpp) and friends stay active; only codegen speed changes. Flip this off when
 # you actually need to single-step through a test in a debugger, where O0
 # keeps variables inspectable.
-option(TFHE_TEST_FAST_DEBUG "Optimize test-${PROJECT_NAME} under Debug builds for speed, at the cost of debuggability" ON)
+option(TORQUS_TEST_FAST_DEBUG "Optimize test-${PROJECT_NAME} under Debug builds for speed, at the cost of debuggability" ON)
 
-if(TFHE_TEST_FAST_DEBUG)
+if(TORQUS_TEST_FAST_DEBUG)
 
   target_compile_options(test-${PROJECT_NAME}
     PRIVATE
