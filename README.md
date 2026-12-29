@@ -132,6 +132,7 @@ int main() {
 
   // (true AND false) AND true = false, tick 0
   uint32_t result = Dial<4>(decryptor.decrypt(abc_ct)).index();
+  return result == 0 ? 0 : 1;
 }
 ```
 
@@ -383,8 +384,9 @@ torqus is formally verified. What the proofs assume is listed in
 Packaging is in progress and not published yet.
 
 - **Conan**: [`conanfile.py`](conanfile.py) builds a local package
-  (`conan create . --build=missing`) exposing `find_package(torqus)` /
-  `torqus::torqus`, with the option `enable_simd`.
+  (`conan create . --build=missing -s compiler.cppstd=20`) exposing
+  `find_package(torqus)` / `torqus::torqus`, with the option `enable_simd`.
+  The consuming profile needs `compiler.cppstd=20` or later too.
 - **vcpkg**: [`vcpkg.json`](vcpkg.json) is the manifest; the port file lives
   in a separate registry.
 
