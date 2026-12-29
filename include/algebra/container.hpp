@@ -11,6 +11,7 @@
 #include <initializer_list>
 #include <memory>
 
+#include "primitive/concept/convertible.hpp"
 #include "primitive/concept/primitive.hpp"
 
 #include "detail/proxy.hpp"

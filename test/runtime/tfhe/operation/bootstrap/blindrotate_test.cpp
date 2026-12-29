@@ -178,7 +178,7 @@ TYPED_TEST(BlindRotateCorrectnessTest, VerifyCorrectness) {
     // stddev, alongside the worst-case NoisePolicy check below --
     // res_ct's error is an N-coefficient polynomial, so
     // confidence_threshold(res_ct, N); see gate_bootstrap_test.cpp and
-    // tracker_if.hpp for the full rationale.
+    // noise_tracker_interface.hpp for the full rationale.
     double variance_threshold =
         get_variance_tracker_if()->confidence_threshold(res_ct, N);
 

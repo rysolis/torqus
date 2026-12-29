@@ -65,6 +65,27 @@ jobs:
             torqus-build \
             bash -lc "find include test \( -name '*.hpp' -o -name '*.cpp' \) -print0 | xargs -0 clang-format --dry-run --Werror"
 
+      # Each header is compiled as the only include of a translation unit, so
+      # one that relies on another header being included first fails here.
+      - name: Each header compiles on its own
+        run: |
+          docker run --rm \
+            -v "${{ github.workspace }}:/work" \
+            -w /work \
+            torqus-build \
+            bash -c '
+              fail=0
+              for cxx in g++ clang++; do
+                for h in $(find include -name "*.hpp" | sort); do
+                  if ! echo "#include \"${h#include/}\"" |
+                      $cxx -std=c++20 -fsyntax-only -Iinclude -x c++ -; then
+                    echo "::error file=$h::$h does not compile on its own with $cxx"
+                    fail=1
+                  fi
+                done
+              done
+              exit $fail'
+
       - name: Configure (for compile_commands.json)
         run: |
           docker run --rm \

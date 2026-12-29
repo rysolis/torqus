@@ -5,6 +5,7 @@
 #define TFHE_KEY_SWITCH_HPP
 
 #include <bit>
+#include <cassert>
 #include <cstdint>
 
 #include "primitive/concept/torus.hpp"

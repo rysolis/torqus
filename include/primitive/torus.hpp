@@ -5,6 +5,7 @@
 #define PRIMITIVE_TORUS_HPP
 
 #include <algorithm>
+#include <cassert>
 #include <cmath>
 #include <concepts>
 #include <cstdint>

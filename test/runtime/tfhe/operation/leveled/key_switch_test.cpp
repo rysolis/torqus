@@ -156,7 +156,8 @@ TYPED_TEST(KeySwitchCorrectnessTest, VerifyCorrectness) {
     // 99% two-sided normal threshold on VarianceNoisePolicy's predicted
     // stddev, alongside the worst-case NoisePolicy check below -- res_ct's
     // error is a single scalar, so confidence_threshold(res_ct, 1); see
-    // gate_bootstrap_test.cpp and tracker_if.hpp for the full rationale.
+    // gate_bootstrap_test.cpp and noise_tracker_interface.hpp for the full
+    // rationale.
     double variance_threshold =
         get_variance_tracker_if()->confidence_threshold(res_ct, 1);
 

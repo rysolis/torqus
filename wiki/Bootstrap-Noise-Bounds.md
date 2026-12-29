@@ -175,7 +175,7 @@ The operation tests (`gate_bootstrap_test.cpp`, `key_switch_test.cpp`,
 ([`noise.hpp`](https://github.com/rysolis/torqus/blob/main/include/tfhe/utility/analysis/noise.hpp))
 and a single-sample 99% threshold from the predicted variance,
 `confidence_threshold`
-([`tracker_if.hpp`](https://github.com/rysolis/torqus/blob/main/include/tfhe/utility/analysis/tracker_if.hpp)):
+([`noise_tracker_interface.hpp`](https://github.com/rysolis/torqus/blob/main/include/tfhe/utility/analysis/tracker/noise_tracker_interface.hpp)):
 the sub-Gaussian tail bound P(|X| > t) ≤ 2·exp(-t²/(2σ²)) with a union
 bound over the coefficients. They catch a broken operation or formula,
 not a parameter set that is too weak.
