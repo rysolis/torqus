@@ -268,116 +268,12 @@ accordingly before relying on it for anything security-critical.
 
 ## Formal verification
 
-[`proofs/lean/`](proofs/lean) holds Lean 4 proofs, checked in CI, of the
-following:
-
-- `SchoolbookPolyMul` ([`torqus/algebra/detail/schoolbook_poly_mul.hpp`](include/torqus/algebra/detail/schoolbook_poly_mul.hpp)),
-  added to or subtracted from a `Poly`, adds or subtracts `a * b` in
-  `R[X] / (X^N + 1)`, for every `N` and every commutative ring `R`.
-- `rotate` ([`torqus/algebra/rotate.hpp`](include/torqus/algebra/rotate.hpp)) computes
-  `X^m * p` in `R[X] / (X^N + 1)`, for every `N` and every commutative ring
-  `R`.
-- The balanced gadget decomposition of `GadgetRepr`
-  ([`gadget/gadget_repr.hpp`](include/torqus/structure/gadget/gadget_repr.hpp))
-  and of `KeySwitch`
-  ([`leveled/key_switch.hpp`](include/torqus/operation/leveled/key_switch.hpp))
-  gives `l` digits in `[-B/2, B/2)` whose weighted sum is the input up to
-  `1 / (2 * B^l)` on the torus, the `ε` of the noise analysis, for every base
-  `B` that is a power of two.
-- `tlwe::decrypt` and `trlwe::decrypt`
-  ([`cryptor/detail/`](include/torqus/cryptor/detail)) return the phase
-  `b - <a, s>` of a TLWE and `b - a * s` in `R[X] / (X^N + 1)` of a TRLWE;
-  `leveled::Add` and `leveled::Sub`
-  ([`operation/leveled/`](include/torqus/operation/leveled)) add and subtract
-  phases, and `rotate` multiplies the phase of a TRLWE by `X^m`.
-- `leveled::SampleExtract`
-  ([`leveled/sample_extract.hpp`](include/torqus/operation/leveled/sample_extract.hpp))
-  gives a TLWE, under the TRLWE's secret, whose phase is coefficient `p` of
-  the TRLWE's phase.
-- `mod_switch` ([`math/modswitch.hpp`](include/torqus/math/modswitch.hpp)),
-  from a `ModTorus<q>` to `ModInt<2^m>` as `GateBootstrap` calls it and from
-  one `ModTorus` to another as `KeySwitch` calls it, rescales `v / 2^q` on the
-  torus to a multiple of `1 / 2^m`: exactly when it widens, and to within
-  `1 / (2 * 2^m)` when it narrows.
-- `trgsw::encrypt` and `trgsw::public_encrypt`
-  ([`cryptor/detail/trgsw_cryptor.hpp`](include/torqus/cryptor/detail/trgsw_cryptor.hpp))
-  give a TRGSW of `μ` whose row `j` has phase its noise minus `μ / B^(j + 1)`
-  times the secret, and whose row `l + j` has phase its noise plus
-  `μ / B^(j + 1)`. `bootstrap_key::generate`
-  ([`key/bootstrap_key.hpp`](include/torqus/structure/key/bootstrap_key.hpp))
-  gives, for each coefficient of the LWE secret, the same TRGSW of it.
-- `ExternalProduct`
-  ([`primitives/external_product.hpp`](include/torqus/operation/bootstrap/primitives/external_product.hpp)),
-  for any polynomial multiplication that meets the contract in
-  [`Algebra/PolyMul.lean`](proofs/lean/TorqusProofs/Algebra/PolyMul.lean) (which
-  `SchoolbookPolyMul` does), gives a TRLWE whose phase is the sum of the
-  TRGSW rows' phases weighted by the input's digits: with a TRGSW of `μ`, `μ`
-  times the input's phase, plus the rows' noise weighted by the digits, plus
-  `μ` times a rounding error of at most `1 / (2 * B^l)` in each coefficient.
-  With rows' noise at most `β` on the torus and a secret with coefficients
-  in `[-1, 1]`, the error is at most
-  `2 * l * N * (B / 2) * β + μ * (1 + N) / (2 * B^l)` in each coefficient.
-- `CMux` ([`primitives/cmux.hpp`](include/torqus/operation/bootstrap/primitives/cmux.hpp)),
-  with a TRGSW of `μ`, `0` or `1`, gives a TRLWE whose phase is that of
-  `cand0` if `μ = 0` and of `cand1` if `μ = 1`, plus the external product's
-  error.
-- `BlindRotate` ([`blindrotate.hpp`](include/torqus/operation/bootstrap/blindrotate.hpp)),
-  with a bootstrap key of TRGSWs of the LWE secret's bits `z i`, gives a
-  TRLWE whose phase is `X^(-b + ∑ i, a_i * z i)` times the test vector's
-  phase, plus the `n` CMuxes' errors added up.
-- `GateBootstrap` ([`gate_bootstrap.hpp`](include/torqus/operation/bootstrap/gate_bootstrap.hpp)),
-  with the gates' test vector `testvector::generate(c)`, gives a TLWE whose
-  phase is `mu / 2 + c` if the input's phase, rounded to a multiple of
-  `1 / (2N)`, is in `[1/4, 3/4)`, and `mu / 2 - c` otherwise, plus
-  `BlindRotate`'s error.
-- `key_switch_key::generate`
-  ([`key/key_switch_key.hpp`](include/torqus/structure/key/key_switch_key.hpp))
-  gives, in entry `[i][j]`, a TLWE of `z i / K^(j + 1)`, `z` the source
-  secret. `KeySwitch`
-  ([`leveled/key_switch.hpp`](include/torqus/operation/leveled/key_switch.hpp))
-  with it gives a TLWE under the key's secret whose phase is the source's
-  phase, switched to the destination Torus by `mod_switch` (rounded when it
-  narrows), plus an error of at most
-  `m * t * (K / 2) * β + (∑ i, z i) / (2 * K^t)` for a source of dimension
-  `m` and entries' noise at most `β`.
-- `HomAnd`, `HomOr`, `HomAndNot` and `HomXor` ([`torqus/gate/`](include/torqus/gate)),
-  run as their `exec` runs them, take inputs of phase `x1 / 4` and `x2 / 4`
-  plus small errors to a TLWE of phase the gate's bit `/ 4`, plus
-  `BlindRotate`'s and `KeySwitch`'s errors, provided the inputs' errors and
-  the rounding to multiples of `1 / (2N)` stay within the margin. While that
-  error is below `1 / 8`, `Dial<4>` ([`cipher/dial.hpp`](include/torqus/cipher/dial.hpp))
-  reads the decrypted output as the gate's bit.
-- Each of these errors is also written out as an expression, for the
-  variance analysis: the keys' noise weighted by the digits, plus each
-  rounding error of the gadget decomposition and of `mod_switch`.
-- With the keys' noise random, independent of what came before, mean 0 and
-  pairwise uncorrelated, and the gadget decomposition's rounding errors
-  uncorrelated as the TFHE paper's Independence Heuristic assumes, the
-  external product adds at most `cmux_vartheta` to the error so far, and so
-  the second moment of `ExternalProduct`'s, `CMux`'s, `BlindRotate`'s (`n`
-  CMuxes) and a gate's error is at most the
-  average-case formulas
-  [`variance_noise.hpp`](include/torqus/utility/analysis/variance_noise.hpp)
-  computes.
-- With the inputs' errors and the rounding to multiples of `1 / (2N)`
-  uncorrelated, the error a gate's `GateBootstrap` rotates by has second
-  moment at most `gate_bootstrap_input_variance`. Reading the failure
-  probability off a Gaussian, as `gate_log2_failure_probability` does, is not
-  proved.
-- With their inputs' errors uncorrelated, `Add`'s and `Sub`'s error has
-  second moment at most the sum of theirs.
-- `VarianceNoisePolicy` for `Add`, `Sub`, `ExternalProduct`, `CMux` and
-  `BlindRotate`, `gate_output_variance` and `gate_bootstrap_input_variance`
-  compute exactly these bounds, `double`'s rounding aside.
-- Put together, one theorem per operation: the output's phase is its
-  message plus an error, and the second moment of each coefficient of that
-  error is at most what `VarianceNoisePolicy` computes from the keys' and
-  the inputs' bounds.
-
-The proofs are about
-Lean models of the C++, which review compares with the code; nothing else in
-torqus is formally verified. What the proofs assume is listed in
-[`proofs/lean/README.md`](proofs/lean/README.md#what-the-proofs-assume).
+[`proofs/lean/`](proofs/lean) holds Lean 4 proofs, checked in CI, that each
+operation up to the boolean gates computes what it should, with its error
+bounded as `VarianceNoisePolicy` computes. The proofs are about Lean models
+of the C++, and nothing else in torqus is formally verified;
+[`proofs/lean/README.md`](proofs/lean/README.md) lists what is proved and
+what it assumes.
 
 ## Package managers
 

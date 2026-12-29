@@ -174,6 +174,9 @@ key-switching key's noise, and `ϑ(V) = 2 l N (B / 2)^2 V + (1 + N) ε^2`,
 | `gateOutput_variance` | the gate's error `gateTailErr` | `n ϑ(V) + N t (K / 2)^2 V' + N ε'^2`, `ε' = 2^-(kb t + 1)` | `gate_output_variance` | Theorems 6.2 and 4.1 |
 | `gateInput_variance` | the error `GateBootstrap` rotates by | `a1^2 v1 + a2^2 v2 + (n + 1) (1 / (4N))^2` | `gate_bootstrap_input_variance` | Section 6.1, Algorithm 9 |
 
+Reading a gate's failure probability off a Gaussian, as
+`gate_log2_failure_probability` does, is not proved.
+
 The files below hold the steps of these, which a review need not read.
 
 [`Variance/Bootstrap.lean`](TorqusProofs/Variance/Bootstrap.lean) and
