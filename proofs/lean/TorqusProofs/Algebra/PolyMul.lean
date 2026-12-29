@@ -10,7 +10,7 @@ public import TorqusProofs.Algebra.Schoolbook
 /-!
 # The PolyMul contract
 
-What `poly_mul_traits` (`include/algebra/poly_mul.hpp`) does with a polynomial
+What `poly_mul_traits` (`include/torqus/algebra/poly_mul.hpp`) does with a polynomial
 multiplication scheme, and what the scheme has to compute for the external
 product to be right: summing products through `forward`, `multiply` and
 `inverse` gives the sum of the negacyclic products. `SchoolbookPolyMul` meets
@@ -31,7 +31,7 @@ variable {R : Type u} [CommRing R] {N : ℕ}
 /-! ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 ## REVIEW: model of the C++ code
 
-Compare each definition with `include/algebra/poly_mul.hpp`.
+Compare each definition with `include/torqus/algebra/poly_mul.hpp`.
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ -/
 
 /-- A polynomial multiplication scheme as `poly_mul_traits<PolyMul>` uses it.

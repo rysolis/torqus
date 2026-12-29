@@ -1,4 +1,4 @@
-#include "tfhe/serialize/secret.hpp"
+#include "torqus/serialize/secret.hpp"
 #include <gtest/gtest.h>
 
 #include <algorithm>
@@ -10,13 +10,15 @@
 #include <string>
 #include <vector>
 
-#include "algebra/utility/randomize.hpp"
+#include "torqus/algebra/utility/randomize.hpp"
 
-#include "tfhe/decryptor.hpp"
-#include "tfhe/encryptor.hpp"
-#include "tfhe/params.hpp"
-#include "tfhe/secret_key.hpp"
-#include "tfhe/serialize.hpp"
+#include "torqus/decryptor.hpp"
+#include "torqus/encryptor.hpp"
+#include "torqus/params.hpp"
+#include "torqus/secret_key.hpp"
+#include "torqus/serialize.hpp"
+
+using namespace torqus;
 
 namespace {
 

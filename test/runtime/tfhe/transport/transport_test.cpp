@@ -1,18 +1,20 @@
-#include "tfhe/transport.hpp"
+#include "torqus/transport.hpp"
 #include <gtest/gtest.h>
 
 #include <algorithm>
 #include <random>
 #include <type_traits>
 
-#include "primitive/torus.hpp"
+#include "torqus/primitive/torus.hpp"
 
-#include "tfhe/decryptor.hpp"
-#include "tfhe/encryptor.hpp"
-#include "tfhe/key_generation.hpp"
-#include "tfhe/params.hpp"
-#include "tfhe/secret_key.hpp"
-#include "tfhe/utility/random_generator.hpp"
+#include "torqus/decryptor.hpp"
+#include "torqus/encryptor.hpp"
+#include "torqus/key_generation.hpp"
+#include "torqus/params.hpp"
+#include "torqus/secret_key.hpp"
+#include "torqus/utility/random_generator.hpp"
+
+using namespace torqus;
 
 namespace {
 

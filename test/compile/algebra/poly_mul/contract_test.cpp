@@ -2,11 +2,13 @@
 #include <cstddef>
 #include <cstdint>
 
-#include "primitive/torus.hpp"
-#include "primitive/uint.hpp"
+#include "torqus/primitive/torus.hpp"
+#include "torqus/primitive/uint.hpp"
 
-#include "algebra/poly.hpp"
-#include "algebra/poly_mul.hpp"
+#include "torqus/algebra/poly.hpp"
+#include "torqus/algebra/poly_mul.hpp"
+
+using namespace torqus;
 
 namespace poly_mul_contract_test {
 

@@ -1,10 +1,12 @@
 #include <gtest/gtest.h>
 
-#include "primitive/modint.hpp"
-#include "primitive/torus.hpp"
-#include "primitive/uint.hpp"
+#include "torqus/primitive/modint.hpp"
+#include "torqus/primitive/torus.hpp"
+#include "torqus/primitive/uint.hpp"
 
-#include "algebra/poly.hpp"
+#include "torqus/algebra/poly.hpp"
+
+using namespace torqus;
 
 namespace poly_basic_test {
 using TestContexts = ::testing::Types<UInt, ModTorus<16>, ModInt<32>>;

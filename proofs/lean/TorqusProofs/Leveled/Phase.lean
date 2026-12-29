@@ -28,12 +28,12 @@ variable {R : Type*} [CommRing R] {n N : ℕ}
 /-! ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 ## REVIEW: model of the C++ code
 
-Compare each definition with `include/tfhe/structure/ciphertext/tlwe.hpp`,
-`include/tfhe/structure/ciphertext/trlwe.hpp`,
-`include/tfhe/cryptor/detail/tlwe_cryptor.hpp`,
-`include/tfhe/cryptor/detail/trlwe_cryptor.hpp`,
-`include/tfhe/operation/leveled/add.hpp` and
-`include/tfhe/operation/leveled/sub.hpp`.
+Compare each definition with `include/torqus/structure/ciphertext/tlwe.hpp`,
+`include/torqus/structure/ciphertext/trlwe.hpp`,
+`include/torqus/cryptor/detail/tlwe_cryptor.hpp`,
+`include/torqus/cryptor/detail/trlwe_cryptor.hpp`,
+`include/torqus/operation/leveled/add.hpp` and
+`include/torqus/operation/leveled/sub.hpp`.
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ -/
 
 /-- A `TLWE<Torus, n>`: `a i` is `a()[i]` and `b` is `b()`. -/

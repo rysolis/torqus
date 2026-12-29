@@ -26,8 +26,8 @@ variable {R : Type*} [CommRing R] {N : ℕ}
 /-! ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 ## REVIEW: model of the C++ code
 
-Compare each definition with `include/algebra/detail/schoolbook_poly_mul.hpp`
-and `include/algebra/poly.hpp`.
+Compare each definition with `include/torqus/algebra/detail/schoolbook_poly_mul.hpp`
+and `include/torqus/algebra/poly.hpp`.
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ -/
 
 /-- Iteration `j` of the first inner loop: apply `addOp` to `out[i + j]` and

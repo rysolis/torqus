@@ -1,24 +1,26 @@
-#include "tfhe/operation/bootstrap/gate_bootstrap.hpp"
+#include "torqus/operation/bootstrap/gate_bootstrap.hpp"
 #include <gtest/gtest.h>
 
 #include <cmath>
 
-#include "algebra/poly.hpp"
-#include "algebra/utility/randomize.hpp"
-#include "algebra/utility/utility.hpp"
-#include "algebra/vector.hpp"
+#include "torqus/algebra/poly.hpp"
+#include "torqus/algebra/utility/randomize.hpp"
+#include "torqus/algebra/utility/utility.hpp"
+#include "torqus/algebra/vector.hpp"
 
-#include "tfhe/decryptor.hpp"
-#include "tfhe/encryptor.hpp"
-#include "tfhe/key_generation.hpp"
-#include "tfhe/secret_key.hpp"
-#include "tfhe/structure/ciphertext/tlwe.hpp"
-#include "tfhe/structure/ciphertext/trlwe.hpp"
-#include "tfhe/utility/random_generator.hpp"
-#include "tfhe/utility/testvector.hpp"
+#include "torqus/decryptor.hpp"
+#include "torqus/encryptor.hpp"
+#include "torqus/key_generation.hpp"
+#include "torqus/secret_key.hpp"
+#include "torqus/structure/ciphertext/tlwe.hpp"
+#include "torqus/structure/ciphertext/trlwe.hpp"
+#include "torqus/utility/random_generator.hpp"
+#include "torqus/utility/testvector.hpp"
 
 #include "support/params.hpp"
 #include "support/tracking.hpp"
+
+using namespace torqus;
 
 namespace gate_bootstrap_test {
 
@@ -160,7 +162,7 @@ TYPED_TEST(GateBootstrapCorrectnessTest, VerifyCorrectness) {
     // Act
     // ==================================
     TLWE<rTorus, N> res_ct =
-        Tracked<tfhe::bootstrap::GateBootstrap<Lwe, Rlwe, Decomp>,
+        Tracked<torqus::bootstrap::GateBootstrap<Lwe, Rlwe, Decomp>,
                 Tracking>::exec(mu, tv, tlwe_rot, this->BK_);
 
     // ==================================

@@ -1,10 +1,12 @@
 // Copyright 2026 Ryuhei Morita
 // SPDX-License-Identifier: Apache-2.0
 
-#ifndef TEST_SUPPORT_PARAMS_HPP
-#define TEST_SUPPORT_PARAMS_HPP
+#ifndef TORQUS_TEST_SUPPORT_PARAMS_HPP
+#define TORQUS_TEST_SUPPORT_PARAMS_HPP
 
-#include "tfhe/params.hpp"
+#include "torqus/params.hpp"
+
+namespace torqus {
 
 // The README's parameter set: estimated at about 132 bits (Lwe) and 131.5
 // bits (Rlwe) by lattice-estimator, with an AND gate failure probability of
@@ -26,4 +28,6 @@ struct ToyParams {
   using Kst = kst_params<4, 6>;
 };
 
-#endif  // TEST_SUPPORT_PARAMS_HPP
+}  // namespace torqus
+
+#endif  // TORQUS_TEST_SUPPORT_PARAMS_HPP

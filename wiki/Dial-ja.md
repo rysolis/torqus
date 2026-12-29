@@ -2,7 +2,7 @@
 
 [English](Dial)
 
-torqus では、平文を**ダイヤル**越しに見ます。`Dial<Resolution>`（[`tfhe/cipher/dial.hpp`](https://github.com/rysolis/torqus/blob/main/include/tfhe/cipher/dial.hpp)）は Torus の値を 1 つ持ち、その値がどの目盛りにあるかを読みます。
+torqus では、平文を**ダイヤル**越しに見ます。`Dial<Resolution>`（[`torqus/cipher/dial.hpp`](https://github.com/rysolis/torqus/blob/main/include/torqus/cipher/dial.hpp)）は Torus の値を 1 つ持ち、その値がどの目盛りにあるかを読みます。
 
 ## たとえ
 

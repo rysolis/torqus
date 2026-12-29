@@ -1,6 +1,8 @@
 #include <gtest/gtest.h>
 
-#include "primitive/uint.hpp"
+#include "torqus/primitive/uint.hpp"
+
+using namespace torqus;
 
 namespace uint_arithmetic_test {
 using TestContexts = ::testing::Types<UInt>;

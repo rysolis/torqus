@@ -1,19 +1,21 @@
 #include <gtest/gtest.h>
 
-#include "tfhe/cipher.hpp"
-#include "tfhe/decryptor.hpp"
-#include "tfhe/encryptor.hpp"
-#include "tfhe/evaluator.hpp"
-#include "tfhe/key_generation.hpp"
-#include "tfhe/params.hpp"
-#include "tfhe/secret_key.hpp"
-#include "tfhe/utility/random_generator.hpp"
+#include "torqus/cipher.hpp"
+#include "torqus/decryptor.hpp"
+#include "torqus/encryptor.hpp"
+#include "torqus/evaluator.hpp"
+#include "torqus/key_generation.hpp"
+#include "torqus/params.hpp"
+#include "torqus/secret_key.hpp"
+#include "torqus/utility/random_generator.hpp"
 
 #include "support/params.hpp"
 
+using namespace torqus;
+
 namespace cipher_test {
 // Real noise enabled -- ProductionParams is the README's parameter set,
-// shared with tfhe/gate/hom_and_test.cpp's own Context and
+// shared with torqus/gate/hom_and_test.cpp's own Context and
 // binary_expansion_test.cpp's Context2.
 using Lwe = ProductionParams::Lwe;
 using Rlwe = ProductionParams::Rlwe;
@@ -76,7 +78,7 @@ TEST_F(CipherTest, HomOrHomAndNotHomXorAllWork) {
 
 // Reslot<N, N> bootstraps a ciphertext back to fresh noise without changing
 // its value -- the pure-refresh case of Reslot (see
-// tfhe/operation/bootstrap/reslot.hpp).
+// torqus/operation/bootstrap/reslot.hpp).
 TEST_F(CipherTest, ReslotWithSameResolutionPreservesValue) {
   const Dial<4> one(true);
   const Dial<4> zero(false);

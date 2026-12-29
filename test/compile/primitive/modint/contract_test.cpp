@@ -1,6 +1,8 @@
-#include "primitive/concept/convertible.hpp"
-#include "primitive/concept/primitive.hpp"
-#include "primitive/modint.hpp"
+#include "torqus/primitive/concept/convertible.hpp"
+#include "torqus/primitive/concept/primitive.hpp"
+#include "torqus/primitive/modint.hpp"
+
+using namespace torqus;
 
 // ModInt<P> ======================
 static_assert(primitive_concept<ModInt<7>>);

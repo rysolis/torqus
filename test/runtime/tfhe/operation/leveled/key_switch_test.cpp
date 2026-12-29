@@ -1,24 +1,26 @@
-#include "tfhe/operation/leveled/key_switch.hpp"
+#include "torqus/operation/leveled/key_switch.hpp"
 #include <gtest/gtest.h>
 
 #include <bit>
 #include <random>
 
-#include "primitive/torus.hpp"
+#include "torqus/primitive/torus.hpp"
 
-#include "algebra/poly.hpp"
+#include "torqus/algebra/poly.hpp"
 
-#include "tfhe/decryptor.hpp"
-#include "tfhe/encryptor.hpp"
-#include "tfhe/key_generation.hpp"
-#include "tfhe/params.hpp"
-#include "tfhe/secret_key.hpp"
-#include "tfhe/structure/ciphertext/tlwe.hpp"
-#include "tfhe/structure/gadget/gadget_repr.hpp"
-#include "tfhe/structure/key/key_switch_key.hpp"
-#include "tfhe/utility/random_generator.hpp"
+#include "torqus/decryptor.hpp"
+#include "torqus/encryptor.hpp"
+#include "torqus/key_generation.hpp"
+#include "torqus/params.hpp"
+#include "torqus/secret_key.hpp"
+#include "torqus/structure/ciphertext/tlwe.hpp"
+#include "torqus/structure/gadget/gadget_repr.hpp"
+#include "torqus/structure/key/key_switch_key.hpp"
+#include "torqus/utility/random_generator.hpp"
 
 #include "support/tracking.hpp"
+
+using namespace torqus;
 
 namespace key_switch_test {
 
@@ -139,8 +141,8 @@ TYPED_TEST(KeySwitchCorrectnessTest, VerifyCorrectness) {
     // // Act
     // // ==================================
     TLWE<Torus, n> res_ct =
-        Tracked<tfhe::leveled::KeySwitch<SrcLwe, DstLwe, Kst>, Tracking>::exec(
-            tlwe, this->KSK_);
+        Tracked<torqus::leveled::KeySwitch<SrcLwe, DstLwe, Kst>,
+                Tracking>::exec(tlwe, this->KSK_);
     // ==================================
     // Assert
     // ==================================
@@ -190,7 +192,7 @@ TEST(KeySwitchGadgetDigitTest, ClassicalRoundTripRecoversValue) {
   std::vector<Poly<UInt, 1>> repr(Kst::t);
   for (size_t i = 0; i < Kst::t; ++i) {
     repr[i] = Poly<UInt, 1>{
-        tfhe::leveled::key_switch_detail::classical::gadget_digit<Kst>(v, i)};
+        torqus::leveled::key_switch_detail::classical::gadget_digit<Kst>(v, i)};
   }
   Torus res = gadget_repr_detail::classical::reconstruct<Kst::K, Kst::t, Torus>(
       repr, 0);
@@ -215,7 +217,8 @@ TEST(KeySwitchGadgetDigitTest, BalancedRoundTripRecoversValue) {
     TorusWord sum = 0;
     for (size_t i = 0; i < Kst::t; ++i) {
       auto d = static_cast<TorusWord>(
-          tfhe::leveled::key_switch_detail::balanced::gadget_digit<Kst>(v, i));
+          torqus::leveled::key_switch_detail::balanced::gadget_digit<Kst>(v,
+                                                                          i));
       EXPECT_LT(static_cast<TorusWord>(d + Kst::K / 2), Kst::K);
       auto scale = static_cast<TorusWord>(TorusWord{1}
                                           << (Torus::qbit - Bbit * (i + 1)));

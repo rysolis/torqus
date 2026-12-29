@@ -1,10 +1,12 @@
 #include <gtest/gtest.h>
 
-#include "primitive/modint.hpp"
-#include "primitive/torus.hpp"
+#include "torqus/primitive/modint.hpp"
+#include "torqus/primitive/torus.hpp"
 
-#include "algebra/poly.hpp"
-#include "algebra/utility/utility.hpp"
+#include "torqus/algebra/poly.hpp"
+#include "torqus/algebra/utility/utility.hpp"
+
+using namespace torqus;
 
 TEST(PolyInterpretationTest, CreatesIndependentPolyWithInterpretedValues) {
   using Torus = ModTorus<16>;

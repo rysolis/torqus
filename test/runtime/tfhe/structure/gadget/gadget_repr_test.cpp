@@ -1,15 +1,17 @@
-#include "tfhe/structure/gadget/gadget_repr.hpp"
+#include "torqus/structure/gadget/gadget_repr.hpp"
 #include <gtest/gtest.h>
 
 #include <bit>
 #include <random>
 
-#include "primitive/torus.hpp"
+#include "torqus/primitive/torus.hpp"
 
-#include "algebra/poly.hpp"
-#include "algebra/utility/utility.hpp"
+#include "torqus/algebra/poly.hpp"
+#include "torqus/algebra/utility/utility.hpp"
 
-#include "tfhe/params.hpp"
+#include "torqus/params.hpp"
+
+using namespace torqus;
 
 namespace gadget_repr_test {
 

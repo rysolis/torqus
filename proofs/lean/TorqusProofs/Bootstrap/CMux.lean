@@ -28,7 +28,7 @@ variable {N l : ℕ}
 ## REVIEW: model of the C++ code
 
 Compare the definition with
-`include/tfhe/operation/bootstrap/primitives/cmux.hpp`.
+`include/torqus/operation/bootstrap/primitives/cmux.hpp`.
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ -/
 
 /-- `CMux::exec_impl(bk, cand0, cand1)` with `ExternalProduct` and a polynomial

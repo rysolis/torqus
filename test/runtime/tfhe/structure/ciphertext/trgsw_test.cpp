@@ -1,5 +1,7 @@
-#include "tfhe/structure/ciphertext/trgsw.hpp"
+#include "torqus/structure/ciphertext/trgsw.hpp"
 #include <gtest/gtest.h>
+
+using namespace torqus;
 
 TEST(TrgswBasicTest, SizeConstructor_initializesBuffer) {
   TRGSW<ModTorus<16>, 4, 2> trgsw;

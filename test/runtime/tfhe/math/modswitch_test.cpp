@@ -1,4 +1,4 @@
-#include "tfhe/math/modswitch.hpp"
+#include "torqus/math/modswitch.hpp"
 #include <gtest/gtest.h>
 
 #include <cmath>
@@ -7,9 +7,11 @@
 #include <random>
 #include <vector>
 
-#include "primitive/modint.hpp"
+#include "torqus/primitive/modint.hpp"
 
-#include "tfhe/utility/random_generator.hpp"
+#include "torqus/utility/random_generator.hpp"
+
+using namespace torqus;
 
 namespace modswitch_test {
 

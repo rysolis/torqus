@@ -31,8 +31,8 @@ variable {N l : ℕ}
 ## REVIEW: model of the C++ code
 
 Compare each definition with
-`include/tfhe/operation/bootstrap/primitives/external_product.hpp` and
-`include/tfhe/structure/gadget/gadget_repr.hpp`.
+`include/torqus/operation/bootstrap/primitives/external_product.hpp` and
+`include/torqus/structure/gadget/gadget_repr.hpp`.
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ -/
 
 /-- Digit polynomial `i` of `GadgetRepr(poly)` for a `ModTorus<q, Word>`, `word`

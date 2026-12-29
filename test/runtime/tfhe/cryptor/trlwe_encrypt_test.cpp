@@ -3,17 +3,19 @@
 #include <optional>
 #include <random>
 
-#include "algebra/utility/randomize.hpp"
-#include "algebra/utility/utility.hpp"
+#include "torqus/algebra/utility/randomize.hpp"
+#include "torqus/algebra/utility/utility.hpp"
 
-#include "tfhe/decryptor.hpp"
-#include "tfhe/encryptor.hpp"
-#include "tfhe/key_generation.hpp"
-#include "tfhe/params.hpp"
-#include "tfhe/secret_key.hpp"
-#include "tfhe/structure/ciphertext/trlwe.hpp"
+#include "torqus/decryptor.hpp"
+#include "torqus/encryptor.hpp"
+#include "torqus/key_generation.hpp"
+#include "torqus/params.hpp"
+#include "torqus/secret_key.hpp"
+#include "torqus/structure/ciphertext/trlwe.hpp"
 
 #include "support/tracking.hpp"
+
+using namespace torqus;
 
 namespace trlwe_encrypt_test {
 

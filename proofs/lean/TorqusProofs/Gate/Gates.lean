@@ -31,7 +31,7 @@ variable {N l n : ℕ}
 /-! ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 ## REVIEW: model of the C++ code
 
-Compare the definitions with `include/tfhe/gate/hom_and.hpp`, `hom_or.hpp`,
+Compare the definitions with `include/torqus/gate/hom_and.hpp`, `hom_or.hpp`,
 `hom_and_not.hpp` and `hom_xor.hpp`.
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ -/
 

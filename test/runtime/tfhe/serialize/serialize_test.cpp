@@ -1,4 +1,4 @@
-#include "tfhe/serialize.hpp"
+#include "torqus/serialize.hpp"
 #include <gtest/gtest.h>
 
 #include <cstring>
@@ -7,17 +7,19 @@
 #include <random>
 #include <sstream>
 
-#include "primitive/modint.hpp"
-#include "primitive/torus.hpp"
+#include "torqus/primitive/modint.hpp"
+#include "torqus/primitive/torus.hpp"
 
-#include "tfhe/decryptor.hpp"
-#include "tfhe/encryptor.hpp"
-#include "tfhe/key_generation.hpp"
-#include "tfhe/operation/bootstrap/gate_bootstrap.hpp"
-#include "tfhe/params.hpp"
-#include "tfhe/secret_key.hpp"
-#include "tfhe/utility/random_generator.hpp"
-#include "tfhe/utility/testvector.hpp"
+#include "torqus/decryptor.hpp"
+#include "torqus/encryptor.hpp"
+#include "torqus/key_generation.hpp"
+#include "torqus/operation/bootstrap/gate_bootstrap.hpp"
+#include "torqus/params.hpp"
+#include "torqus/secret_key.hpp"
+#include "torqus/utility/random_generator.hpp"
+#include "torqus/utility/testvector.hpp"
+
+using namespace torqus;
 
 // encode<N>/decode<N> (buffer.hpp) are plain byte-array<->integer
 // conversion, no stream involved -- checked directly here rather than
@@ -144,7 +146,7 @@ TYPED_TEST(SerializeRoundtripTest, BootstrapOutput) {
   using Decomp = typename TestFixture::Decomp;
   using Torus = typename Lwe::torus_type;
   using rTorus = typename Rlwe::torus_type;
-  using Bootstrap = tfhe::bootstrap::GateBootstrap<Lwe, Rlwe, Decomp>;
+  using Bootstrap = torqus::bootstrap::GateBootstrap<Lwe, Rlwe, Decomp>;
   using RlweParams = ParamsPack<Rlwe, Decomp>;
 
   SecretKey<Lwe> lwe_key(this->eng_);

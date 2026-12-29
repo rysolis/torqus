@@ -1,12 +1,14 @@
-#include "tfhe/utility/analysis/variance_noise.hpp"
+#include "torqus/utility/analysis/variance_noise.hpp"
 #include <gtest/gtest.h>
 
 #include <cmath>
 #include <iostream>
 
-#include "tfhe/gate.hpp"
+#include "torqus/gate.hpp"
 
 #include "support/params.hpp"
+
+using namespace torqus;
 
 TEST(KeySwitchVarianceTest, AddsModSwitchRoundingWhenNarrowing) {
   // From ModTorus<32> to ModTorus<16>, mod_switch rounds b() and the srcN
@@ -14,10 +16,10 @@ TEST(KeySwitchVarianceTest, AddsModSwitchRoundingWhenNarrowing) {
   constexpr uint32_t srcN = 5, dstN = 3;
   using Kst = kst_params<4, 2>;
   using Dst = tlwe_core_params<ModTorus<16>, dstN>;
-  using Same = VarianceNoisePolicy<
-      tfhe::leveled::KeySwitch<tlwe_core_params<ModTorus<16>, srcN>, Dst, Kst>>;
-  using Narrow = VarianceNoisePolicy<
-      tfhe::leveled::KeySwitch<tlwe_core_params<ModTorus<32>, srcN>, Dst, Kst>>;
+  using Same = VarianceNoisePolicy<torqus::leveled::KeySwitch<
+      tlwe_core_params<ModTorus<16>, srcN>, Dst, Kst>>;
+  using Narrow = VarianceNoisePolicy<torqus::leveled::KeySwitch<
+      tlwe_core_params<ModTorus<32>, srcN>, Dst, Kst>>;
 
   EXPECT_EQ(Same::mod_switch_variance(), 0.0);
   EXPECT_DOUBLE_EQ(Narrow::mod_switch_variance(),
@@ -56,8 +58,8 @@ TEST(Log2FailureProbabilityTest, NoiselessNeverFails) {
 
 TEST(GateFailureProbabilityTest, XorUsesItsDoubledCoefficientsAndMargin) {
   using P = ProductionParams;
-  using And = tfhe::gate::HomAnd<P::Lwe, P::Rlwe, P::Decomp>;
-  using Xor = tfhe::gate::HomXor<P::Lwe, P::Rlwe, P::Decomp>;
+  using And = torqus::gate::HomAnd<P::Lwe, P::Rlwe, P::Decomp>;
+  using Xor = torqus::gate::HomXor<P::Lwe, P::Rlwe, P::Decomp>;
   double v = 1e-4;
   double ms = modswitch_variance<P::Lwe, P::Rlwe>();
   EXPECT_DOUBLE_EQ(gate_bootstrap_input_variance<And>(v, v), 2.0 * v + ms);
@@ -68,8 +70,8 @@ TEST(GateFailureProbabilityTest, XorUsesItsDoubledCoefficientsAndMargin) {
 
 TEST(GateFailureProbabilityTest, ReportsProductionParams) {
   using P = ProductionParams;
-  using And = tfhe::gate::HomAnd<P::Lwe, P::Rlwe, P::Decomp>;
-  using Xor = tfhe::gate::HomXor<P::Lwe, P::Rlwe, P::Decomp>;
+  using And = torqus::gate::HomAnd<P::Lwe, P::Rlwe, P::Decomp>;
+  using Xor = torqus::gate::HomXor<P::Lwe, P::Rlwe, P::Decomp>;
 
   double out = gate_output_variance<P::Lwe, P::Rlwe, P::Decomp, P::Kst>();
   double and_p = steady_state_gate_log2_failure_probability<And, P::Kst>();

@@ -1,5 +1,7 @@
-#include "tfhe/concept/tfhe.hpp"
-#include "tfhe/params.hpp"
+#include "torqus/concept/tfhe.hpp"
+#include "torqus/params.hpp"
+
+using namespace torqus;
 
 namespace tfhe_concept_contract_test {
 

@@ -1,6 +1,6 @@
 # Serialization Format
 
-This page specifies the bytes that `tfhe/serialize.hpp` produces and
+This page specifies the bytes that `torqus/serialize.hpp` produces and
 accepts. There are two layers:
 
 - **Raw format** (`serialize::write` / `read` / `to_bytes` /
@@ -159,7 +159,7 @@ Example: `TLWE<ModTorus<32, uint32_t>, 630>` has the descriptor
 ## Choosing the format in one place
 
 `serialize::Raw` and `serialize::Enveloped`
-([`format.hpp`](https://github.com/rysolis/torqus/blob/main/include/tfhe/serialize/format.hpp))
+([`format.hpp`](https://github.com/rysolis/torqus/blob/main/include/torqus/serialize/format.hpp))
 are the two layers as types. Each has `write`, `read<T>`, `to_bytes`
 and `from_bytes<T>`. Name the format once and call it everywhere:
 
@@ -174,7 +174,7 @@ Changing that one alias switches every call site.
 ## Secret keys
 
 `serialize::write_secret` / `read_secret<SecretLength>`
-([`secret.hpp`](https://github.com/rysolis/torqus/blob/main/include/tfhe/serialize/secret.hpp))
+([`secret.hpp`](https://github.com/rysolis/torqus/blob/main/include/torqus/serialize/secret.hpp))
 save and load a `SecretHolder<SecretLength>`:
 
 | Field | Size | Value |
@@ -203,7 +203,7 @@ A `SecretKey` is made from a loaded secret with
 
 ## Transport
 
-`tfhe/transport.hpp` picks the format for a protocol hand-off by
+`torqus/transport.hpp` picks the format for a protocol hand-off by
 template parameter:
 
 | Transport | Wire bytes |
@@ -229,7 +229,7 @@ template parameter:
   existing encodings don't change.
 - **Tags.** The values in the descriptor table are fixed. A new
   serializable type gets an unused tag (`TypeTag` in
-  [`descriptor.hpp`](https://github.com/rysolis/torqus/blob/main/include/tfhe/serialize/descriptor.hpp)),
+  [`descriptor.hpp`](https://github.com/rysolis/torqus/blob/main/include/torqus/serialize/descriptor.hpp)),
   and a tag is never renumbered or reused. The `static_assert`s in
   [`serialize_test.cpp`](https://github.com/rysolis/torqus/blob/main/test/runtime/tfhe/serialize/serialize_test.cpp)
   pin a sample of descriptors.

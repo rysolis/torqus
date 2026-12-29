@@ -1,16 +1,18 @@
 #include <random>
 
-#include "primitive/torus.hpp"
-#include "primitive/uint.hpp"
+#include "torqus/primitive/torus.hpp"
+#include "torqus/primitive/uint.hpp"
 
-#include "algebra/poly.hpp"
+#include "torqus/algebra/poly.hpp"
 
-#include "tfhe/cryptor.hpp"
-#include "tfhe/cryptor/traits.hpp"
-#include "tfhe/decryptor.hpp"
-#include "tfhe/encryptor.hpp"
-#include "tfhe/params.hpp"
-#include "tfhe/secret_key.hpp"
+#include "torqus/cryptor.hpp"
+#include "torqus/cryptor/traits.hpp"
+#include "torqus/decryptor.hpp"
+#include "torqus/encryptor.hpp"
+#include "torqus/params.hpp"
+#include "torqus/secret_key.hpp"
+
+using namespace torqus;
 
 using Engine = std::mt19937;
 

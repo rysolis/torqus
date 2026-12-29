@@ -28,7 +28,7 @@ variable {N l : ℕ}
 /-! ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 ## REVIEW: model of the C++ code
 
-Compare the definitions with `include/tfhe/operation/bootstrap/blindrotate.hpp`.
+Compare the definitions with `include/torqus/operation/bootstrap/blindrotate.hpp`.
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ -/
 
 /-- `acc` after the first `k` rounds of the loop in

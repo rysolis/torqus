@@ -41,7 +41,7 @@ target_include_directories(torqus-libs
 # library replacing it breaks processes that mix allocators (for example a
 # plugin loaded into a host that allocates with another one).
 #
-# algebra/container.hpp heap-allocates a buffer per Poly/Vector (see
+# torqus/algebra/container.hpp heap-allocates a buffer per Poly/Vector (see
 # Container::storage_), so a fast allocator such as mimalloc does speed
 # torqus up; an application that wants that links mimalloc into its own
 # executable. TORQUS_USE_MIMALLOC does exactly that for this repository's
@@ -83,7 +83,7 @@ endfunction()
 # --------------------------------------------
 # SIMD lane
 # --------------------------------------------
-# algebra/detail/simd_ops.hpp picks its NEON vs. scalar Lane strategy at
+# torqus/algebra/detail/simd_ops.hpp picks its NEON vs. scalar Lane strategy at
 # compile time from __ARM_NEON (compiler-predefined on NEON-capable
 # targets) together with TORQUS_DISABLE_SIMD, which this option controls --
 # OFF forces every torqus-libs consumer (this repo's own tests, or any
@@ -91,7 +91,7 @@ endfunction()
 # when the compiler could do NEON. Useful to
 # A/B the NEON add/sub path, or as an escape hatch if it ever misbehaves on
 # a given toolchain.
-option(TORQUS_ENABLE_SIMD "Use ARM NEON vector instructions for Poly/Vector add-sub where available (algebra/detail/simd_ops.hpp)" ON)
+option(TORQUS_ENABLE_SIMD "Use ARM NEON vector instructions for Poly/Vector add-sub where available (torqus/algebra/detail/simd_ops.hpp)" ON)
 
 if(NOT TORQUS_ENABLE_SIMD)
   target_compile_definitions(torqus-libs INTERFACE TORQUS_DISABLE_SIMD)
@@ -116,7 +116,7 @@ endif()
 # --------------------------------------------
 # Fresh-encryption noise
 # --------------------------------------------
-# tfhe/params.hpp's alpha_of<Params> is a param set's
+# torqus/params.hpp's alpha_of<Params> is a param set's
 # noise_params<AlphaBits>::alpha (0 if none was mixed in), the standard
 # deviation tlwe_cryptor.hpp/trlwe_cryptor.hpp/trgsw_cryptor.hpp sample
 # Gaussian noise with at encryption. ON defines
@@ -133,7 +133,7 @@ endif()
 # --------------------------------------------
 # Threading
 # --------------------------------------------
-# tfhe/utility/thread_pool.hpp (ThreadPool) is std::thread-based, for
+# torqus/utility/thread_pool.hpp (ThreadPool) is std::thread-based, for
 # consumers that want to parallelize work across ciphertexts/entities of
 # their own. Not linked under Emscripten -- a wasm consumer that wants a
 # thread pool sizes and configures it on its own build's terms (e.g.

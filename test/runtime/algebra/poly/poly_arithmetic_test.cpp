@@ -1,9 +1,11 @@
 #include <gtest/gtest.h>
 
-#include "primitive/modint.hpp"
-#include "primitive/torus.hpp"
+#include "torqus/primitive/modint.hpp"
+#include "torqus/primitive/torus.hpp"
 
-#include "algebra/poly.hpp"
+#include "torqus/algebra/poly.hpp"
+
+using namespace torqus;
 
 namespace poly_arithmetic_test {
 using TestContexts = ::testing::Types<ModInt<7>, ModInt<32>, ModTorus<16>>;

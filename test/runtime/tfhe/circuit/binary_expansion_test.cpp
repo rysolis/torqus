@@ -1,21 +1,23 @@
-#include "tfhe/circuit/binary_expansion.hpp"
+#include "torqus/circuit/binary_expansion.hpp"
 #include <gtest/gtest.h>
 
 #include <array>
 #include <iomanip>
 #include <vector>
 
-#include "primitive/torus.hpp"
+#include "torqus/primitive/torus.hpp"
 
-#include "tfhe/cipher.hpp"
-#include "tfhe/decryptor.hpp"
-#include "tfhe/encryptor.hpp"
-#include "tfhe/key_generation.hpp"
-#include "tfhe/params.hpp"
-#include "tfhe/secret_key.hpp"
-#include "tfhe/utility/random_generator.hpp"
+#include "torqus/cipher.hpp"
+#include "torqus/decryptor.hpp"
+#include "torqus/encryptor.hpp"
+#include "torqus/key_generation.hpp"
+#include "torqus/params.hpp"
+#include "torqus/secret_key.hpp"
+#include "torqus/utility/random_generator.hpp"
 
 #include "support/params.hpp"
+
+using namespace torqus;
 
 namespace binary_expansion_test {
 
@@ -65,7 +67,7 @@ class BinaryExpansionFixture : public ::testing::Test {
   const EvalKey<Lwe, Rlwe, Decomp, Kst>& eval_key_ = keys_.eval_key;
   Encryptor<SecretKey<Lwe>, Engine> encryptor_{secret_key_, eng_};
   Decryptor<Lwe> decryptor_{secret_key_};
-  using Circuit = tfhe::circuit::BinaryExpansion<4, Lwe, Rlwe, Decomp, Kst>;
+  using Circuit = torqus::circuit::BinaryExpansion<4, Lwe, Rlwe, Decomp, Kst>;
 };
 
 template <typename Config>
@@ -166,8 +168,8 @@ TYPED_TEST(BinaryExpansionCorrectnessTest, FusedKeySwitchMatchesDefault) {
   using Torus = typename Lwe::torus_type;
 
   using Fused =
-      tfhe::circuit::BinaryExpansion<4, Lwe, Rlwe, Decomp, Kst,
-                                     tfhe::bootstrap::GateBootstrap, true>;
+      torqus::circuit::BinaryExpansion<4, Lwe, Rlwe, Decomp, Kst,
+                                       torqus::bootstrap::GateBootstrap, true>;
 
   for (const auto& tc : TestFixture::cases()) {
     const Dial<4> a(tc.a);

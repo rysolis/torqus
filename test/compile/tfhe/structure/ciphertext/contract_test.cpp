@@ -1,6 +1,8 @@
-#include "primitive/torus.hpp"
+#include "torqus/primitive/torus.hpp"
 
-#include "tfhe/structure/ciphertext/concepts.hpp"
+#include "torqus/structure/ciphertext/concepts.hpp"
+
+using namespace torqus;
 
 using Torus = ModTorus<16>;
 

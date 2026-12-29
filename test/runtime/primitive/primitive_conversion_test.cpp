@@ -1,8 +1,10 @@
 #include <gtest/gtest.h>
 
-#include "primitive/modint.hpp"
-#include "primitive/torus.hpp"
-#include "primitive/uint.hpp"
+#include "torqus/primitive/modint.hpp"
+#include "torqus/primitive/torus.hpp"
+#include "torqus/primitive/uint.hpp"
+
+using namespace torqus;
 
 TEST(PrimitiveConversionTest, UInt2ModInt) {
   using Zp = ModInt<12289>;

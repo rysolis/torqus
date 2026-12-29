@@ -1,11 +1,13 @@
-#include "tfhe/structure/ciphertext/trlwe.hpp"
+#include "torqus/structure/ciphertext/trlwe.hpp"
 #include <gtest/gtest.h>
 
-#include "primitive/torus.hpp"
+#include "torqus/primitive/torus.hpp"
 
-#include "algebra/poly.hpp"
+#include "torqus/algebra/poly.hpp"
 
-#include "tfhe/params.hpp"
+#include "torqus/params.hpp"
+
+using namespace torqus;
 
 namespace trlwe_basic_test {
 

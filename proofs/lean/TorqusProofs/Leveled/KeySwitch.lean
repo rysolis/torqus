@@ -28,10 +28,10 @@ variable {R : Type*} [CommRing R] {n : ℕ}
 /-! ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 ## REVIEW: model of the C++ code
 
-Compare each definition with `include/tfhe/cryptor/detail/tlwe_cryptor.hpp`,
-`include/tfhe/structure/ciphertext/tlwe.hpp`,
-`include/tfhe/structure/key/key_switch_key.hpp` and
-`include/tfhe/operation/leveled/key_switch.hpp`.
+Compare each definition with `include/torqus/cryptor/detail/tlwe_cryptor.hpp`,
+`include/torqus/structure/ciphertext/tlwe.hpp`,
+`include/torqus/structure/key/key_switch_key.hpp` and
+`include/torqus/operation/leveled/key_switch.hpp`.
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ -/
 
 /-- `tlwe::encrypt<Params>(secret, eng, message)`: `s i` is `secret[i]`, `a`

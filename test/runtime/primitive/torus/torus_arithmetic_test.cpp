@@ -4,8 +4,10 @@
 #include <cstdint>
 #include <vector>
 
-#include "primitive/torus.hpp"
-#include "primitive/uint.hpp"
+#include "torqus/primitive/torus.hpp"
+#include "torqus/primitive/uint.hpp"
+
+using namespace torqus;
 
 namespace modtorus_arithmetic_test {
 struct Ctx1 {
@@ -18,7 +20,7 @@ struct Ctx3 {
   using torus_type = ModTorus<32>;
 };
 // QBit=64 exercises the "qbit spans the full native word width" sentinel
-// path (see tfhe/math/modswitch.hpp).
+// path (see torqus/math/modswitch.hpp).
 struct Ctx4 {
   using torus_type = ModTorus<64>;
 };

@@ -26,7 +26,7 @@ variable {N l : ℕ}
 /-! ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 ## REVIEW: model of the C++ code
 
-Compare the definition with `include/tfhe/structure/key/bootstrap_key.hpp`.
+Compare the definition with `include/torqus/structure/key/bootstrap_key.hpp`.
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ -/
 
 /-- `bootstrap_key::generate<Lwe, Rlwe, Decomp>(cryptor, secret)` for a

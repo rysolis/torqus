@@ -1,10 +1,12 @@
 #include <gtest/gtest.h>
 
-#include "primitive/modint.hpp"
-#include "primitive/uint.hpp"
+#include "torqus/primitive/modint.hpp"
+#include "torqus/primitive/uint.hpp"
 
-#include "algebra/poly.hpp"
-#include "algebra/vector.hpp"
+#include "torqus/algebra/poly.hpp"
+#include "torqus/algebra/vector.hpp"
+
+using namespace torqus;
 
 namespace vector_test {
 using TestContexts = ::testing::Types<UInt>;

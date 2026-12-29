@@ -1,7 +1,9 @@
-#include "primitive/concept/convertible.hpp"
-#include "primitive/concept/primitive.hpp"
-#include "primitive/concept/torus.hpp"
-#include "primitive/torus.hpp"
+#include "torqus/primitive/concept/convertible.hpp"
+#include "torqus/primitive/concept/primitive.hpp"
+#include "torqus/primitive/concept/torus.hpp"
+#include "torqus/primitive/torus.hpp"
+
+using namespace torqus;
 
 // ModTorus<Q> ======================
 static_assert(primitive_concept<ModTorus<16>>);

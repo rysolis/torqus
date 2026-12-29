@@ -25,7 +25,7 @@ variable {R : Type*} [CommRing R] {N : ℕ}
 /-! ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 ## REVIEW: model of the C++ code
 
-Compare each definition with `include/tfhe/operation/leveled/sample_extract.hpp`.
+Compare each definition with `include/torqus/operation/leveled/sample_extract.hpp`.
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ -/
 
 /-- `SampleExtract::exec_impl(trlwe, p)`. The `TLWE` constructor taking a

@@ -27,7 +27,7 @@ bootstrap は入力の雑音を捨てるので、回路の 2 段目以降では�
 
 ## 各段の分散
 
-`VarianceNoisePolicy<Op>`（[`variance_noise.hpp`](https://github.com/rysolis/torqus/blob/main/include/tfhe/utility/analysis/variance_noise.hpp)）が演算ごとに 1 つずつ式を実装しています。`compute` は、演算の雑音を持つ入力（暗号文、`BlindRotate`・`GateBootstrap`・`KeySwitch` では鍵）の分散を受け取り、出力の分散を返します。
+`VarianceNoisePolicy<Op>`（[`variance_noise.hpp`](https://github.com/rysolis/torqus/blob/main/include/torqus/utility/analysis/variance_noise.hpp)）が演算ごとに 1 つずつ式を実装しています。`compute` は、演算の雑音を持つ入力（暗号文、`BlindRotate`・`GateBootstrap`・`KeySwitch` では鍵）の分散を受け取り、出力の分散を返します。
 
 | 段 | 加わる分散 | 出典 |
 | --- | --- | --- |
@@ -108,6 +108,6 @@ python3 tools/noise_histogram/plot_noise_histogram.py out.csv [out.png]
 
 ## テストが確認していること
 
-演算ごとのテスト（`gate_bootstrap_test.cpp`、`key_switch_test.cpp`、`cmux_test.cpp` など）は、各結果を `NoisePolicy<Op>`（[`noise.hpp`](https://github.com/rysolis/torqus/blob/main/include/tfhe/utility/analysis/noise.hpp)）の最悪評価の上界と、予測した分散から求めた 1 サンプル用の 99% のしきい値 `confidence_threshold`（[`test/support/tracking.hpp`](https://github.com/rysolis/torqus/blob/main/test/support/tracking.hpp)）と比べます。しきい値は、サブガウスの裾の評価 P(|X| > t) ≤ 2·exp(-t²/(2σ²)) に係数の数での union bound をかけたものです。これで捉えるのは演算や式の誤りで、パラメータが弱すぎることではありません。
+演算ごとのテスト（`gate_bootstrap_test.cpp`、`key_switch_test.cpp`、`cmux_test.cpp` など）は、各結果を `NoisePolicy<Op>`（[`noise.hpp`](https://github.com/rysolis/torqus/blob/main/include/torqus/utility/analysis/noise.hpp)）の最悪評価の上界と、予測した分散から求めた 1 サンプル用の 99% のしきい値 `confidence_threshold`（[`test/support/tracking.hpp`](https://github.com/rysolis/torqus/blob/main/test/support/tracking.hpp)）と比べます。しきい値は、サブガウスの裾の評価 P(|X| > t) ≤ 2·exp(-t²/(2σ²)) に係数の数での union bound をかけたものです。これで捉えるのは演算や式の誤りで、パラメータが弱すぎることではありません。
 
 公開鍵暗号化（0 の暗号文を複数足したもの）の雑音は扱っていません。

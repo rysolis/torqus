@@ -1,4 +1,4 @@
-#include "tfhe/operation/leveled/sample_extract.hpp"
+#include "torqus/operation/leveled/sample_extract.hpp"
 #include <gtest/gtest.h>
 
 #include <iomanip>
@@ -6,14 +6,16 @@
 #include <optional>
 #include <stdexcept>
 
-#include "algebra/utility/utility.hpp"
+#include "torqus/algebra/utility/utility.hpp"
 
-#include "tfhe/decryptor.hpp"
-#include "tfhe/encryptor.hpp"
-#include "tfhe/key_generation.hpp"
-#include "tfhe/params.hpp"
-#include "tfhe/secret_key.hpp"
-#include "tfhe/utility/random_generator.hpp"
+#include "torqus/decryptor.hpp"
+#include "torqus/encryptor.hpp"
+#include "torqus/key_generation.hpp"
+#include "torqus/params.hpp"
+#include "torqus/secret_key.hpp"
+#include "torqus/utility/random_generator.hpp"
+
+using namespace torqus;
 
 namespace sample_extract_test {
 
@@ -114,7 +116,7 @@ TYPED_TEST(SampleExtractCorrectnessTest, VerifyCorrectness) {
     // Act
     // ==================================
     TLWE<Torus, n> res_ct =
-        tfhe::leveled::SampleExtract<Lwe, Rlwe>::exec_impl(pt_ct, idx);
+        torqus::leveled::SampleExtract<Lwe, Rlwe>::exec_impl(pt_ct, idx);
 
     // ==================================
     // Assert
@@ -150,6 +152,6 @@ TYPED_TEST(SampleExtractCorrectnessTest, ThrowsForIndexNotBelowN) {
   constexpr uint32_t N = Rlwe::N;
 
   const TRLWE<rTorus, N> ct;
-  EXPECT_THROW((tfhe::leveled::SampleExtract<Lwe, Rlwe>::exec_impl(ct, N)),
+  EXPECT_THROW((torqus::leveled::SampleExtract<Lwe, Rlwe>::exec_impl(ct, N)),
                std::out_of_range);
 }

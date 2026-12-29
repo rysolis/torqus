@@ -1,4 +1,4 @@
-// "Formula" tests for tfhe/utility/analysis/noise.hpp: each
+// "Formula" tests for torqus/utility/analysis/noise.hpp: each
 // NoisePolicy<Op>::compute() is called directly, with hand-picked bounds
 // instead of ones observed from a real encrypt/exec/decrypt run. Each test
 // computes its expected value from the same named coefficients (B, l, N, n, t,
@@ -15,14 +15,16 @@
 // that is a separate, statistical question left to each Op's own runtime
 // test (e.g. key_switch_test.cpp's EXPECT_LE(norm, tracker->get(...))).
 
-#include "tfhe/utility/analysis/noise.hpp"
+#include "torqus/utility/analysis/noise.hpp"
 #include <gtest/gtest.h>
 
 #include <bit>
 #include <cmath>
 #include <limits>
 
-#include "tfhe/params.hpp"
+#include "torqus/params.hpp"
+
+using namespace torqus;
 
 namespace noise_test {
 
@@ -55,7 +57,7 @@ TEST(NoiseFormulaTest, AddSumsBothInputBounds) {
   const double e_lhs = 0.5;
   const double e_rhs = 0.25;
 
-  double bound = NoisePolicy<tfhe::leveled::Add<Rlwe>>::compute(e_lhs, e_rhs);
+  double bound = NoisePolicy<torqus::leveled::Add<Rlwe>>::compute(e_lhs, e_rhs);
   EXPECT_DOUBLE_EQ(bound, ExpectedBound(e_lhs + e_rhs));
 }
 
@@ -67,7 +69,7 @@ TEST(NoiseFormulaTest, SubSumsBothInputBounds) {
   const double e_lhs = 0.5;
   const double e_rhs = 0.25;
 
-  double bound = NoisePolicy<tfhe::leveled::Sub<Rlwe>>::compute(e_lhs, e_rhs);
+  double bound = NoisePolicy<torqus::leveled::Sub<Rlwe>>::compute(e_lhs, e_rhs);
   EXPECT_DOUBLE_EQ(bound, ExpectedBound(e_lhs + e_rhs));
 }
 
@@ -83,7 +85,7 @@ TEST(NoiseFormulaTest, ExternalProductAppliesDecompositionCoefficients) {
   const double e_rhs = 0.25;
 
   double bound =
-      NoisePolicy<tfhe::bootstrap::ExternalProduct<Rlwe, Decomp>>::compute(
+      NoisePolicy<torqus::bootstrap::ExternalProduct<Rlwe, Decomp>>::compute(
           e_gsw, e_rhs);
 
   double expected = (2.0 * l * N * static_cast<double>(B) / 2.0) * e_gsw +
@@ -103,7 +105,7 @@ TEST(NoiseFormulaTest, CMuxUsesMaxOfInputsWhenRhsLarger) {
   const double e_lhs = 0.125;
   const double e_rhs = 0.375;  // larger than e_lhs
 
-  double bound = NoisePolicy<tfhe::bootstrap::CMux<Rlwe, Decomp>>::compute(
+  double bound = NoisePolicy<torqus::bootstrap::CMux<Rlwe, Decomp>>::compute(
       e_selector, e_lhs, e_rhs);
 
   double expected = (2.0 * l * N * static_cast<double>(B) / 2.0) * e_selector +
@@ -125,7 +127,7 @@ TEST(NoiseFormulaTest, CMuxUsesMaxOfInputsWhenLhsLarger) {
   const double e_lhs = 0.375;  // larger than e_rhs
   const double e_rhs = 0.125;
 
-  double bound = NoisePolicy<tfhe::bootstrap::CMux<Rlwe, Decomp>>::compute(
+  double bound = NoisePolicy<torqus::bootstrap::CMux<Rlwe, Decomp>>::compute(
       e_selector, e_lhs, e_rhs);
 
   double expected = (2.0 * l * N * static_cast<double>(B) / 2.0) * e_selector +
@@ -159,7 +161,7 @@ TEST(NoiseFormulaTest, BlindRotateScalesKeyNoiseByN) {
   const double e_bk = 0.5;
 
   double bound =
-      NoisePolicy<tfhe::bootstrap::BlindRotate<Lwe, Rlwe, Decomp>>::compute(
+      NoisePolicy<torqus::bootstrap::BlindRotate<Lwe, Rlwe, Decomp>>::compute(
           e_bk);
   EXPECT_DOUBLE_EQ(bound,
                    ExpectedBound(ExpectedBlindRotateBound(n, N, B, l, e_bk)));
@@ -175,7 +177,7 @@ TEST(NoiseFormulaTest, GateBootstrapMatchesBlindRotateFormula) {
   const double e_bk = 0.5;
 
   double bound =
-      NoisePolicy<tfhe::bootstrap::GateBootstrap<Lwe, Rlwe, Decomp>>::compute(
+      NoisePolicy<torqus::bootstrap::GateBootstrap<Lwe, Rlwe, Decomp>>::compute(
           e_bk);
   EXPECT_DOUBLE_EQ(bound,
                    ExpectedBound(ExpectedBlindRotateBound(n, N, B, l, e_bk)));
@@ -194,8 +196,9 @@ TEST(NoiseFormulaTest, KeySwitchCombinesSrcBoundAndKeyNoise) {
   const double e_src = 0.5;
   const double e_ksk = 0.25;
 
-  double bound = NoisePolicy<tfhe::leveled::KeySwitch<Src, Dst, Kst>>::compute(
-      e_src, e_ksk);
+  double bound =
+      NoisePolicy<torqus::leveled::KeySwitch<Src, Dst, Kst>>::compute(e_src,
+                                                                      e_ksk);
 
   double expected = e_src +
                     (static_cast<double>(srcN) * t * (0.5 * K)) * e_ksk +
@@ -217,8 +220,9 @@ TEST(NoiseFormulaTest, KeySwitchAddsModSwitchRoundingWhenNarrowing) {
   const double e_src = 0.5;
   const double e_ksk = 0.25;
 
-  double bound = NoisePolicy<tfhe::leveled::KeySwitch<Src, Dst, Kst>>::compute(
-      e_src, e_ksk);
+  double bound =
+      NoisePolicy<torqus::leveled::KeySwitch<Src, Dst, Kst>>::compute(e_src,
+                                                                      e_ksk);
 
   double expected = e_src +
                     (static_cast<double>(srcN) * t * (0.5 * K)) * e_ksk +

@@ -9,7 +9,9 @@ int gadget_digit = 0;
 template <typename T>
 concept power_of_two_concept = true;
 
-#include "tfhe/math/modswitch.hpp"
-#include "tfhe/operation/bootstrap/gate_bootstrap.hpp"
-#include "tfhe/operation/leveled/key_switch.hpp"
-#include "tfhe/structure/gadget/gadget_repr.hpp"
+#include "torqus/math/modswitch.hpp"
+#include "torqus/operation/bootstrap/gate_bootstrap.hpp"
+#include "torqus/operation/leveled/key_switch.hpp"
+#include "torqus/structure/gadget/gadget_repr.hpp"
+
+using namespace torqus;

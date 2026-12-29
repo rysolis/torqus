@@ -1,4 +1,4 @@
-#include "tfhe/utility/random_generator.hpp"
+#include "torqus/utility/random_generator.hpp"
 #include <gtest/gtest.h>
 
 #include <cstdint>
@@ -6,6 +6,8 @@
 #include <type_traits>
 #include <utility>
 #include <vector>
+
+using namespace torqus;
 
 namespace {
 

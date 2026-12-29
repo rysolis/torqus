@@ -8,26 +8,28 @@
 #include <utility>
 #include <vector>
 
-#include "algebra/poly.hpp"
-#include "algebra/poly_mul.hpp"
+#include "torqus/algebra/poly.hpp"
+#include "torqus/algebra/poly_mul.hpp"
 
-#include "tfhe/cipher.hpp"
-#include "tfhe/circuit/binary_expansion.hpp"
-#include "tfhe/circuit/reslot.hpp"
-#include "tfhe/decryptor.hpp"
-#include "tfhe/encryptor.hpp"
-#include "tfhe/evaluator.hpp"
-#include "tfhe/gate/hom_and.hpp"
-#include "tfhe/key_generation.hpp"
-#include "tfhe/operation/bootstrap/gate_bootstrap.hpp"
-#include "tfhe/operation/bootstrap/primitives/external_product.hpp"
-#include "tfhe/secret_key.hpp"
-#include "tfhe/serialize.hpp"
-#include "tfhe/structure/ciphertext/tlwe.hpp"
-#include "tfhe/structure/key/bootstrap_key.hpp"
-#include "tfhe/utility/random_generator.hpp"
+#include "torqus/cipher.hpp"
+#include "torqus/circuit/binary_expansion.hpp"
+#include "torqus/circuit/reslot.hpp"
+#include "torqus/decryptor.hpp"
+#include "torqus/encryptor.hpp"
+#include "torqus/evaluator.hpp"
+#include "torqus/gate/hom_and.hpp"
+#include "torqus/key_generation.hpp"
+#include "torqus/operation/bootstrap/gate_bootstrap.hpp"
+#include "torqus/operation/bootstrap/primitives/external_product.hpp"
+#include "torqus/secret_key.hpp"
+#include "torqus/serialize.hpp"
+#include "torqus/structure/ciphertext/tlwe.hpp"
+#include "torqus/structure/key/bootstrap_key.hpp"
+#include "torqus/utility/random_generator.hpp"
 
 #include "support/params.hpp"
+
+using namespace torqus;
 
 // Stand-ins for the replacement points a transform-based (e.g. NTT)
 // implementation can use, each delegating its arithmetic to the default so
@@ -125,32 +127,33 @@ class WrappedExternalProduct {
   static TRLWE<Torus, R::N> exec_impl(const WrappedTrgsw& key,
                                       const TRLWE<Torus, R::N>& trlwe) {
     ++wrapped_calls;
-    return tfhe::bootstrap::ExternalProduct<R, D>::exec_impl(key.trgsw, trlwe);
+    return torqus::bootstrap::ExternalProduct<R, D>::exec_impl(key.trgsw,
+                                                               trlwe);
   }
 };
 
 template <typename L, typename R, typename D>
 using WrappedGateBootstrap =
-    tfhe::bootstrap::BasicGateBootstrap<L, R, D, WrappedExternalProduct>;
+    torqus::bootstrap::BasicGateBootstrap<L, R, D, WrappedExternalProduct>;
 
 // The default Backend's own key type is the key as generated.
 static_assert(
     std::same_as<
-        tfhe::bootstrap::GateBootstrap<Lwe, Rlwe, Decomp>::bootstrap_key_type,
+        torqus::bootstrap::GateBootstrap<Lwe, Rlwe, Decomp>::bootstrap_key_type,
         BootstrapKey<rTorus, N, l, n>>);
 
 // Gates and circuits take the key type of the Backend they are given.
 static_assert(
-    std::same_as<tfhe::gate::HomAnd<Lwe, Rlwe, Decomp,
-                                    WrappedGateBootstrap>::bootstrap_key_type,
+    std::same_as<torqus::gate::HomAnd<Lwe, Rlwe, Decomp,
+                                      WrappedGateBootstrap>::bootstrap_key_type,
                  WrappedBootstrapKey<n>>);
-static_assert(std::same_as<tfhe::circuit::BinaryExpansion<
+static_assert(std::same_as<torqus::circuit::BinaryExpansion<
                                4, Lwe, Rlwe, Decomp, Kst,
                                WrappedGateBootstrap>::bootstrap_key_type,
                            WrappedBootstrapKey<n>>);
 static_assert(std::same_as<
-              tfhe::circuit::Reslot<2, 4, Lwe, Rlwe, Decomp, Kst,
-                                    WrappedGateBootstrap>::bootstrap_key_type,
+              torqus::circuit::Reslot<2, 4, Lwe, Rlwe, Decomp, Kst,
+                                      WrappedGateBootstrap>::bootstrap_key_type,
               WrappedBootstrapKey<n>>);
 
 // An Evaluator takes the key's type from the EvalKey it is given.
@@ -158,7 +161,7 @@ static_assert(
     std::same_as<decltype(Evaluator(std::declval<EvalKey<Lwe, Rlwe, Decomp, Kst,
                                                          TransformedKey>>())),
                  Evaluator<Lwe, Rlwe, Decomp, Kst,
-                           tfhe::bootstrap::GateBootstrap, TransformedKey>>);
+                           torqus::bootstrap::GateBootstrap, TransformedKey>>);
 
 }  // namespace external_product_swap_test
 
@@ -214,14 +217,14 @@ TEST_F(ExternalProductSwapTest, HomAndUsesSwappedExternalProductAndKey) {
 
       wrapped_calls = 0;
       const auto swapped =
-          tfhe::gate::HomAnd<Lwe, Rlwe, Decomp,
-                             WrappedGateBootstrap>::exec_impl(lhs_ct, rhs_ct,
-                                                              wrapped_bk);
+          torqus::gate::HomAnd<Lwe, Rlwe, Decomp,
+                               WrappedGateBootstrap>::exec_impl(lhs_ct, rhs_ct,
+                                                                wrapped_bk);
       // One external product per CMux, one CMux per BlindRotate round.
       EXPECT_EQ(static_cast<int>(n), wrapped_calls);
 
-      const auto reference =
-          tfhe::gate::HomAnd<Lwe, Rlwe, Decomp>::exec_impl(lhs_ct, rhs_ct, bk_);
+      const auto reference = torqus::gate::HomAnd<Lwe, Rlwe, Decomp>::exec_impl(
+          lhs_ct, rhs_ct, bk_);
       for (uint32_t i = 0; i < N; ++i) {
         EXPECT_EQ(reference.tlwe().a()[i], swapped.tlwe().a()[i]);
       }
@@ -247,7 +250,7 @@ TEST_F(ExternalProductSwapTest, HomAndAccumulatesInTransformedDomain) {
   forward_calls = 0;
   transformed_mul_calls = 0;
   inverse_calls = 0;
-  const auto swapped = tfhe::gate::HomAnd<Lwe, Rlwe, Decomp>::exec_impl(
+  const auto swapped = torqus::gate::HomAnd<Lwe, Rlwe, Decomp>::exec_impl(
       lhs_ct, rhs_ct, prepared_bk);
   // Per external product (one per BlindRotate round): each of the 2l digits
   // is transformed once, 4l products are accumulated, and only the two sums
@@ -258,7 +261,7 @@ TEST_F(ExternalProductSwapTest, HomAndAccumulatesInTransformedDomain) {
 
   // Bit-identical to the gate run with the key as generated.
   const auto reference =
-      tfhe::gate::HomAnd<Lwe, Rlwe, Decomp>::exec_impl(lhs_ct, rhs_ct, bk_);
+      torqus::gate::HomAnd<Lwe, Rlwe, Decomp>::exec_impl(lhs_ct, rhs_ct, bk_);
   for (uint32_t i = 0; i < N; ++i) {
     EXPECT_EQ(reference.tlwe().a()[i], swapped.tlwe().a()[i]);
   }

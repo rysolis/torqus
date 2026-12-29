@@ -30,15 +30,17 @@
 #include <thread>
 #include <vector>
 
-#include "tfhe/decryptor.hpp"
-#include "tfhe/encryptor.hpp"
-#include "tfhe/gate.hpp"
-#include "tfhe/key_generation.hpp"
-#include "tfhe/operation.hpp"
-#include "tfhe/params.hpp"
-#include "tfhe/secret_key.hpp"
-#include "tfhe/utility/analysis/variance_noise.hpp"
-#include "tfhe/utility/random_generator.hpp"
+#include "torqus/decryptor.hpp"
+#include "torqus/encryptor.hpp"
+#include "torqus/gate.hpp"
+#include "torqus/key_generation.hpp"
+#include "torqus/operation.hpp"
+#include "torqus/params.hpp"
+#include "torqus/secret_key.hpp"
+#include "torqus/utility/analysis/variance_noise.hpp"
+#include "torqus/utility/random_generator.hpp"
+
+using namespace torqus;
 
 namespace {
 
@@ -56,13 +58,14 @@ constexpr uint32_t N = Rlwe::N;
 
 using Engine = RandomGenerator<std::mt19937>;
 using Ciphertext = TLWE<Torus, n>;
-using BootstrapKey = tfhe::gate::HomAnd<Lwe, Rlwe, Decomp>::bootstrap_key_type;
+using BootstrapKey =
+    torqus::gate::HomAnd<Lwe, Rlwe, Decomp>::bootstrap_key_type;
 using KeySwitchKeyType = KeySwitchKey<Torus, n, Kst::t, N>;
 
 template <typename Gate>
 Ciphertext apply(const Ciphertext& x, const Ciphertext& y,
                  const BootstrapKey& bk, const KeySwitchKeyType& ksk) {
-  return tfhe::leveled::KeySwitch<ExtractedLwe<Rlwe>, Lwe, Kst>::exec_impl(
+  return torqus::leveled::KeySwitch<ExtractedLwe<Rlwe>, Lwe, Kst>::exec_impl(
       Gate::exec_impl(x, y, bk).tlwe(), ksk);
 }
 
@@ -92,13 +95,13 @@ GateKind kind(const char* name, bool (*truth)(bool, bool)) {
 
 constexpr uint32_t kLayers = 4;
 const GateKind kGates[kLayers] = {
-    kind<tfhe::gate::HomAnd<Lwe, Rlwe, Decomp>>(
+    kind<torqus::gate::HomAnd<Lwe, Rlwe, Decomp>>(
         "and", [](bool a, bool b) { return a && b; }),
-    kind<tfhe::gate::HomOr<Lwe, Rlwe, Decomp>>(
+    kind<torqus::gate::HomOr<Lwe, Rlwe, Decomp>>(
         "or", [](bool a, bool b) { return a || b; }),
-    kind<tfhe::gate::HomAndNot<Lwe, Rlwe, Decomp>>(
+    kind<torqus::gate::HomAndNot<Lwe, Rlwe, Decomp>>(
         "and_not", [](bool a, bool b) { return a && !b; }),
-    kind<tfhe::gate::HomXor<Lwe, Rlwe, Decomp>>(
+    kind<torqus::gate::HomXor<Lwe, Rlwe, Decomp>>(
         "xor", [](bool a, bool b) { return a != b; }),
 };
 

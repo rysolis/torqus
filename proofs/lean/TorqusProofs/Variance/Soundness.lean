@@ -13,7 +13,7 @@ public import TorqusProofs.Variance.Policy
 One result per operation: with the hypotheses below, the output's phase is
 its message plus an error, and each coefficient of that error, as a fraction
 of the Torus, has second moment at most what `VarianceNoisePolicy`
-(`include/tfhe/utility/analysis/variance_noise.hpp`) computes from the keys'
+(`include/torqus/utility/analysis/variance_noise.hpp`) computes from the keys'
 and the inputs' bounds. The other variance files are the steps of these.
 -/
 

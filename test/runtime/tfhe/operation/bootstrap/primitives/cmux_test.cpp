@@ -1,29 +1,31 @@
-#include "tfhe/operation/bootstrap/primitives/cmux.hpp"
+#include "torqus/operation/bootstrap/primitives/cmux.hpp"
 #include <gtest/gtest.h>
 
 #include <cmath>
 #include <memory>
 #include <random>
 
-#include "primitive/torus.hpp"
-#include "primitive/uint.hpp"
+#include "torqus/primitive/torus.hpp"
+#include "torqus/primitive/uint.hpp"
 
-#include "algebra/poly.hpp"
-#include "algebra/utility/randomize.hpp"
-#include "algebra/utility/utility.hpp"
+#include "torqus/algebra/poly.hpp"
+#include "torqus/algebra/utility/randomize.hpp"
+#include "torqus/algebra/utility/utility.hpp"
 
-#include "tfhe/cryptor/detail/trgsw_cryptor.hpp"
-#include "tfhe/decryptor.hpp"
-#include "tfhe/encryptor.hpp"
-#include "tfhe/key_generation.hpp"
-#include "tfhe/params.hpp"
-#include "tfhe/secret_key.hpp"
-#include "tfhe/structure/ciphertext/trgsw.hpp"
-#include "tfhe/structure/ciphertext/trlwe.hpp"
-#include "tfhe/structure/key/public_key.hpp"
-#include "tfhe/utility/random_generator.hpp"
+#include "torqus/cryptor/detail/trgsw_cryptor.hpp"
+#include "torqus/decryptor.hpp"
+#include "torqus/encryptor.hpp"
+#include "torqus/key_generation.hpp"
+#include "torqus/params.hpp"
+#include "torqus/secret_key.hpp"
+#include "torqus/structure/ciphertext/trgsw.hpp"
+#include "torqus/structure/ciphertext/trlwe.hpp"
+#include "torqus/structure/key/public_key.hpp"
+#include "torqus/utility/random_generator.hpp"
 
 #include "support/tracking.hpp"
+
+using namespace torqus;
 
 namespace cmux_test {
 
@@ -127,7 +129,7 @@ TYPED_TEST(CMuxCorrectnessTest, VerifyCorrectness) {
     // Act
     // ==================================
     TRLWE<rTorus, N> res_ct =
-        Tracked<tfhe::bootstrap::CMux<Rlwe, Decomp>, Tracking>::exec(
+        Tracked<torqus::bootstrap::CMux<Rlwe, Decomp>, Tracking>::exec(
             selector_ct, lhs_ct, rhs_ct);
 
     // ==================================
@@ -224,8 +226,8 @@ TYPED_TEST(CMuxCorrectnessTest,
     // those formulas assume. See the plain 0.25 decode-margin check below
     // instead (same hard ceiling cited in README's Bootstrap Noise Bounds).
     TRLWE<rTorus, N> res_ct =
-        Tracked<tfhe::bootstrap::CMux<Rlwe, Decomp>>::exec(selector_ct, lhs_ct,
-                                                           rhs_ct);
+        Tracked<torqus::bootstrap::CMux<Rlwe, Decomp>>::exec(selector_ct,
+                                                             lhs_ct, rhs_ct);
 
     // ==================================
     // Assert
