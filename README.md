@@ -260,11 +260,17 @@ Everything else may change in a minor release, in particular:
   backend
 - anything in a namespace named `detail`
 
+The [release notes](https://github.com/rysolis/torqus/releases) list the
+changes in each release and how to migrate across a breaking one. The bytes
+`serialize` writes follow the same rule; see
+[Serialization Format](https://github.com/rysolis/torqus/wiki/Serialization-Format#compatibility-across-versions).
+
 ## Security status
 
-torqus has **not** had an independent security audit. Secret keys are
-zeroed on release and, where possible, locked out of swap. Treat it
-accordingly before relying on it for anything security-critical.
+torqus has **not** had an independent security audit, and has not been
+reviewed for timing side channels (see [SECURITY.md](SECURITY.md#side-channels)).
+Secret keys are zeroed on release and, where possible, locked out of swap.
+Treat it accordingly before relying on it for anything security-critical.
 
 ## Formal verification
 

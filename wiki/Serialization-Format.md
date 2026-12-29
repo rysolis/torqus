@@ -240,3 +240,16 @@ template parameter:
 - **Envelope version.** Bump it only when the envelope header itself
   changes. A new tag doesn't need a bump: an older reader already
   rejects a descriptor it doesn't expect.
+
+### Compatibility across versions
+
+From v1.0.0, neither format changes within a major version: what any
+v1.x writes, every later v1.x reads, raw or enveloped.
+
+- A minor release may add a serializable type with a new encoding and a
+  new tag. An older release rejects its envelope with `format_error`.
+- Changing an existing encoding, a tag or the envelope header needs a new
+  major version of torqus.
+- The envelope version counts changes to the envelope header only, apart
+  from torqus's version: a new major version of torqus that leaves the
+  header alone keeps envelope version `1`.
