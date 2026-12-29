@@ -1,0 +1,51 @@
+name: Version
+
+# CMakeLists.txt's project(VERSION) is the version; Conan reads it from
+# there, and vcpkg.json repeats it. A tag vX.Y.Z or vX.Y.Z-rc.N must name
+# that version.
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Check that the versions agree
+        run: |
+          python3 - <<'EOF'
+          import json, os, re, sys
+
+          cmake = re.search(r"project\([^)]*\bVERSION\s+([0-9.]+)",
+                            open("CMakeLists.txt").read()).group(1)
+          vcpkg = json.load(open("vcpkg.json"))["version"]
+          print(f"CMakeLists.txt: {cmake}")
+          print(f"vcpkg.json:     {vcpkg}")
+          ok = vcpkg == cmake
+          if not ok:
+              print(f"::error file=vcpkg.json::version is {vcpkg}, "
+                    f"but CMakeLists.txt says {cmake}")
+
+          ref = os.environ["GITHUB_REF"]
+          if ref.startswith("refs/tags/"):
+              tag = ref[len("refs/tags/"):]
+              m = re.fullmatch(r"v([0-9]+\.[0-9]+\.[0-9]+)(-rc\.[0-9]+)?", tag)
+              print(f"tag:            {tag}")
+              if not m:
+                  print(f"::error::tag {tag} is not vX.Y.Z or vX.Y.Z-rc.N")
+                  ok = False
+              elif m.group(1) != cmake:
+                  print(f"::error file=CMakeLists.txt::tag {tag} names "
+                        f"{m.group(1)}, but CMakeLists.txt says {cmake}")
+                  ok = False
+
+          sys.exit(0 if ok else 1)
+          EOF

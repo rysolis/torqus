@@ -1,10 +1,13 @@
+import os
+import re
+
 from conan import ConanFile
 from conan.tools.cmake import CMake, CMakeToolchain, CMakeDeps, cmake_layout
+from conan.tools.files import load
 
 
 class TorqusConan(ConanFile):
     name = "torqus"
-    version = "0.7.0"
     license = "Apache-2.0"
     url = "https://github.com/rysolis/torqus"
     description = "A C++20 TFHE library (leveled arithmetic, gate bootstrapping)"
@@ -24,6 +27,12 @@ class TorqusConan(ConanFile):
     }
 
     exports_sources = "CMakeLists.txt", "cmake/*", "include/*", "LICENSE"
+
+    # The version is project(VERSION) in CMakeLists.txt.
+    def set_version(self):
+        cmake = load(self, os.path.join(self.recipe_folder, "CMakeLists.txt"))
+        match = re.search(r"project\([^)]*\bVERSION\s+([0-9.]+)", cmake)
+        self.version = match.group(1)
 
     def package_id(self):
         # Header-only, so settings (os/arch/compiler/build_type) don't
