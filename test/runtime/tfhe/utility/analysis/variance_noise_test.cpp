@@ -5,6 +5,8 @@
 #include <iostream>
 
 #include "torqus/gate.hpp"
+#include "torqus/params.hpp"
+#include "torqus/structure/key/public_key.hpp"
 
 #include "support/params.hpp"
 
@@ -85,6 +87,31 @@ TEST(GateFailureProbabilityTest, ReportsProductionParams) {
 
   EXPECT_TRUE(std::isfinite(and_p));
   EXPECT_TRUE(std::isfinite(xor_p));
+  EXPECT_LT(and_p, -64.0);
+  EXPECT_LT(xor_p, -64.0);
+}
+
+// A gate whose inputs were encrypted under a PublicKey of
+// min_public_key_samples samples, on the README's parameters.
+TEST(GateFailureProbabilityTest, ReportsPublicKeyInputsAtProductionParams) {
+  using P = ProductionParams;
+  using And = torqus::gate::HomAnd<P::Lwe, P::Rlwe, P::Decomp>;
+  using Xor = torqus::gate::HomXor<P::Lwe, P::Rlwe, P::Decomp>;
+  constexpr uint32_t m =
+      min_public_key_samples<typename P::Lwe::torus_type, P::Lwe::n>;
+
+  double alpha = alpha_of<P::Lwe>::value;
+  double v = public_key_encryption_variance<m>(alpha * alpha);
+  EXPECT_DOUBLE_EQ(v, m / 2.0 * alpha * alpha);
+
+  double and_p = gate_log2_failure_probability<And>(v, v);
+  double xor_p = gate_log2_failure_probability<Xor>(v, v);
+
+  std::cout << "public-key samples     : " << m << '\n'
+            << "public-key stddev      : " << std::sqrt(v) << '\n'
+            << "AND log2 failure prob. : " << and_p << '\n'
+            << "XOR log2 failure prob. : " << xor_p << '\n';
+
   EXPECT_LT(and_p, -64.0);
   EXPECT_LT(xor_p, -64.0);
 }

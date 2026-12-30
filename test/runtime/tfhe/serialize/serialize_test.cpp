@@ -90,7 +90,8 @@ TYPED_TEST(SerializeRoundtripTest, PublicKey) {
   using Torus = typename Lwe::torus_type;
 
   SecretKey<Lwe> secret_key(this->eng_);
-  auto pk = generate_public_key<Torus, 2 * Lwe::n>(secret_key, this->eng_);
+  auto pk = generate_public_key<min_public_key_samples<Torus, Lwe::n>>(
+      secret_key, this->eng_);
 
   auto bytes = serialize::to_bytes(pk);
   auto back = serialize::from_bytes<decltype(pk)>(bytes);

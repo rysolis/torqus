@@ -6,6 +6,7 @@ Authors: Ryuhei Morita
 module
 
 public import TorqusProofs.Variance.Policy
+public import TorqusProofs.Leveled.PublicKey
 
 /-!
 # VarianceNoisePolicy bounds the errors
@@ -56,6 +57,23 @@ structure SecondMomentLe (μ : Measure Ω) (q : ℕ) (X : Ω → ℤ) (v : ℝ) 
 /-- The errors `X` and `Y` are uncorrelated: `E[X * Y] = 0`. -/
 def Uncorrelated (μ : Measure Ω) (X Y : Ω → ℤ) : Prop :=
   μ[fun ω => (X ω : ℝ) * Y ω] = 0
+
+/-- A public key's noise `E`, sample `i`: measurable, each sample's error
+square-integrable, any two uncorrelated, and of second moment at most `V` as a
+fraction of the Torus. -/
+structure SampleNoise (μ : Measure Ω) (q : ℕ) {ι : Type*} [MeasurableSpace (ι → ℤ)]
+    (E : Ω → ι → ℤ) (V : ℝ) : Prop where
+  measurable : Measurable E
+  memLp : ∀ i, MemLp (fun ω => (E ω i : ℝ)) 2 μ
+  uncorrelated : ∀ i i', i ≠ i' → μ[fun ω => (E ω i : ℝ) * E ω i'] = 0
+  second_moment_le : ∀ i, μ[fun ω => toTorus q (E ω i) ^ 2] ≤ V
+
+/-- The choices `pick` of public-key encryption, one per sample: measurable,
+each `0` or `1`, and of mean `1 / 2`, as `bit(eng_.get())` draws them. -/
+structure UniformPick (μ : Measure Ω) {K : ℕ} (pick : Ω → Fin K → ℕ) : Prop where
+  measurable : Measurable pick
+  le_one : ∀ ω i, pick ω i ≤ 1
+  mean_half : ∀ i, μ[fun ω => (pick ω i : ℝ)] = 1 / 2
 
 /-- The Independence Heuristic (Chillotti et al., Assumption 3.11) between the
 rounding errors `ρ` of a decomposition and an error `X`: the rounding errors
@@ -224,6 +242,81 @@ theorem sub_variance {q N : ℕ} (s : Fin N → ℤ) (c d : Ω → Trlwe (ZMod (
       rw [e]
       exact (h1 j).memLp.sub (h2 j).memLp
     · rw [addVariance]
+      field_simp
+
+omit [IsProbabilityMeasure μ] in
+/-- Public-key encryption (`Encryptor<PublicKey>`, `tlwePublicEncrypt`): for
+samples `pk` whose phases under `s` are their errors `E`, a noise of bound `V`,
+and choices `pick` independent of `E`, the ciphertext of `m` has phase `m` plus
+the error `∑ i, pick i * E i`, of second moment at most
+`public_key_encryption_variance`'s value. -/
+theorem publicEncrypt_variance {q n K : ℕ} (s : Fin n → ZMod (2 ^ q))
+    (pk : Ω → Fin K → Tlwe (ZMod (2 ^ q)) n) (E : Ω → Fin K → ℤ)
+    (hpk : ∀ ω i, tlwePhase s (pk ω i) = (E ω i : ZMod (2 ^ q))) {V : ℝ}
+    (hE : SampleNoise μ q E V) (pick : Ω → Fin K → ℕ) (hpick : UniformPick μ pick)
+    (hind : pick ⟂ᵢ[μ] E) (m : ZMod (2 ^ q)) :
+    (∀ ω, tlwePhase s (tlwePublicEncrypt (pk ω) (pick ω) m) =
+        m + ((∑ i, (pick ω i : ℤ) * E ω i : ℤ) : ZMod (2 ^ q))) ∧
+      SecondMomentLe μ q (fun ω => ∑ i, (pick ω i : ℤ) * E ω i)
+        (publicKeyEncryptionVariance K V) := by
+  refine ⟨fun ω => ?_, ?_⟩
+  · rw [tlwePhase_tlwePublicEncrypt]
+    push_cast
+    simp only [hpk]
+  · have hmul : ∀ (f : (Fin K → ℕ) → ℝ) (g : (Fin K → ℤ) → ℝ),
+        ∫ ω, f (pick ω) * g (E ω) ∂μ = (∫ ω, f (pick ω) ∂μ) * ∫ ω, g (E ω) ∂μ :=
+      integral_comp_mul_comp_of_indepFun hpick.measurable hE.measurable hind
+    have hpm : ∀ i, MemLp (fun ω => (pick ω i : ℝ)) ⊤ μ := fun i =>
+      memLp_top_of_bound
+        ((measurable_of_countable (fun p : Fin K → ℕ => (p i : ℝ))).comp
+          hpick.measurable).aestronglyMeasurable 1
+        (Filter.Eventually.of_forall fun ω => by
+          have := hpick.le_one ω i
+          simp only [Real.norm_eq_abs, Nat.abs_cast]
+          exact_mod_cast this)
+    let X : Fin K → Ω → ℝ := fun i ω => (pick ω i : ℝ) * (E ω i : ℝ)
+    have hX : ∀ i, MemLp (X i) 2 μ := fun i => (hpm i).mul (hE.memLp i)
+    have hcast : (fun ω => (((∑ i, (pick ω i : ℤ) * E ω i : ℤ)) : ℝ)) =
+        fun ω => ∑ i, X i ω := by
+      funext ω
+      simp [X]
+    have hsq : ∀ p : ℕ, p ≤ 1 → (p : ℝ) ^ 2 = p := by
+      intro p hp
+      rcases (show p = 0 ∨ p = 1 by omega) with h | h <;> simp [h]
+    refine secondMomentLe_of (bound := K / 2 * (V * ((2 : ℝ) ^ q) ^ 2)) ?_ ?_ ?_
+    · rw [hcast]
+      exact memLp_finsetSum _ fun i _ => hX i
+    · have hint : (fun ω => (((∑ i, (pick ω i : ℤ) * E ω i : ℤ)) : ℝ) ^ 2) =
+          fun ω => (∑ i, X i ω) ^ 2 := by
+        funext ω
+        simp [X]
+      rw [hint, integral_sq_sum_of_uncorrelated _ X hX]
+      · calc ∑ i, ∫ ω, X i ω ^ 2 ∂μ
+            ≤ ∑ _i : Fin K, 1 / 2 * (V * ((2 : ℝ) ^ q) ^ 2) := by
+              refine Finset.sum_le_sum fun i _ => ?_
+              have e := hmul (fun p => (p i : ℝ) ^ 2) (fun e => (e i : ℝ) ^ 2)
+              have hp2 : ∫ ω, (pick ω i : ℝ) ^ 2 ∂μ = 1 / 2 := by
+                rw [← hpick.mean_half i]
+                exact integral_congr_ae (Filter.Eventually.of_forall fun ω =>
+                  hsq _ (hpick.le_one ω i))
+              have hE2 : ∫ ω, (E ω i : ℝ) ^ 2 ∂μ ≤ V * ((2 : ℝ) ^ q) ^ 2 :=
+                SecondMomentLe.integral_le ⟨hE.memLp i, hE.second_moment_le i⟩
+              rw [show (fun ω => X i ω ^ 2) =
+                fun ω => (pick ω i : ℝ) ^ 2 * (E ω i : ℝ) ^ 2 by funext ω; simp only [X]; ring,
+                e, hp2]
+              linarith
+          _ = K / 2 * (V * ((2 : ℝ) ^ q) ^ 2) := by
+              simp only [Finset.sum_const, Finset.card_univ, Fintype.card_fin, nsmul_eq_mul]
+              ring
+      · intro i _ j _ hij
+        have e := hmul (fun p => (p i : ℝ) * p j) (fun e => (e i : ℝ) * e j)
+        rw [show (fun ω => X i ω * X j ω) =
+          fun ω => (pick ω i : ℝ) * pick ω j * ((E ω i : ℝ) * E ω j) by
+            funext ω; simp only [X]; ring, e]
+        have h0 := hE.uncorrelated i j hij
+        simp only at h0
+        rw [h0, mul_zero]
+    · rw [publicKeyEncryptionVariance]
       field_simp
 
 /-- `ExternalProduct` (`external_product.hpp`): for a TRGSW `bk` of `μm ≤ 1`

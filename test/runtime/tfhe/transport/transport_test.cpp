@@ -52,7 +52,8 @@ TYPED_TEST(TransportTest, CiphertextRoundtrip) {
 
 TYPED_TEST(TransportTest, PublicKeyRoundtrip) {
   SecretKey<Lwe> secret_key(this->eng_);
-  auto pk = generate_public_key<Torus, 2 * Lwe::n>(secret_key, this->eng_);
+  auto pk = generate_public_key<min_public_key_samples<Torus, Lwe::n>>(
+      secret_key, this->eng_);
   using Pk = decltype(pk);
 
   Pk back = TypeParam::template receive<Pk>(TypeParam::send(pk));

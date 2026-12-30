@@ -180,5 +180,9 @@ the sub-Gaussian tail bound P(|X| > t) ≤ 2·exp(-t²/(2σ²)) with a union
 bound over the coefficients. They catch a broken operation or formula,
 not a parameter set that is too weak.
 
-The noise of public-key encryption (a sum of several encryptions of
-zero) is not covered.
+A ciphertext encrypted under a `PublicKey` of `PkSamples` samples carries
+an error of variance (PkSamples / 2)·α², `public_key_encryption_variance`
+([`variance_noise.hpp`](https://github.com/rysolis/torqus/blob/main/include/torqus/utility/analysis/variance_noise.hpp)).
+`GateFailureProbabilityTest.ReportsPublicKeyInputsAtProductionParams` puts
+a gate on two of them, with `min_public_key_samples` samples and the
+README's parameter set, at about 2⁻²²⁸ (AND) and 2⁻⁶⁷⁴ (XOR).

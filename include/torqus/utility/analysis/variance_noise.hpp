@@ -208,6 +208,16 @@ struct VarianceNoisePolicy<torqus::leveled::KeySwitch<Src, Dst, Kst>> {
   }
 };
 
+// Variance of a ciphertext Encryptor<PublicKey<TLWE, PkSamples>> makes, from
+// the variance of the samples' errors: each sample is chosen with
+// probability 1/2, independently of the errors, which are of mean 0 and
+// uncorrelated, so the error of the sum has variance
+// (PkSamples / 2) * sample_variance.
+template <uint32_t PkSamples>
+double public_key_encryption_variance(double sample_variance) {
+  return PkSamples / 2.0 * sample_variance;
+}
+
 // Variance GateBootstrap's own modulus switch to Z/2N adds to the phase it
 // blind-rotates by (Section 6.1, Algorithm 9 line 2): each of the n+1
 // coefficients is rounded to a multiple of 1/(2N), an error bounded by

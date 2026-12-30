@@ -8,14 +8,17 @@
 #include <cstdint>
 #include <functional>
 #include <random>
-#include <type_traits>
 #include <utility>
+
+#include "torqus/primitive/concept/torus.hpp"
+#include "torqus/primitive/uint.hpp"
 
 #include "torqus/cipher/dial.hpp"
 #include "torqus/cryptor.hpp"
 #include "torqus/cryptor/traits.hpp"
 #include "torqus/params.hpp"
 #include "torqus/secret_key.hpp"
+#include "torqus/structure/ciphertext/tlwe.hpp"
 #include "torqus/structure/key/public_key.hpp"
 
 namespace torqus {
@@ -58,29 +61,27 @@ class Encryptor<SecretKey<Params>, Engine> {
 };
 
 // Encrypts under the secret a PublicKey's samples were generated from,
-// without that secret: a random subset of the samples (still an encryption
-// of zero) with the message folded into the phase. A TRGSW message needs a
-// gadget-scaled fold instead -- see trgsw::public_encrypt
-// (cryptor/detail/trgsw_cryptor.hpp).
-template <typename Ciphertext, uint32_t PkSamples, typename Engine>
+// without that secret: the sum of a uniformly chosen subset of the samples
+// (still an encryption of zero) with the message added to b(). Each sample is
+// multiplied by its 0 or 1 and added, so the running time does not depend on
+// which samples are chosen.
+template <torus_concept Torus, uint32_t n, uint32_t PkSamples, typename Engine>
   requires std::uniform_random_bit_generator<Engine>
-class Encryptor<PublicKey<Ciphertext, PkSamples>, Engine> {
+class Encryptor<PublicKey<TLWE<Torus, n>, PkSamples>, Engine> {
+  static_assert(PkSamples >= min_public_key_samples<Torus, n>,
+                "PkSamples is below min_public_key_samples "
+                "(torqus/structure/key/public_key.hpp)");
+
  public:
-  using key_type = PublicKey<Ciphertext, PkSamples>;
+  using key_type = PublicKey<TLWE<Torus, n>, PkSamples>;
 
   Encryptor(key_type key, Engine& eng) : key_(std::move(key)), eng_(eng) {}
 
-  template <typename Plaintext>
-    requires requires(Ciphertext ct, const Plaintext& message) {
-      ct.b() += message;
-    }
-  Ciphertext encrypt(const Plaintext& message) {
-    std::bernoulli_distribution dist(0.5);
-    Ciphertext ct;
+  TLWE<Torus, n> encrypt(const Torus& message) {
+    std::uniform_int_distribution<uint32_t> bit(0, 1);
+    TLWE<Torus, n> ct;
     for (uint32_t i = 0; i < PkSamples; ++i) {
-      if (dist(eng_.get())) {
-        ct += key_[i];
-      }
+      ct += static_cast<uint_for_t<Torus>>(bit(eng_.get())) * key_[i];
     }
     ct.b() += message;
     return ct;
@@ -88,9 +89,7 @@ class Encryptor<PublicKey<Ciphertext, PkSamples>, Engine> {
 
   // Encrypts the Torus value at dial's tick (see torqus/cipher/dial.hpp).
   template <uint32_t Resolution>
-  Ciphertext encrypt(Dial<Resolution> dial) {
-    using Torus =
-        std::remove_cvref_t<decltype(std::declval<const Ciphertext&>().b())>;
+  TLWE<Torus, n> encrypt(Dial<Resolution> dial) {
     return encrypt(to_torus<Torus>(dial));
   }
 
@@ -103,9 +102,9 @@ template <typename Params, typename Engine>
 Encryptor(const SecretKey<Params>&, Engine&)
     -> Encryptor<SecretKey<Params>, Engine>;
 
-template <typename Ciphertext, uint32_t PkSamples, typename Engine>
-Encryptor(const PublicKey<Ciphertext, PkSamples>&, Engine&)
-    -> Encryptor<PublicKey<Ciphertext, PkSamples>, Engine>;
+template <torus_concept Torus, uint32_t n, uint32_t PkSamples, typename Engine>
+Encryptor(const PublicKey<TLWE<Torus, n>, PkSamples>&, Engine&)
+    -> Encryptor<PublicKey<TLWE<Torus, n>, PkSamples>, Engine>;
 
 }  // namespace torqus
 

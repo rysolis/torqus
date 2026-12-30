@@ -59,8 +59,9 @@ flowchart LR
     modswitch["mod_switch<br/>ModSwitch.lean"]
     phase["decrypt, Add, Sub, rotate of a ciphertext<br/>Phase.lean"]
     extract["SampleExtract<br/>SampleExtract.lean"]
-    trgsw["trgsw::encrypt and public_encrypt<br/>Trgsw.lean"]
+    trgsw["trgsw::encrypt<br/>Trgsw.lean"]
     ks["key_switch_key::generate and KeySwitch<br/>KeySwitch.lean"]
+    pk["Encryptor&lt;PublicKey&gt;<br/>PublicKey.lean"]
   end
   subgraph Bootstrap
     bk["bootstrap_key::generate<br/>BootstrapKey.lean"]
@@ -92,6 +93,7 @@ flowchart LR
   gadget --> ks
   modswitch --> ks
   trgsw --> ks
+  ks --> pk
   trgsw --> bk
   gadget --> ep
   contract --> ep
@@ -113,9 +115,10 @@ flowchart LR
   gates --> gatevar
   gatevar --> policy
   policy --> sound
+  pk --> sound
 
   classDef proved fill:#dcefdc,stroke:#2e7d32,color:#1b1b1b
-  class negacyclic,schoolbook,rotate,contract,gadget,modswitch,phase,extract,trgsw,ks,bk,ep,epbound,cmux,br,gb,dial,gates,prob,variance,gatevar,policy,sound proved
+  class negacyclic,schoolbook,rotate,contract,gadget,modswitch,phase,extract,trgsw,ks,pk,bk,ep,epbound,cmux,br,gb,dial,gates,prob,variance,gatevar,policy,sound proved
 ```
 
 What each file proves, with its main theorems. `B` and `l` are the gadget's
@@ -173,7 +176,7 @@ secret's coefficients, and an error bound holds in each coefficient.
   [`trlwe_cryptor.hpp`](../../include/torqus/cryptor/detail/trlwe_cryptor.hpp),
   [`trgsw.hpp`](../../include/torqus/structure/ciphertext/trgsw.hpp),
   [`gadget_matrix.hpp`](../../include/torqus/structure/gadget/gadget_matrix.hpp)):
-  `trgsw::encrypt` and `public_encrypt` of `μ` give rows whose phases are
+  `trgsw::encrypt` of `μ` gives rows whose phases are
   their noise plus `μ / B^(j + 1)` in the right place. `IsTrgsw b s μm E bk`
   names that form, which the later results take a TRGSW in
   (`trgswEncrypt_isTrgsw`).
@@ -189,6 +192,10 @@ secret's coefficients, and an error bound holds in each coefficient.
   `m * t * (K / 2) * β + (∑ i, z i) * ε` (`tlwePhase_keySwitch`). The phase
   is exact when `mod_switch` widens and rounded when it narrows
   (`tlwePhase_keySwitch_widen`, `tlwePhase_keySwitch_round`).
+- [`PublicKey.lean`](TorqusProofs/Leveled/PublicKey.lean)
+  ([`encryptor.hpp`](../../include/torqus/encryptor.hpp)): encrypting `m`
+  under a public key gives phase `m` plus each sample's phase times its
+  choice, `0` or `1` (`tlwePhase_tlwePublicEncrypt`).
 
 ### Bootstrap
 
@@ -276,6 +283,8 @@ the message of a TRGSW (`μ` is the measure).
 | `HasError s c m e` | the phase of `c` under `s` is `m + e` |
 | `IsTrgsw b s μm E bk` | `bk` is a TRGSW of `μm` under `s` with rows' noise `E`, as `trgsw::encrypt` makes |
 | `KeyNoise μ q E V` | each coefficient of `E` has mean 0, any two are uncorrelated, and each has `μ[(E / 2^q)^2] ≤ V` |
+| `SampleNoise μ q E V` | the public key's samples' errors `E` are pairwise uncorrelated, and each has `μ[(E / 2^q)^2] ≤ V` |
+| `UniformPick μ pick` | each choice of public-key encryption is `0` or `1`, of mean `1 / 2` |
 | `SecondMomentLe μ q X v` | `μ[(X / 2^q)^2] ≤ v`, with `X` square integrable (Lean's integral of a function that is not is 0) |
 | `Uncorrelated μ X Y` | `μ[X * Y] = 0` |
 | `IndependenceHeuristic μ ρ X` | the rounding errors `ρ` are pairwise uncorrelated and each uncorrelated with `X` (Chillotti et al., Assumption 3.11) |
@@ -290,6 +299,7 @@ key-switching key's noise, and
 | Theorem | Output | Second moment at most | C++ | Chillotti et al. |
 | --- | --- | --- | --- | --- |
 | `add_variance`, `sub_variance` | message `m1 ± m2`, error `e1 ± e2` | `v1 + v2` | `VarianceNoisePolicy<Add>`, `<Sub>` | none |
+| `publicEncrypt_variance` | message `m`, error `∑ i, pick i * E i` over `K` samples of noise `V` | `K / 2 * V` | `public_key_encryption_variance` | none |
 | `externalProduct_variance` | message `μm * m`, error `externalProductErr` | `v + ϑ(V)` | `VarianceNoisePolicy<ExternalProduct>` | Corollary 3.14 |
 | `cmux_variance` | the message `μm` selects, error `cmuxErr` | `max(v0, v1) + ϑ(V)` | `VarianceNoisePolicy<CMux>` | Lemma 3.16 |
 | `blindRotate_variance` | message `X^((2N - b) % 2N + ∑ a_i z_i)` times `tv`'s phase, error `blindRotateErr` | `n ϑ(V)` | `VarianceNoisePolicy<BlindRotate>::from_key_variance` | Theorem 4.3 |
@@ -349,9 +359,9 @@ Two hold for every model:
 
 | Assumption | Models | Checked by |
 | --- | --- | --- |
-| `Vector` and `Poly` add and subtract coefficient by coefficient. The models follow the scalar loop of `simd_ops::add_assign` and `sub_assign` ([`simd_ops.hpp`](../../include/torqus/algebra/detail/simd_ops.hpp)); the NEON lanes used in its place are not proved to compute the same. | `schoolbookAddAssign`, `schoolbookSubAssign`, `trlweDecrypt`, `tlweAdd`, `tlweSub`, `trlweAdd`, `trlweSub`, `trgswAdd` | review |
-| A default `Poly` or `Vector`, and so a default `TRLWE`, `TRGSW` and a default `TLWE`'s `a()`, has every coefficient 0, as `Container` allocates with `make_unique<raw_value_type[]>(Size)`. | `trgswEncrypt`, `trgswPublicEncrypt`, `bootstrapKeyGenerate`, `gateBootstrap`, `keySwitch`, `gateTail`, `homAnd`, `homOr`, `homAndNot` | review |
-| A default `ModTorus`, and so a default `TLWE`'s `b()`, is 0 ([`torus.hpp`](../../include/torqus/primitive/torus.hpp)). | `tlweEncrypt` | review |
+| `Vector` and `Poly` add and subtract coefficient by coefficient. The models follow the scalar loop of `simd_ops::add_assign` and `sub_assign` ([`simd_ops.hpp`](../../include/torqus/algebra/detail/simd_ops.hpp)); the NEON lanes used in its place are not proved to compute the same. | `schoolbookAddAssign`, `schoolbookSubAssign`, `trlweDecrypt`, `tlweAdd`, `tlweSub`, `trlweAdd`, `trlweSub`, `tlwePublicEncrypt` | review |
+| A default `Poly` or `Vector`, and so a default `TRLWE`, `TRGSW` and a default `TLWE`'s `a()`, has every coefficient 0, as `Container` allocates with `make_unique<raw_value_type[]>(Size)`. | `trgswEncrypt`, `bootstrapKeyGenerate`, `gateBootstrap`, `keySwitch`, `gateTail`, `homAnd`, `homOr`, `homAndNot`, `tlwePublicEncrypt` | review |
+| A default `ModTorus`, and so a default `TLWE`'s `b()`, is 0 ([`torus.hpp`](../../include/torqus/primitive/torus.hpp)). | `tlweEncrypt`, `tlwePublicEncrypt` | review |
 | A `PolyMul` other than `SchoolbookPolyMul` meets `PolyMul.Sums` for the `2 * l` products of each sum and digits at most `B / 2`, as its `can_accumulate` claims. | `externalProduct` | `static_assert` on `can_accumulate` checks that the scheme claims it; proving the claim is the scheme's job |
 | A `TRGSW<Torus, N, l, PolyMul>` holds `PolyMul::forward` of each row of the TRGSW it was made from (`bootstrap_key::prepare`). | `externalProduct` | review |
 
@@ -361,6 +371,7 @@ Two hold for every model:
 | --- | --- | --- |
 | Each round's bootstrap-key noise is independent of the rounds before it, and the key-switching key's of the bootstrap key's. Each key's noise coefficients have mean 0, are pairwise uncorrelated and have second moment at most `V` (or `V'`). `gaussian_noise` ([`randomize.hpp`](../../include/torqus/algebra/utility/randomize.hpp)) rounds each sample to `2^-q`; `VarianceNoisePolicy` takes `V` as `alpha^2`, leaving out that rounding's at most `2^-2q / 4`. | `hE`, `hind`, `hE'`, `hind'` | review; independence rests on the random engine |
 | The Independence Heuristic (Chillotti et al., Assumption 3.11): each round's decomposition rounding errors are pairwise uncorrelated and uncorrelated with the error so far, and so are the key switch's with `GateBootstrap`'s error. They are determined by the noise before them, so this is not proved. | `hH`, `hH'` | a heuristic, as in the paper |
+| The public key's samples' errors are pairwise uncorrelated and have second moment at most `V`. Public-key encryption's choices `bit(eng_.get())` are each `0` or `1` with probability `1 / 2`, and independent of the samples' errors: the key's holder made the samples, and the encrypting party draws the choices with its own engine. | `hE`, `hpick`, `hind` of `publicEncrypt_variance` | review; independence rests on the random engines |
 | The two inputs of `Add` and `Sub` have uncorrelated errors. They may come from earlier operations under the same keys, so this is not proved. | `h12` of `add_variance`, `sub_variance` | an assumption on the inputs |
 | A gate's two inputs' errors are uncorrelated, and `mod_switch<2N>`'s rounding errors of their sum are pairwise uncorrelated and uncorrelated with both. The inputs are often earlier gates' outputs under the same keys, so this is not proved. | `h12`, `hH1`, `hH2` of `gateInput_variance` | a heuristic, as in the paper |
 | `VarianceNoisePolicy`'s `double` arithmetic computes the real numbers it stands for: its rounding is not modeled, `std::ldexp(1.0, -k)` is `2^-k`, and `uint32_t` products such as `N * t` do not wrap. | the models in `Variance/Policy.lean` | review; `double`'s rounding error is relative, about `2^-53` per operation |

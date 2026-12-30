@@ -226,16 +226,6 @@ auto generate_key_switch_key(const SecretKey<SrcParams>& src_key,
   return ksk;
 }
 
-template <typename Plaintext, uint32_t PkSamples, typename Params,
-          typename Engine>
-auto generate_public_key(const SecretKey<Params>& key, Engine& eng) {
-  auto pk = torqus::generate_public_key<Plaintext, PkSamples>(key, eng);
-  for (uint32_t i = 0; i < PkSamples; ++i) {
-    track_fresh<Params>(pk[i]);
-  }
-  return pk;
-}
-
 template <typename Lwe, typename Rlwe, typename Decomp, typename Kst,
           typename Engine>
 auto generate_keys(Engine& eng) {

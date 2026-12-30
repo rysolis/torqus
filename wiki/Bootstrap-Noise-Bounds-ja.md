@@ -110,4 +110,4 @@ python3 tools/noise_histogram/plot_noise_histogram.py out.csv [out.png]
 
 演算ごとのテスト（`gate_bootstrap_test.cpp`、`key_switch_test.cpp`、`cmux_test.cpp` など）は、各結果を `NoisePolicy<Op>`（[`noise.hpp`](https://github.com/rysolis/torqus/blob/main/include/torqus/utility/analysis/noise.hpp)）の最悪評価の上界と、予測した分散から求めた 1 サンプル用の 99% のしきい値 `confidence_threshold`（[`test/support/tracking.hpp`](https://github.com/rysolis/torqus/blob/main/test/support/tracking.hpp)）と比べます。しきい値は、サブガウスの裾の評価 P(|X| > t) ≤ 2·exp(-t²/(2σ²)) に係数の数での union bound をかけたものです。これで捉えるのは演算や式の誤りで、パラメータが弱すぎることではありません。
 
-公開鍵暗号化（0 の暗号文を複数足したもの）の雑音は扱っていません。
+サンプル数 `PkSamples` の `PublicKey` で暗号化した暗号文の誤差の分散は (PkSamples / 2)·α² です（`public_key_encryption_variance`、[`variance_noise.hpp`](https://github.com/rysolis/torqus/blob/main/include/torqus/utility/analysis/variance_noise.hpp)）。`GateFailureProbabilityTest.ReportsPublicKeyInputsAtProductionParams` は、`min_public_key_samples` 個のサンプルと README のパラメータで、その暗号文 2 つを入力にしたゲートの失敗確率を約 2⁻²²⁸（AND）と 2⁻⁶⁷⁴（XOR）と求めます。

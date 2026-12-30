@@ -50,20 +50,25 @@ auto generate_key_switch_key(const SecretKey<SrcParams>& src_key,
                                                        src_key.secret());
 }
 
-// Generates a public key of PkSamples fresh encryptions of zero under key --
-// an Encryptor built from it encrypts under key's secret without seeing it.
-// Plaintext picks the samples' shape, as for Encryptor::encrypt: Torus for
-// an Lwe-side secret, Poly<Torus,N> or Poly<UInt,N> (Trlwe- or Trgsw-shaped)
-// for an Rlwe-side one.
-template <typename Plaintext, uint32_t PkSamples, typename Params,
-          typename Engine>
-  requires std::uniform_random_bit_generator<Engine>
-auto generate_public_key(const SecretKey<Params>& key, Engine& eng) {
+// Generates a public key of PkSamples fresh TLWE encryptions of zero under
+// the Lwe secret key: an Encryptor built from it encrypts under key's secret
+// without seeing it. PkSamples must be at least min_public_key_samples
+// (torqus/structure/key/public_key.hpp).
+//
+//   auto pk = generate_public_key<min_public_key_samples<Torus, Lwe::n>>(
+//       secret_key, eng);
+template <uint32_t PkSamples, typename Params, typename Engine>
+  requires tlwe_concept<Params> && std::uniform_random_bit_generator<Engine>
+auto generate_public_key(const SecretKey<Params>& key, Engine& eng)
+    -> PublicKey<TLWE<typename Params::torus_type, Params::n>, PkSamples> {
+  using Torus = typename Params::torus_type;
+  static_assert(PkSamples >= min_public_key_samples<Torus, Params::n>,
+                "PkSamples is below min_public_key_samples "
+                "(torqus/structure/key/public_key.hpp)");
   Encryptor<SecretKey<Params>, Engine> encryptor(key, eng);
-  using Ciphertext = decltype(encryptor.encrypt(std::declval<Plaintext>()));
-  PublicKey<Ciphertext, PkSamples> pk;
+  PublicKey<TLWE<Torus, Params::n>, PkSamples> pk;
   for (uint32_t i = 0; i < PkSamples; ++i) {
-    pk[i] = encryptor.encrypt(Plaintext{});
+    pk[i] = encryptor.encrypt(Torus{});
   }
   return pk;
 }

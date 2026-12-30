@@ -64,7 +64,7 @@ valid.
 | `TRGSW<Torus, N, l>` | rows `[0]` … `[2l-1]`, each a `TRLWE<Torus, N>` | `2l × size(TRLWE)` |
 | `BootstrapKey<Torus, N, l, n>` | `[0]` … `[n-1]`, each a `TRGSW<Torus, N, l>` | `n × size(TRGSW)` |
 | `KeySwitchKey<Torus, n, t, m>` | `[i][j]` for `i` in `0..m-1` (outer), `j` in `0..t-1` (inner), each a `TLWE<Torus, n>` | `m × t × size(TLWE)` |
-| `PublicKey<Ciphertext, PkSamples>` | `[0]` … `[PkSamples-1]`, each a `Ciphertext` | `PkSamples × size(Ciphertext)` |
+| `PublicKey<TLWE<Torus, n>, PkSamples>` | `[0]` … `[PkSamples-1]`, each a `TLWE<Torus, n>` | `PkSamples × size(TLWE)` |
 
 Example: a `BootstrapKey<ModTorus<32, uint32_t>, 1024, 3, 630>` is
 630 × 6 × 2 × 1024 × 4 = 30,965,760 bytes.
@@ -144,7 +144,7 @@ recursive and ends at a scalar.
 | `BootstrapKey<Torus, N, l, n>` | `48, N, l, n,` descriptor of `Torus` |
 | `BootstrapKey<Torus, N, l, n, PolyMul>` (prepared) | `48, N, l, n,` descriptor of `RowPoly` |
 | `KeySwitchKey<Torus, n, t, m>` | `49, n, t, m,` descriptor of `Torus` |
-| `PublicKey<Ciphertext, PkSamples>` | `50, PkSamples,` descriptor of `Ciphertext` |
+| `PublicKey<TLWE<Torus, n>, PkSamples>` | `50, PkSamples,` descriptor of `TLWE<Torus, n>` |
 
 Tag `2` is retired: no type uses it, and it is never given to a new one.
 
