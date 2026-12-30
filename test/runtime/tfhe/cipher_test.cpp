@@ -138,8 +138,8 @@ TEST_F(CipherTest, PublicKeyEncryptsADialWithoutTheSecret) {
   EXPECT_EQ(tick(evaluator_.hom_xor(t_ct, f_ct)), 1u);
 }
 
-// Encryptors built from one shared_ptr hold that PublicKey, not copies of
-// it, and each draws from its own Engine.
+// Encryptors built from one shared_ptr, each with its own Engine, and copies
+// of an Encryptor hold that PublicKey, not copies of it.
 TEST_F(CipherTest, PublicKeyIsSharedBetweenEncryptors) {
   constexpr uint32_t samples = min_public_key_samples<Torus, Lwe::n>;
   auto pk = std::make_shared<const PublicKey<TLWE<Torus, Lwe::n>, samples>>(
@@ -149,10 +149,12 @@ TEST_F(CipherTest, PublicKeyIsSharedBetweenEncryptors) {
 
   Encryptor first(pk, eng_);
   Encryptor second(pk, other_eng);
-  EXPECT_EQ(pk.use_count(), 3);
+  Encryptor copy = first;
+  EXPECT_EQ(pk.use_count(), 4);
 
   EXPECT_EQ(tick(first.encrypt(Dial<4>(true))), 1u);
   EXPECT_EQ(tick(second.encrypt(Dial<4>(false))), 0u);
+  EXPECT_EQ(tick(copy.encrypt(Dial<4>(true))), 1u);
 }
 
 TEST_F(CipherTest, PublicKeyEncryptorRejectsANullKey) {

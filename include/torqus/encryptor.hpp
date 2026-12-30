@@ -68,10 +68,10 @@ class Encryptor<SecretKey<Params>, Engine> {
 // multiplied by its 0 or 1 and added, so the running time does not depend on
 // which samples are chosen.
 //
-// The PublicKey is shared, not copied: several Encryptors (e.g. one per
-// thread, each with its own Engine) can hold the same one through a
-// shared_ptr. Pass a PublicKey by std::move, or a shared_ptr, to avoid
-// copying it.
+// The PublicKey is held through a shared_ptr: copies of an Encryptor, and
+// Encryptors built from one shared_ptr (e.g. one per thread, each with its
+// own Engine), share it. A PublicKey passed by value is copied unless it is
+// passed by std::move.
 template <torus_concept Torus, uint32_t n, uint32_t PkSamples, typename Engine>
   requires std::uniform_random_bit_generator<Engine>
 class Encryptor<PublicKey<TLWE<Torus, n>, PkSamples>, Engine> {

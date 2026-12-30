@@ -180,9 +180,10 @@ Ciphertext ct = public_encryptor.encrypt(Dial<4>(true));
 ```
 
 The `Encryptor` holds the key through a `shared_ptr`, as an `Evaluator`
-holds the `EvalKey`: pass it by `std::move`, or pass a
-`std::shared_ptr<const PublicKey<...>>` to share one key between several
-`Encryptor`s without copying it.
+holds the `EvalKey`, so copies of an `Encryptor` share one key. To share one
+key between `Encryptor`s built separately, such as one per thread with its
+own engine, make it with `std::make_shared<const PublicKey<...>>` and pass
+that `shared_ptr`.
 
 Its ciphertexts carry an error of variance (PkSamples / 2) alpha²
 (`public_key_encryption_variance`); with the parameters above, a gate on two
