@@ -14,15 +14,16 @@
 
 namespace torqus {
 
-// The fewest samples a PublicKey over TLWE<Torus, n> needs for encrypting
-// under it to be secure: (n + 1) log2(q) + 2 lambda, lambda = 128. By the
-// leftover hash lemma, the sum of a uniformly chosen subset of m TLWEs whose
-// (a, b) are uniform is then within 2^-lambda of uniform (Regev, "On
-// Lattices, Learning with Errors, Random Linear Codes, and Cryptography",
-// STOC 2005, Section 5); the samples are TLWEs of zero, which are
-// indistinguishable from uniform under the LWE assumption. With fewer
-// samples, the subset can be recovered by lattice reduction, and with it the
-// message.
+// The fewest samples a PublicKey over TLWE<Torus, n> needs for the security
+// argument of Regev's cryptosystem to hold: (n + 1) log2(q) + 2 lambda,
+// lambda = 128. Over m TLWEs whose (a, b) are uniform in a group of
+// q^(n + 1) elements, the sum of a uniformly chosen subset is, in expectation
+// over the TLWEs, within statistical distance sqrt(q^(n + 1) / 2^m) =
+// 2^-lambda of uniform (the leftover hash lemma of Impagliazzo and
+// Zuckerman, "How to Recycle Random Bits", FOCS 1989, as Claim 5.3 of Regev,
+// "On Lattices, Learning with Errors, Random Linear Codes, and Cryptography",
+// full version, 2009). The samples are TLWEs of zero, which the LWE
+// assumption makes indistinguishable from uniform (Regev, Lemma 5.4).
 template <torus_concept Torus, uint32_t n>
 inline constexpr uint32_t min_public_key_samples = (n + 1) * Torus::qbit + 256;
 

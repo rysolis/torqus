@@ -167,10 +167,10 @@ The wire format is documented on the
 [Serialization Format wiki page](https://github.com/rysolis/torqus/wiki/Serialization-Format).
 **Public key.** A `PublicKey` lets a third party encrypt without the secret
 key. It holds `PkSamples` encryptions of zero under the `SecretKey`, and
-encrypting adds a uniformly chosen subset of them to the message. That is
-secure only with at least `min_public_key_samples<Torus, Lwe::n>`, (n + 1)
-log₂q + 256, samples: 24,288 for the parameters above, a key of about 73 MB.
-`generate_public_key` and `Encryptor` reject fewer at compile time.
+encrypting adds a uniformly chosen subset of them to the message. Its
+security argument needs at least `min_public_key_samples<Torus, Lwe::n>`,
+(n + 1) log₂q + 256, samples: 24,288 for the parameters above, a key of about
+73 MB. `generate_public_key` and `Encryptor` reject fewer at compile time.
 
 ```cpp
 auto pk = generate_public_key<min_public_key_samples<Torus, Lwe::n>>(
