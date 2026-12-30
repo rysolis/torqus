@@ -28,15 +28,16 @@ Compare the definition with `include/torqus/encryptor.hpp`.
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ -/
 
 /-- `Encryptor<PublicKey<TLWE<Torus, n>, K>, Engine>::encrypt(message)`: `pk i`
-is `key_[i]`, `pick i` is what `bit(eng_.get())` returned for it, and `m` is
+is `key[i]`, `pick i` is what `bit(eng_.get())` returned for it, and `m` is
 `message`. A default `TLWE` has every coefficient 0. `ct +=` is `tlweAdd`, and
 `*` is `tlweScale`.
 
 ```cpp
 std::uniform_int_distribution<uint32_t> bit(0, 1);
+const key_type& key = *key_;
 TLWE<Torus, n> ct;
 for (uint32_t i = 0; i < PkSamples; ++i) {
-  ct += static_cast<uint_for_t<Torus>>(bit(eng_.get())) * key_[i];
+  ct += static_cast<uint_for_t<Torus>>(bit(eng_.get())) * key[i];
 }
 ct.b() += message;
 ``` -/
