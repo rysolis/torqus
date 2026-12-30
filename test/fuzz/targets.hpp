@@ -33,7 +33,7 @@ using Trgsw = TRGSW<rTorus, Rlwe::N, Decomp::l>;
 using Keys = EvalKey<Lwe, Rlwe, Decomp, Kst>;
 using Bk = Keys::bootstrap_key_type;
 using Ksk = Keys::key_switch_key_type;
-using Pk = PublicKey<Tlwe, 2 * Lwe::n>;
+using Pk = PublicKey<Tlwe, min_public_key_samples<Torus, Lwe::n>>;
 using TlweVector = std::vector<Tlwe>;
 
 // Secrets as long as the README's Lwe key.

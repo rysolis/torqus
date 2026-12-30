@@ -63,11 +63,13 @@ static_assert(
 
 // An Encryptor over a PublicKey encrypts into the PublicKey's own
 // ciphertext shape.
-static_assert(
-    std::same_as<
-        ciphertext_t<Encryptor<PublicKey<TLWE<ModTorus<16>, 4>, 8>, Engine>,
-                     ModTorus<16>>,
-        TLWE<ModTorus<16>, 4>>);
+static_assert(std::same_as<
+              ciphertext_t<
+                  Encryptor<PublicKey<TLWE<ModTorus<16>, 4>,
+                                      min_public_key_samples<ModTorus<16>, 4>>,
+                            Engine>,
+                  ModTorus<16>>,
+              TLWE<ModTorus<16>, 4>>);
 
 // A key is data only: it neither encrypts nor decrypts by itself.
 static_assert(!encryptable_concept<SecretKey<TlweParams>, ModTorus<16>>);

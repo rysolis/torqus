@@ -50,7 +50,8 @@ void write_corpus(const std::filesystem::path& dir) {
   auto bk = generate_bootstrap_key<Lwe, Rlwe, Decomp>(lwe_key, rlwe_key, eng);
   auto ksk = generate_key_switch_key<ExtractedLwe<Rlwe>, Lwe, Kst>(
       rlwe_key, lwe_key, eng);
-  auto pk = generate_public_key<Torus, 2 * Lwe::n>(lwe_key, eng);
+  auto pk =
+      generate_public_key<min_public_key_samples<Torus, Lwe::n>>(lwe_key, eng);
   static_assert(std::is_same_v<decltype(bk), Bk>);
   static_assert(std::is_same_v<decltype(ksk), Ksk>);
   static_assert(std::is_same_v<decltype(pk), Pk>);

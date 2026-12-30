@@ -56,6 +56,14 @@ return lhs_variance + rhs_variance;
 noncomputable def addVariance (lhsVariance rhsVariance : ℝ) : ℝ :=
   lhsVariance + rhsVariance
 
+/-- `public_key_encryption_variance<PkSamples>(sample_variance)`, with `K` for
+`PkSamples`.
+```cpp
+return PkSamples / 2.0 * sample_variance;
+``` -/
+noncomputable def publicKeyEncryptionVariance (K : ℕ) (sampleVariance : ℝ) : ℝ :=
+  K / 2 * sampleVariance
+
 /-- `VarianceNoisePolicy<ExternalProduct<Rlwe, Decomp>>::compute`, with the
 variances of the TRGSW `lhs` and the TRLWE `rhs` as arguments.
 ```cpp

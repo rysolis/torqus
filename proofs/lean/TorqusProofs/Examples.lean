@@ -17,6 +17,7 @@ import TorqusProofs.Bootstrap.BootstrapKey
 import TorqusProofs.Bootstrap.BlindRotate
 import TorqusProofs.Bootstrap.GateBootstrap
 import TorqusProofs.Leveled.KeySwitch
+import TorqusProofs.Leveled.PublicKey
 import TorqusProofs.Gate.Gates
 
 /-!
@@ -63,6 +64,14 @@ example : tlweDecrypt s₃ c₁ = 538 := by decide
 example : tlweDecrypt s₃ c₂ = 947 := by decide
 example : (tlweAdd c₁ c₂).a = ![1020, 903, 550] ∧ (tlweAdd c₁ c₂).b = 1007 := by decide
 example : (tlweSub c₁ c₂).a = ![980, 127, 484] ∧ (tlweSub c₁ c₂).b = 31 := by decide
+
+-- Public-key encryption of 5 with the samples `c₁` and `c₂`, choosing both
+-- and then only `c₂`.
+example : (tlwePublicEncrypt ![c₁, c₂] ![1, 1] 5).a = ![1020, 903, 550] ∧
+    (tlwePublicEncrypt ![c₁, c₂] ![1, 1] 5).b = 1012 := by decide
+example : (tlwePublicEncrypt ![c₁, c₂] ![0, 1] 5).a = ![20, 900, 33] ∧
+    (tlwePublicEncrypt ![c₁, c₂] ![0, 1] 5).b = 1005 := by decide
+example : tlweDecrypt s₃ (tlwePublicEncrypt ![c₁, c₂] ![1, 1] 5) = 466 := by decide
 
 def r : Trlwe (ZMod 1024) 4 := ⟨a, b⟩
 def s₄ : Fin 4 → ZMod 1024 := ![1, 0, 1, 1]

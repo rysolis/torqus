@@ -15,6 +15,7 @@ public import TorqusProofs.Bootstrap.CMux
 public import TorqusProofs.Bootstrap.BlindRotate
 public import TorqusProofs.Bootstrap.GateBootstrap
 public import TorqusProofs.Leveled.KeySwitch
+public import TorqusProofs.Leveled.PublicKey
 public import TorqusProofs.Gate.Dial
 public import TorqusProofs.Gate.Gates
 public import TorqusProofs.Bootstrap.BootstrapKey

@@ -162,7 +162,7 @@ private theorem tlwePhase_foldl {α : Type*} (s : Fin n → R) (h : Tlwe R n →
   | nil => simp
   | cons i l ih => rw [List.foldl_cons, ih, hh, List.map_cons, List.sum_cons]; ring
 
-private theorem tlwePhase_tlweScale (s : Fin n → R) (d : R) (c : Tlwe R n) :
+theorem tlwePhase_tlweScale (s : Fin n → R) (d : R) (c : Tlwe R n) :
     tlwePhase s (tlweScale d c) = d * tlwePhase s c := by
   simp only [tlwePhase, tlweScale, mul_sub, Finset.mul_sum]
   congr 1

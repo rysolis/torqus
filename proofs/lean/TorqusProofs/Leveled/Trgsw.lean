@@ -10,8 +10,8 @@ public import TorqusProofs.Leveled.Phase
 /-!
 # TRGSW encryption
 
-`trgsw::encrypt` and `trgsw::public_encrypt`: a TRGSW of `μ` is TRLWEs of `0`
-to which `ct += mu * gadget::matrix<B>` adds `μ / B^(j + 1)` on the torus, in the
+`trgsw::encrypt`: a TRGSW of `μ` is TRLWEs of `0` to which
+`ct += mu * gadget::matrix<B>` adds `μ / B^(j + 1)` on the torus, in the
 constant coefficient of `a()` of row `j` and of `b()` of row `l + j`, so the
 phase of row `j` is its noise minus `μ / B^(j + 1)` times the secret, and that
 of row `l + j` is its noise plus `μ / B^(j + 1)`.
@@ -125,40 +125,6 @@ def trgswEncrypt [NeZero N] (word wide q b : ℕ) (s : Fin N → ZMod (2 ^ q))
     (a e : Fin (2 * l) → Fin N → ZMod (2 ^ q)) (pt0 : ℕ) : Trgsw (ZMod (2 ^ q)) N l :=
   addGadgetMultiple word wide q b (fun r => trlweEncrypt s (a r) (e r) 0) pt0
 
-/-- `ct += pk[i]` on a `TRGSW`: `trlweAdd` on each row.
-
-```cpp
-TRGSW& operator+=(const TRGSW& other) {
-  for (size_t i = 0; i < trlwe_rows_.size(); ++i) {
-    trlwe_rows_[i] += other.trlwe_rows_[i];
-  }
-  return *this;
-}
-``` -/
-def trgswAdd (lhs rhs : Trgsw R N l) : Trgsw R N l :=
-  fun r => trlweAdd (lhs r) (rhs r)
-
-/-- `trgsw::public_encrypt<Params, K>(pk, eng, pt)`: `pick i` is what
-`dist(eng)` returned for sample `i`, and `pt0` is
-`static_cast<raw_value_type>(pt[0])`. A default `TRGSW` has every coefficient 0.
-
-```cpp
-TRGSW<Torus, Params::N, l> ct;
-for (uint32_t i = 0; i < PkSamples; ++i) {
-  if (dist(eng)) {
-    ct += pk[i];
-  }
-}
-```
-followed by `ct += pt0 * gadget::matrix<B>`, as in `trgswEncrypt`. -/
-def trgswPublicEncrypt [NeZero N] {K : ℕ} (word wide q b : ℕ)
-    (pk : Fin K → Trgsw (ZMod (2 ^ q)) N l) (pick : Fin K → Bool) (pt0 : ℕ) :
-    Trgsw (ZMod (2 ^ q)) N l :=
-  addGadgetMultiple word wide q b
-    ((List.finRange K).foldl (fun ct i => if pick i then trgswAdd ct (pk i) else ct)
-      (fun _ => ⟨0, 0⟩))
-    pt0
-
 /-! ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 ## REVIEW: specification
 
@@ -229,39 +195,6 @@ private theorem trlwePhase_row [NeZero N] (s a e : Fin N → R) (ma mb : R) :
 private theorem addAtZero_zero [NeZero N] (p : Fin N → R) : addAtZero p 0 = p := by
   simp [addAtZero]
 
-private theorem trlwePhase_addMessage [NeZero N] (s : Fin N → R) (c : Trlwe R N)
-    (ma mb : R) :
-    trlwePhase s ⟨addAtZero c.a ma, addAtZero c.b mb⟩ =
-      trlwePhase s c + Ideal.Quotient.mk (negacyclicIdeal R N) (C mb - C ma * toPoly s) := by
-  simp only [trlwePhase, toPoly_addAtZero, ← map_add]
-  congr 1
-  ring
-
-private theorem trlwePhase_foldl (s : Fin N → R) {K : ℕ} (pk : Fin K → Trgsw R N l)
-    (pick : Fin K → Bool) (r : Fin (2 * l)) (xs : List (Fin K)) (ct : Trgsw R N l) :
-    trlwePhase s ((xs.foldl (fun ct i => if pick i then trgswAdd ct (pk i) else ct) ct) r) =
-      trlwePhase s (ct r) +
-        (xs.map (fun i => if pick i then trlwePhase s (pk i r) else 0)).sum := by
-  induction xs generalizing ct with
-  | nil => simp
-  | cons i xs ih =>
-    rw [List.foldl_cons, ih, List.map_cons, List.sum_cons]
-    by_cases hp : pick i
-    · simp only [hp, ↓reduceIte, trgswAdd, trlwePhase_add]
-      ring
-    · simp [hp]
-
-private theorem trlwePhase_picked (s : Fin N → R) {K : ℕ} (pk : Fin K → Trgsw R N l)
-    (pick : Fin K → Bool) (r : Fin (2 * l)) :
-    trlwePhase s (((List.finRange K).foldl
-        (fun ct i => if pick i then trgswAdd ct (pk i) else ct) (fun _ => ⟨0, 0⟩)) r) =
-      ∑ i ∈ Finset.univ.filter (fun i => pick i), trlwePhase s (pk i r) := by
-  rw [trlwePhase_foldl, Finset.sum_filter, Fin.sum_univ_def]
-  simp [trlwePhase, toPoly]
-
-private theorem trlwePhase_zero (s : Fin N → R) : trlwePhase s ⟨0, 0⟩ = 0 := by
-  simp [trlwePhase, toPoly]
-
 /-! ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 ## REVIEW: results
 
@@ -324,44 +257,6 @@ theorem trgswEncrypt_isTrgsw [NeZero N] {word wide q b : ℕ} (hq : q ≤ word)
       (trgswEncrypt word wide q b (fun k => (s k : ZMod (2 ^ q))) a
         (fun r k => (E r k : ZMod (2 ^ q))) μm) :=
   ⟨trlwePhase_trgswEncrypt_rowA hq hw _ _ _ _, trlwePhase_trgswEncrypt_rowB hq hw _ _ _ _⟩
-
-/-- Under the secret `s`, row `j` of `trgswPublicEncrypt` has phase the sum of
-the phases of row `j` of the picked samples, minus `m * s`, with
-`m = pt0 * 2^(q - b * (j + 1))`, `pt0 / B^(j + 1)` on the torus. -/
-theorem trlwePhase_trgswPublicEncrypt_rowA [NeZero N] {K word wide q b : ℕ} (hq : q ≤ word)
-    (hw : word ≤ wide) (s : Fin N → ZMod (2 ^ q)) (pk : Fin K → Trgsw (ZMod (2 ^ q)) N l)
-    (pick : Fin K → Bool) (pt0 : ℕ) (j : Fin l) :
-    trlwePhase s (trgswPublicEncrypt word wide q b pk pick pt0 (Trgsw.rowA j)) =
-      ∑ i ∈ Finset.univ.filter (fun i => pick i), trlwePhase s (pk i (Trgsw.rowA j)) -
-        Ideal.Quotient.mk (negacyclicIdeal (ZMod (2 ^ q)) N)
-          (C ((pt0 * 2 ^ (q - b * (j + 1)) : ℕ) : ZMod (2 ^ q)) * toPoly s) := by
-  have h : ((Trgsw.rowA j : Fin (2 * l)) : ℕ) < l := by simp [Trgsw.rowA]
-  have hm : (pt0 : ZMod (2 ^ q)) * (gadgetEntry word wide q b j : ZMod (2 ^ q)) =
-      ((pt0 * 2 ^ (q - b * (j + 1)) : ℕ) : ZMod (2 ^ q)) := by
-    rw [gadgetEntry_eq hq hw, ZMod.natCast_mod, Nat.cast_mul]
-  simp only [trgswPublicEncrypt, addGadgetMultiple, h, ↓reduceIte]
-  rw [← addAtZero_zero (Trlwe.b _), trlwePhase_addMessage, trlwePhase_picked]
-  simp only [Trgsw.rowA, hm, map_zero, sub_eq_add_neg]
-  rw [zero_add, map_neg]
-
-/-- Under the secret `s`, row `l + j` of `trgswPublicEncrypt` has phase the sum
-of the phases of row `l + j` of the picked samples, plus `m`, with
-`m = pt0 * 2^(q - b * (j + 1))`, `pt0 / B^(j + 1)` on the torus. -/
-theorem trlwePhase_trgswPublicEncrypt_rowB [NeZero N] {K word wide q b : ℕ} (hq : q ≤ word)
-    (hw : word ≤ wide) (s : Fin N → ZMod (2 ^ q)) (pk : Fin K → Trgsw (ZMod (2 ^ q)) N l)
-    (pick : Fin K → Bool) (pt0 : ℕ) (j : Fin l) :
-    trlwePhase s (trgswPublicEncrypt word wide q b pk pick pt0 (Trgsw.rowB j)) =
-      ∑ i ∈ Finset.univ.filter (fun i => pick i), trlwePhase s (pk i (Trgsw.rowB j)) +
-        Ideal.Quotient.mk (negacyclicIdeal (ZMod (2 ^ q)) N)
-          (C ((pt0 * 2 ^ (q - b * (j + 1)) : ℕ) : ZMod (2 ^ q))) := by
-  have h : ¬((Trgsw.rowB j : Fin (2 * l)) : ℕ) < l := by simp [Trgsw.rowB]
-  have hj : ((Trgsw.rowB j : Fin (2 * l)) : ℕ) - l = j := by simp [Trgsw.rowB]
-  have hm : (pt0 : ZMod (2 ^ q)) * (gadgetEntry word wide q b j : ZMod (2 ^ q)) =
-      ((pt0 * 2 ^ (q - b * (j + 1)) : ℕ) : ZMod (2 ^ q)) := by
-    rw [gadgetEntry_eq hq hw, ZMod.natCast_mod, Nat.cast_mul]
-  simp only [trgswPublicEncrypt, addGadgetMultiple, h, ↓reduceIte, hj]
-  rw [← addAtZero_zero (Trlwe.a _), trlwePhase_addMessage, trlwePhase_picked]
-  simp only [hm, map_zero, zero_mul, sub_zero]
 
 end Torqus
 

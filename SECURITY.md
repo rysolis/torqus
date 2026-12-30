@@ -22,9 +22,6 @@ server works on ciphertexts and evaluation keys only.
 
 Known examples:
 
-- Public-key encryption (`Encryptor<PublicKey>`) decides with a branch which
-  of the public key's samples to add. Its running time may reveal that
-  choice, and with it the message.
 - Gaussian noise is drawn with `std::normal_distribution`, whose running time
   depends on the standard library.
 

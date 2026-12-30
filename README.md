@@ -165,8 +165,23 @@ auto a = serialize::from_bytes<Ciphertext>(wire);
 
 The wire format is documented on the
 [Serialization Format wiki page](https://github.com/rysolis/torqus/wiki/Serialization-Format).
-A `PublicKey` lets a third party encrypt without the secret key:
-`Encryptor(public_key, eng)`.
+**Public key.** A `PublicKey` lets a third party encrypt without the secret
+key. It holds `PkSamples` encryptions of zero under the `SecretKey`, and
+encrypting adds a uniformly chosen subset of them to the message. That is
+secure only with at least `min_public_key_samples<Torus, Lwe::n>`, (n + 1)
+log₂q + 256, samples: 24,288 for the parameters above, a key of about 73 MB.
+`generate_public_key` and `Encryptor` reject fewer at compile time.
+
+```cpp
+auto pk = generate_public_key<min_public_key_samples<Torus, Lwe::n>>(
+    secret_key, eng);
+Encryptor public_encryptor(pk, eng);
+Ciphertext ct = public_encryptor.encrypt(Dial<4>(true));
+```
+
+Its ciphertexts carry an error of variance (PkSamples / 2) alpha²
+(`public_key_encryption_variance`); with the parameters above, a gate on two
+of them fails with probability about 2⁻²²⁸.
 
 **Reading results.** `Decryptor::decrypt` returns the raw torus value, which
 still carries noise; read it through the `Dial` it was encrypted on

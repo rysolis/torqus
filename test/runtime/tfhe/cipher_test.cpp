@@ -114,10 +114,11 @@ TEST_F(CipherTest, ReslotOutResolutionNeedNotBeAPowerOfTwo) {
 }
 
 // A PublicKey encrypts a Dial without ever touching the secret -- generated
-// under secret_key_, its output still decrypts under that secret.
+// under secret_key_, its output still decrypts under that secret, and gates
+// take it.
 TEST_F(CipherTest, PublicKeyEncryptsADialWithoutTheSecret) {
-  static constexpr uint32_t kPkSamples = 8;
-  const auto pk = generate_public_key<Torus, kPkSamples>(secret_key_, eng_);
+  const auto pk = generate_public_key<min_public_key_samples<Torus, Lwe::n>>(
+      secret_key_, eng_);
 
   Encryptor public_encryptor(pk, eng_);
 
@@ -128,6 +129,9 @@ TEST_F(CipherTest, PublicKeyEncryptsADialWithoutTheSecret) {
 
   EXPECT_EQ(tick(t_ct), 1u);
   EXPECT_EQ(tick(f_ct), 0u);
+  EXPECT_EQ(tick(evaluator_.hom_and(t_ct, t_ct)), 1u);
+  EXPECT_EQ(tick(evaluator_.hom_and(t_ct, f_ct)), 0u);
+  EXPECT_EQ(tick(evaluator_.hom_xor(t_ct, f_ct)), 1u);
 }
 
 // A one-hot expansion of two bits: only slot (b << 1 | a) is true.
