@@ -175,9 +175,14 @@ security argument needs at least `min_public_key_samples<Torus, Lwe::n>`,
 ```cpp
 auto pk = generate_public_key<min_public_key_samples<Torus, Lwe::n>>(
     secret_key, eng);
-Encryptor public_encryptor(pk, eng);
+Encryptor public_encryptor(std::move(pk), eng);
 Ciphertext ct = public_encryptor.encrypt(Dial<4>(true));
 ```
+
+The `Encryptor` holds the key through a `shared_ptr`, as an `Evaluator`
+holds the `EvalKey`: pass it by `std::move`, or pass a
+`std::shared_ptr<const PublicKey<...>>` to share one key between several
+`Encryptor`s without copying it.
 
 Its ciphertexts carry an error of variance (PkSamples / 2) alpha²
 (`public_key_encryption_variance`); with the parameters above, a gate on two

@@ -1,5 +1,9 @@
 #include <gtest/gtest.h>
 
+#include <memory>
+#include <stdexcept>
+#include <utility>
+
 #include "torqus/cipher.hpp"
 #include "torqus/decryptor.hpp"
 #include "torqus/encryptor.hpp"
@@ -117,10 +121,10 @@ TEST_F(CipherTest, ReslotOutResolutionNeedNotBeAPowerOfTwo) {
 // under secret_key_, its output still decrypts under that secret, and gates
 // take it.
 TEST_F(CipherTest, PublicKeyEncryptsADialWithoutTheSecret) {
-  const auto pk = generate_public_key<min_public_key_samples<Torus, Lwe::n>>(
+  auto pk = generate_public_key<min_public_key_samples<Torus, Lwe::n>>(
       secret_key_, eng_);
 
-  Encryptor public_encryptor(pk, eng_);
+  Encryptor public_encryptor(std::move(pk), eng_);
 
   const Dial<4> one(true);
   const Dial<4> zero(false);
@@ -132,6 +136,30 @@ TEST_F(CipherTest, PublicKeyEncryptsADialWithoutTheSecret) {
   EXPECT_EQ(tick(evaluator_.hom_and(t_ct, t_ct)), 1u);
   EXPECT_EQ(tick(evaluator_.hom_and(t_ct, f_ct)), 0u);
   EXPECT_EQ(tick(evaluator_.hom_xor(t_ct, f_ct)), 1u);
+}
+
+// Encryptors built from one shared_ptr hold that PublicKey, not copies of
+// it, and each draws from its own Engine.
+TEST_F(CipherTest, PublicKeyIsSharedBetweenEncryptors) {
+  constexpr uint32_t samples = min_public_key_samples<Torus, Lwe::n>;
+  auto pk = std::make_shared<const PublicKey<TLWE<Torus, Lwe::n>, samples>>(
+      generate_public_key<samples>(secret_key_, eng_));
+  // NOLINTNEXTLINE(bugprone-random-generator-seed)
+  Engine other_eng{1};
+
+  Encryptor first(pk, eng_);
+  Encryptor second(pk, other_eng);
+  EXPECT_EQ(pk.use_count(), 3);
+
+  EXPECT_EQ(tick(first.encrypt(Dial<4>(true))), 1u);
+  EXPECT_EQ(tick(second.encrypt(Dial<4>(false))), 0u);
+}
+
+TEST_F(CipherTest, PublicKeyEncryptorRejectsANullKey) {
+  using Pk =
+      PublicKey<TLWE<Torus, Lwe::n>, min_public_key_samples<Torus, Lwe::n>>;
+  EXPECT_THROW((Encryptor<Pk, Engine>(std::shared_ptr<const Pk>{}, eng_)),
+               std::invalid_argument);
 }
 
 // A one-hot expansion of two bits: only slot (b << 1 | a) is true.

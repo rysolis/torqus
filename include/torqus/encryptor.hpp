@@ -7,7 +7,9 @@
 #include <concepts>
 #include <cstdint>
 #include <functional>
+#include <memory>
 #include <random>
+#include <stdexcept>
 #include <utility>
 
 #include "torqus/primitive/concept/torus.hpp"
@@ -65,6 +67,11 @@ class Encryptor<SecretKey<Params>, Engine> {
 // (still an encryption of zero) with the message added to b(). Each sample is
 // multiplied by its 0 or 1 and added, so the running time does not depend on
 // which samples are chosen.
+//
+// The PublicKey is shared, not copied: several Encryptors (e.g. one per
+// thread, each with its own Engine) can hold the same one through a
+// shared_ptr. Pass a PublicKey by std::move, or a shared_ptr, to avoid
+// copying it.
 template <torus_concept Torus, uint32_t n, uint32_t PkSamples, typename Engine>
   requires std::uniform_random_bit_generator<Engine>
 class Encryptor<PublicKey<TLWE<Torus, n>, PkSamples>, Engine> {
@@ -75,13 +82,18 @@ class Encryptor<PublicKey<TLWE<Torus, n>, PkSamples>, Engine> {
  public:
   using key_type = PublicKey<TLWE<Torus, n>, PkSamples>;
 
-  Encryptor(key_type key, Engine& eng) : key_(std::move(key)), eng_(eng) {}
+  Encryptor(key_type key, Engine& eng)
+      : key_(std::make_shared<const key_type>(std::move(key))), eng_(eng) {}
+
+  Encryptor(std::shared_ptr<const key_type> key, Engine& eng)
+      : key_(checked(std::move(key))), eng_(eng) {}
 
   TLWE<Torus, n> encrypt(const Torus& message) {
     std::uniform_int_distribution<uint32_t> bit(0, 1);
+    const key_type& key = *key_;
     TLWE<Torus, n> ct;
     for (uint32_t i = 0; i < PkSamples; ++i) {
-      ct += static_cast<uint_for_t<Torus>>(bit(eng_.get())) * key_[i];
+      ct += static_cast<uint_for_t<Torus>>(bit(eng_.get())) * key[i];
     }
     ct.b() += message;
     return ct;
@@ -94,7 +106,15 @@ class Encryptor<PublicKey<TLWE<Torus, n>, PkSamples>, Engine> {
   }
 
  private:
-  key_type key_;
+  static std::shared_ptr<const key_type> checked(
+      std::shared_ptr<const key_type> key) {
+    if (!key) {
+      throw std::invalid_argument("Encryptor: null PublicKey");
+    }
+    return key;
+  }
+
+  std::shared_ptr<const key_type> key_;
   std::reference_wrapper<Engine> eng_;
 };
 
@@ -104,6 +124,10 @@ Encryptor(const SecretKey<Params>&, Engine&)
 
 template <torus_concept Torus, uint32_t n, uint32_t PkSamples, typename Engine>
 Encryptor(const PublicKey<TLWE<Torus, n>, PkSamples>&, Engine&)
+    -> Encryptor<PublicKey<TLWE<Torus, n>, PkSamples>, Engine>;
+
+template <torus_concept Torus, uint32_t n, uint32_t PkSamples, typename Engine>
+Encryptor(std::shared_ptr<const PublicKey<TLWE<Torus, n>, PkSamples>>, Engine&)
     -> Encryptor<PublicKey<TLWE<Torus, n>, PkSamples>, Engine>;
 
 }  // namespace torqus
