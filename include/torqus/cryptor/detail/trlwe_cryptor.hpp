@@ -12,7 +12,6 @@
 #include "torqus/primitive/torus.hpp"
 #include "torqus/primitive/uint.hpp"
 
-#include "torqus/algebra/poly_mul.hpp"
 #include "torqus/algebra/utility/randomize.hpp"
 #include "torqus/algebra/vector.hpp"
 
@@ -21,6 +20,7 @@
 #include "torqus/structure/ciphertext/tlwe.hpp"
 #include "torqus/structure/ciphertext/trgsw.hpp"
 #include "torqus/structure/ciphertext/trlwe.hpp"
+#include "torqus/utility/detail/secret_poly.hpp"
 
 namespace torqus::trlwe {
 
@@ -35,8 +35,13 @@ TRLWE<Torus, Params::N> encrypt(
 
   TRLWE<Torus, N> ct;
   randomize(ct.a(), eng.get());
-  Poly<uint_for_t<Torus>, N> secret_poly(secret.get(), secret.get() + N);
-  ct.b() = pt + SchoolbookPolyMul::multiply(secret_poly, ct.a());
+  detail::SecretPoly<uint_for_t<Torus>, N> secret_poly(secret.get(),
+                                                       secret.get() + N);
+  // s * a is accumulated into b itself: pt + s * a would leave it in a
+  // temporary freed without wiping, and with pt = 0 (TRGSW rows, the
+  // bootstrap key) it gives s away next to the public a.
+  ct.b() = pt;
+  ct.b() += secret_poly * ct.a();
   for (uint32_t i = 0; i < N; ++i) {
     ct.b()[i] = static_cast<Torus>(ct.b()[i]) +
                 gaussian_noise<Torus>(eng.get(), alpha_of<Params>::value);
@@ -50,8 +55,13 @@ Poly<Torus, Params::N> decrypt(
     const TRLWE<Torus, Params::N>& ct) {
   constexpr uint32_t N = Params::N;
 
-  Poly<uint_for_t<Torus>, N> secret_poly(secret.get(), secret.get() + N);
-  return ct.b() - SchoolbookPolyMul::multiply(secret_poly, ct.a());
+  detail::SecretPoly<uint_for_t<Torus>, N> secret_poly(secret.get(),
+                                                       secret.get() + N);
+  // Accumulated in place, as in encrypt: ct.b() - s * a would leave a copy
+  // of the phase in a temporary freed without wiping.
+  Poly<Torus, N> phase = ct.b();
+  phase -= secret_poly * ct.a();
+  return phase;
 }
 
 template <trlwe_concept Params, torus_concept Torus>

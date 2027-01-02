@@ -63,13 +63,16 @@ return pt;
 def tlweDecrypt (s : Fin n → R) (c : Tlwe R n) : R :=
   (List.finRange n).foldl (fun pt i => pt - s i * c.a i) c.b
 
-/-- `trlwe::decrypt` for a `TRLWE<Torus, N>`: `s i` is `secret[i]`. The
-`operator-` taking a `Poly` and an expression copies `ct.b()` and applies
-`-=` with the product to it, which is `schoolbookSubAssign`.
+/-- `trlwe::decrypt` for a `TRLWE<Torus, N>`: `s i` is `secret[i]`. `phase`
+starts as a copy of `ct.b()`, and `-=` takes `secret_poly * ct.a()` from it,
+which is `schoolbookSubAssign`.
 
 ```cpp
-Poly<uint_for_t<Torus>, N> secret_poly(secret.get(), secret.get() + N);
-return ct.b() - SchoolbookPolyMul::multiply(secret_poly, ct.a());
+detail::SecretPoly<uint_for_t<Torus>, N> secret_poly(secret.get(),
+                                                     secret.get() + N);
+Poly<Torus, N> phase = ct.b();
+phase -= secret_poly * ct.a();
+return phase;
 ``` -/
 def trlweDecrypt (s : Fin N → R) (c : Trlwe R N) : Fin N → R :=
   schoolbookSubAssign s c.a c.b
