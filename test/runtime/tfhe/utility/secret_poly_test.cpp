@@ -18,8 +18,8 @@ using SecretPolyTori =
     ::testing::Types<ModTorus<16>, ModTorus<32>, ModTorus<64, uint64_t>>;
 TYPED_TEST_SUITE(SecretPolyTest, SecretPolyTori);
 
-// add_product_to adds the same product SchoolbookPolyMul gives for a Poly with
-// the same coefficients, and sub_product_from takes it away again.
+// got += secret * a adds the same product SchoolbookPolyMul gives for a Poly
+// with the same coefficients, and got -= secret * a takes it away again.
 TYPED_TEST(SecretPolyTest, AccumulatesTheProduct) {
   using Torus = TypeParam;
   using Word = uint_for_t<Torus>;
@@ -40,10 +40,10 @@ TYPED_TEST(SecretPolyTest, AccumulatesTheProduct) {
 
   Poly<Torus, N> got = b;
   Poly<Torus, N> want = b;
-  secret.add_product_to(got, a);
+  got += secret * a;
   want += SchoolbookPolyMul::multiply(plain, a);
   EXPECT_EQ(got, want);
 
-  secret.sub_product_from(got, a);
+  got -= secret * a;
   EXPECT_EQ(got, b);
 }

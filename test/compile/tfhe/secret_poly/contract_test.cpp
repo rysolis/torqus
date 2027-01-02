@@ -23,15 +23,21 @@ static_assert(!std::is_convertible_v<const SecretPoly&,
                                      const Poly<uint_for_t<Torus>, 4>&>);
 static_assert(!std::is_convertible_v<SecretPoly&, Poly<uint_for_t<Torus>, 4>&>);
 
-// It is read only through products accumulated into a Poly.
+// Its coefficients aren't reachable through Poly's accessors.
+template <typename S>
+concept exposes_coefficients = requires(const S& s) {
+  s.data();
+} || requires(const S& s) { s[0]; } || requires(const S& s) { s.begin(); };
+
+static_assert(exposes_coefficients<Poly<uint_for_t<Torus>, 4>>);
+static_assert(!exposes_coefficients<SecretPoly>);
+
+// s * rhs is added to and taken from a Poly with += and -=.
 template <typename S>
 concept accumulates_product =
     requires(const S& s, Poly<Torus, 4>& out, const Poly<Torus, 4>& rhs) {
-      s.add_product_to(out, rhs);
-      s.sub_product_from(out, rhs);
+      out += s * rhs;
+      out -= s * rhs;
     };
-template <typename S>
-concept has_poly = requires(const S& s) { s.poly(); };
 
 static_assert(accumulates_product<SecretPoly>);
-static_assert(!has_poly<SecretPoly>);

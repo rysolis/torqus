@@ -89,7 +89,7 @@ def addGadgetMultiple [NeZero N] (word wide q b : ℕ) (ct : Trgsw (ZMod (2 ^ q)
 
 /-- `trlwe::encrypt<Params>(secret, eng, pt)`: `a` is `ct.a()` as `randomize`
 filled it, and `e i` the `gaussian_noise` added to `b()[i]`. `b()` starts as
-`pt`, and `add_product_to` adds `secret_poly * a` to it with `+=`:
+`pt`, and `secret_poly * a` is added to it with `+=`:
 `schoolbookAddAssign s a pt`.
 
 ```cpp
@@ -98,7 +98,7 @@ randomize(ct.a(), eng.get());
 detail::SecretPoly<uint_for_t<Torus>, N> secret_poly(secret.get(),
                                                      secret.get() + N);
 ct.b() = pt;
-secret_poly.add_product_to(ct.b(), ct.a());
+ct.b() += secret_poly * ct.a();
 for (uint32_t i = 0; i < N; ++i) {
   ct.b()[i] = static_cast<Torus>(ct.b()[i]) +
               gaussian_noise<Torus>(eng.get(), alpha_of<Params>::value);

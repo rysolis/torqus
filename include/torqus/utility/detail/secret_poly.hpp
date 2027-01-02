@@ -14,10 +14,10 @@
 namespace torqus::detail {
 
 // A Poly holding a copy of a secret, wiped before its memory is freed. It
-// can't be copied or moved, and its Poly base is private: the secret is read
-// only by add_product_to and sub_product_from, which add its product with a
-// Poly into another Poly without copying it. What they leave in out is the
-// caller's to protect.
+// can't be copied or moved, and its Poly base is private: it is read through
+// s * rhs, SchoolbookPolyMul's expression for its Poly and rhs, which refers
+// to the secret and is accumulated into a Poly with += or -= without copying
+// it. What that leaves in the Poly is the caller's to protect.
 template <typename T, uint32_t Size>
 class SecretPoly : private Poly<T, Size> {
  public:
@@ -28,20 +28,11 @@ class SecretPoly : private Poly<T, Size> {
 
   ~SecretPoly() { wipe(this->data(), Size); }
 
-  // out += s * rhs and out -= s * rhs, s the secret held.
   template <typename Torus>
-  void add_product_to(Poly<Torus, Size>& out,
-                      const Poly<Torus, Size>& rhs) const {
-    out += SchoolbookPolyMul::multiply(base(), rhs);
+  [[nodiscard]] auto operator*(const Poly<Torus, Size>& rhs) const {
+    return SchoolbookPolyMul::multiply(static_cast<const Poly<T, Size>&>(*this),
+                                       rhs);
   }
-  template <typename Torus>
-  void sub_product_from(Poly<Torus, Size>& out,
-                        const Poly<Torus, Size>& rhs) const {
-    out -= SchoolbookPolyMul::multiply(base(), rhs);
-  }
-
- private:
-  const Poly<T, Size>& base() const noexcept { return *this; }
 };
 
 }  // namespace torqus::detail
