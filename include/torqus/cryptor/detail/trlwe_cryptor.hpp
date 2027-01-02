@@ -12,7 +12,6 @@
 #include "torqus/primitive/torus.hpp"
 #include "torqus/primitive/uint.hpp"
 
-#include "torqus/algebra/poly_mul.hpp"
 #include "torqus/algebra/utility/randomize.hpp"
 #include "torqus/algebra/vector.hpp"
 
@@ -42,7 +41,7 @@ TRLWE<Torus, Params::N> encrypt(
   // temporary freed without wiping, and with pt = 0 (TRGSW rows, the
   // bootstrap key) it gives s away next to the public a.
   ct.b() = pt;
-  ct.b() += SchoolbookPolyMul::multiply(secret_poly.poly(), ct.a());
+  secret_poly.add_product_to(ct.b(), ct.a());
   for (uint32_t i = 0; i < N; ++i) {
     ct.b()[i] = static_cast<Torus>(ct.b()[i]) +
                 gaussian_noise<Torus>(eng.get(), alpha_of<Params>::value);
@@ -61,7 +60,7 @@ Poly<Torus, Params::N> decrypt(
   // Accumulated in place, as in encrypt: ct.b() - s * a would leave a copy
   // of the phase in a temporary freed without wiping.
   Poly<Torus, N> phase = ct.b();
-  phase -= SchoolbookPolyMul::multiply(secret_poly.poly(), ct.a());
+  secret_poly.sub_product_from(phase, ct.a());
   return phase;
 }
 
