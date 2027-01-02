@@ -213,7 +213,13 @@ into a shared library) helps noticeably.
 
 torqus ships no fixed parameter set: `n`, `N`, `alpha`, the decomposition
 (`Bg`, `l`) and the key-switching decomposition (`K`, `t`) are template
-arguments. Security estimates from
+arguments. Encryption and key generation do not compile for an
+`lwe_params` or `rlwe_params` without `noise_params`. To debug with exact
+ciphertexts, mix in a type of your own holding
+`static constexpr double alpha = 0.0;` in its place; those ciphertexts give
+no security.
+
+Security estimates from
 [lattice-estimator](https://github.com/malb/lattice-estimator), in bits
 (the cheapest attack's cost, log₂ rop):
 
@@ -244,12 +250,11 @@ call. The formulas, measured noise, and a histogram tool are on the
 ## Build options
 
 torqus sets no optimization or debug flags; build it like the rest of your
-project. Define these before including any header (or pass the CMake option),
+project. Define this before including any header (or pass the CMake option),
 the same in every translation unit of a program:
 
 | Macro / CMake option | Effect |
 | --- | --- |
-| `TORQUS_INSECURE_DISABLE_NOISE` / `-DTORQUS_INSECURE_DISABLE_NOISE=ON` | encrypt without noise, for debugging only: the ciphertexts give no security |
 | `TORQUS_DISABLE_SIMD` / `-DTORQUS_ENABLE_SIMD=OFF` | turn off the ARM NEON add/sub path |
 
 The core needs only a C++20 compiler. Boost is needed only for the
@@ -269,7 +274,7 @@ minor or patch release does not break code that uses only the following.
 | The parameter types (`lwe_params`, `rlwe_params`, `tlwe_core_params`, `trlwe_core_params`, `noise_params`, `dcp_params`, `kst_params`) | `torqus/params.hpp` |
 | The `serialize` functions, and the bytes they write | `torqus/serialize.hpp` |
 | `SecureRandomEngine` | `torqus/utility/random_generator.hpp` |
-| The macros and CMake options in [Build options](#build-options) | |
+| The macro and CMake option in [Build options](#build-options) | |
 
 Everything else may change in a minor release, in particular:
 

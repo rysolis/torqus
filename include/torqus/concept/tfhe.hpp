@@ -36,6 +36,15 @@ concept kst_concept = requires {
   { T::t } -> std::convertible_to<uint32_t>;
 } && std::has_single_bit(static_cast<uint32_t>(T::K)) && (T::K >= 2);
 
+// The standard deviation alpha of the noise encryption adds, from
+// noise_params (torqus/params.hpp) or a type of one's own. An alpha of 0
+// encrypts without noise, e.g. to debug with exact ciphertexts; those
+// ciphertexts give no security.
+template <typename T>
+concept noise_concept = requires {
+  { T::alpha } -> std::convertible_to<double>;
+};
+
 }  // namespace torqus
 
 #endif  // TORQUS_CONCEPT_TFHE_HPP

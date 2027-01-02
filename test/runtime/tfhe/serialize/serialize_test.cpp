@@ -32,19 +32,22 @@ struct ParameterSet {
   using Kst = Kst_;
 };
 
-using Ctx1 = ParameterSet<lwe_params<tlwe_core_params<ModTorus<16>, 4>>,
-                          rlwe_params<trlwe_core_params<ModTorus<16>, 16>>,
-                          dcp_params<4, 6>, kst_params<4, 6>>;
+using Ctx1 = ParameterSet<
+    lwe_params<tlwe_core_params<ModTorus<16>, 4>, noise_params<11>>,
+    rlwe_params<trlwe_core_params<ModTorus<16>, 16>, noise_params<11>>,
+    dcp_params<4, 6>, kst_params<4, 6>>;
 
-using Ctx2 = ParameterSet<lwe_params<tlwe_core_params<ModTorus<32>, 20>>,
-                          rlwe_params<trlwe_core_params<ModTorus<32>, 128>>,
-                          dcp_params<256, 2>, kst_params<256, 2>>;
+using Ctx2 = ParameterSet<
+    lwe_params<tlwe_core_params<ModTorus<32>, 20>, noise_params<15>>,
+    rlwe_params<trlwe_core_params<ModTorus<32>, 128>, noise_params<25>>,
+    dcp_params<256, 2>, kst_params<256, 2>>;
 
 // A 32-bit Torus Lwe with a 64-bit Torus Rlwe (issue #83).
-using Ctx3 =
-    ParameterSet<lwe_params<tlwe_core_params<ModTorus<32>, 20>>,
-                 rlwe_params<trlwe_core_params<ModTorus<64, uint64_t>, 128>>,
-                 dcp_params<4096, 3>, kst_params<16, 5>>;
+using Ctx3 = ParameterSet<
+    lwe_params<tlwe_core_params<ModTorus<32>, 20>, noise_params<15>>,
+    rlwe_params<trlwe_core_params<ModTorus<64, uint64_t>, 128>,
+                noise_params<50>>,
+    dcp_params<4096, 3>, kst_params<16, 5>>;
 
 using TestContexts = ::testing::Types<TestConfig<Ctx1>, TestConfig<Ctx2, false>,
                                       TestConfig<Ctx3, false>>;

@@ -18,6 +18,7 @@
 #include "torqus/structure/key/key_switch_key.hpp"
 #include "torqus/utility/random_generator.hpp"
 
+#include "support/params.hpp"
 #include "support/tracking.hpp"
 
 using namespace torqus;
@@ -42,19 +43,19 @@ struct ParameterSet {
 // i.e. dst_lwe_key_ below) -- Context2 uses the TFHE library's alpha for
 // n=630, 2^-15, even though this Dst dimension isn't 630.
 using Context1 = ParameterSet<
-    lwe_params<tlwe_core_params<ModTorus<16>, 8>>,
+    lwe_params<tlwe_core_params<ModTorus<16>, 8>, zero_noise>,
     lwe_params<tlwe_core_params<ModTorus<16>, 5>, noise_params<11>>,
     kst_params<8, 5>>;
 
 using Context2 = ParameterSet<
-    lwe_params<tlwe_core_params<ModTorus<32>, 1024>>,
+    lwe_params<tlwe_core_params<ModTorus<32>, 1024>, zero_noise>,
     lwe_params<tlwe_core_params<ModTorus<32>, 200>, noise_params<15>>,
     kst_params<4, 12>>;
 
 // Same Dst/Kst as Context1, SrcLwe's torus widened to 32 -- a cross-width
 // KeySwitch (issue #50).
 using Context3 = ParameterSet<
-    lwe_params<tlwe_core_params<ModTorus<32>, 8>>,
+    lwe_params<tlwe_core_params<ModTorus<32>, 8>, zero_noise>,
     lwe_params<tlwe_core_params<ModTorus<16>, 5>, noise_params<11>>,
     kst_params<8, 5>>;
 

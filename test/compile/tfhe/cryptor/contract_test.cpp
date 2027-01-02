@@ -19,7 +19,8 @@ using Engine = std::mt19937;
 // TLWE: Cryptor<Params, Engine> for a tlwe_concept Params encrypts a bare
 // Torus value into a TLWE ciphertext of that Params' own dimension, and
 // Decryptor<Params> decrypts it back.
-using TlweParams = lwe_params<tlwe_core_params<ModTorus<16>, 4>>;
+using TlweParams =
+    lwe_params<tlwe_core_params<ModTorus<16>, 4>, noise_params<11>>;
 static_assert(
     std::same_as<ciphertext_t<Cryptor<TlweParams, Engine>, ModTorus<16>>,
                  TLWE<ModTorus<16>, 4>>);
@@ -30,7 +31,8 @@ static_assert(
 // TRLWE: Cryptor<Params, Engine> for a trlwe_concept Params encrypts a Poly
 // of Torus values into a TRLWE ciphertext of that Params' own ring
 // dimension.
-using TrlweParams = rlwe_params<trlwe_core_params<ModTorus<16>, 4>>;
+using TrlweParams =
+    rlwe_params<trlwe_core_params<ModTorus<16>, 4>, noise_params<11>>;
 static_assert(std::same_as<
               ciphertext_t<Cryptor<TrlweParams, Engine>, Poly<ModTorus<16>, 4>>,
               TRLWE<ModTorus<16>, 4>>);
@@ -75,3 +77,8 @@ static_assert(std::same_as<
 static_assert(!encryptable_concept<SecretKey<TlweParams>, ModTorus<16>>);
 static_assert(
     !decryptable_concept<SecretKey<TlweParams>, TLWE<ModTorus<16>, 4>>);
+
+// Encryption needs params that set their noise (noise_concept): without
+// noise_params, encrypt() fails to compile.
+static_assert(noise_concept<TlweParams>);
+static_assert(!noise_concept<lwe_params<tlwe_core_params<ModTorus<16>, 4>>>);

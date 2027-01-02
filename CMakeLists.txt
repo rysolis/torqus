@@ -114,23 +114,6 @@ else()
 endif()
 
 # --------------------------------------------
-# Fresh-encryption noise
-# --------------------------------------------
-# torqus/params.hpp's alpha_of<Params> is a param set's
-# noise_params<AlphaBits>::alpha (0 if none was mixed in), the standard
-# deviation tlwe_cryptor.hpp/trlwe_cryptor.hpp/trgsw_cryptor.hpp sample
-# Gaussian noise with at encryption. ON defines
-# TORQUS_INSECURE_DISABLE_NOISE for every torqus-libs consumer, which makes
-# alpha_of<Params>::value 0 for every Params: ciphertexts carry no noise and
-# give no security. For debugging only.
-option(TORQUS_INSECURE_DISABLE_NOISE "Encrypt without noise, for debugging: ciphertexts give no security" OFF)
-
-if(TORQUS_INSECURE_DISABLE_NOISE)
-  message(WARNING "TORQUS_INSECURE_DISABLE_NOISE is ON: torqus encrypts without noise, and its ciphertexts give no security")
-  target_compile_definitions(torqus-libs INTERFACE TORQUS_INSECURE_DISABLE_NOISE)
-endif()
-
-# --------------------------------------------
 # Threading
 # --------------------------------------------
 # torqus/utility/thread_pool.hpp (detail::ThreadPool) is std::thread-based.

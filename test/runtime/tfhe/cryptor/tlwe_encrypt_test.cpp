@@ -10,6 +10,7 @@
 #include "torqus/secret_key.hpp"
 #include "torqus/structure/ciphertext/tlwe.hpp"
 
+#include "support/params.hpp"
 #include "support/tracking.hpp"
 
 using namespace torqus;
@@ -27,7 +28,8 @@ struct ParameterSet {
   using lwe_params = Lwe;
 };
 
-using Context1 = ParameterSet<lwe_params<tlwe_core_params<ModTorus<16>, 4>>>;
+using Context1 =
+    ParameterSet<lwe_params<tlwe_core_params<ModTorus<16>, 4>, zero_noise>>;
 using Context2 = ParameterSet<
     lwe_params<tlwe_core_params<ModTorus<32>, 630>, noise_params<15>>>;
 
