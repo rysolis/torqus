@@ -45,22 +45,6 @@ void wipe(T* p, std::size_t count) noexcept {
   }
 }
 
-// Wipes a container holding a copy of a secret, such as a Poly of its
-// coefficients, when it goes out of scope, an exception included. Declare it
-// right after the container, so it runs before the container frees its
-// memory.
-template <typename Container>
-class WipeOnExit {
- public:
-  explicit WipeOnExit(Container& c) noexcept : c_(c) {}
-  WipeOnExit(const WipeOnExit&) = delete;
-  WipeOnExit& operator=(const WipeOnExit&) = delete;
-  ~WipeOnExit() { wipe(c_.data(), c_.size()); }
-
- private:
-  Container& c_;
-};
-
 // shared_ptr's own refcounting tells exactly when the last owner of this
 // buffer (a SecretKey, its copies and keys from as() included, or an
 // Encryptor or Decryptor made from one) goes away -- this deleter only needs
