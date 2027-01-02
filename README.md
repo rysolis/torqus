@@ -276,6 +276,8 @@ Everything else may change in a minor release, in particular:
 - the operations and the gates' `exec`/`exec_impl` (`torqus/operation/`,
   `torqus/gate/`) and the ciphertext types underneath `Cipher`
 - the internals of `torqus/algebra/` and `torqus/primitive/`
+- `SecretKey::buffer()` and `SecretKey`'s constructor from a buffer, which
+  torqus's own code uses
 - the noise analysis in `torqus/utility/analysis/`
 - the contract for swapping in another polynomial multiplication or bootstrap
   backend

@@ -26,7 +26,7 @@ namespace torqus::trlwe {
 
 template <trlwe_concept Params, torus_concept Torus, typename Engine>
 TRLWE<Torus, Params::N> encrypt(
-    const std::shared_ptr<UInt::raw_value_type[]>& secret, Engine& eng,
+    const std::shared_ptr<const UInt::raw_value_type[]>& secret, Engine& eng,
     const Poly<Torus, Params::N>& pt) {
   constexpr uint32_t N = Params::N;
 
@@ -43,7 +43,7 @@ TRLWE<Torus, Params::N> encrypt(
 
 template <trlwe_concept Params, torus_concept Torus>
 Poly<Torus, Params::N> decrypt(
-    const std::shared_ptr<UInt::raw_value_type[]>& secret,
+    const std::shared_ptr<const UInt::raw_value_type[]>& secret,
     const TRLWE<Torus, Params::N>& ct) {
   constexpr uint32_t N = Params::N;
 
@@ -52,7 +52,7 @@ Poly<Torus, Params::N> decrypt(
 }
 
 template <trlwe_concept Params, torus_concept Torus>
-Torus decrypt(const std::shared_ptr<UInt::raw_value_type[]>& secret,
+Torus decrypt(const std::shared_ptr<const UInt::raw_value_type[]>& secret,
               const TLWE<Torus, Params::N>& ct) {
   Torus pt = ct.b();
   for (uint32_t i = 0; i < ct.dimension(); ++i) {

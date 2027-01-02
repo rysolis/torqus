@@ -256,7 +256,7 @@ torqus/
 │       ├── transport.hpp       # direct vs. serialized hand-off between protocol roles
 │       ├── cryptor.hpp         # Cryptor<Params, Engine>, used internally by Encryptor and key generation
 │       ├── concept/            # tlwe_concept/trlwe_concept/... constraints on Params types
-│       └── utility/            # noise analysis, secret holder, random generator, ...
+│       └── utility/            # noise analysis, secret buffer, random generator, ...
 ├── proofs/
 │   └── lean/             # Lean 4 proofs of the algorithms (see proofs/lean/README.md)
 ├── test/

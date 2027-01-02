@@ -61,7 +61,7 @@ class SampleExtractFixture : public ::testing::Test {
   SecretKey<Rlwe> rlwe_key_{eng_};
   Encryptor<SecretKey<Rlwe>, RandomGenerator<std::mt19937>> rlwe_encryptor_{
       rlwe_key_, eng_};
-  SecretKey<Lwe> lwe_key_{rlwe_key_};
+  SecretKey<Lwe> lwe_key_ = rlwe_key_.template as<Lwe>();
   Decryptor<Lwe> lwe_decryptor_{lwe_key_};
 
   void SetUp() override {}

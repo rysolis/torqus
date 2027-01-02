@@ -36,7 +36,7 @@ class Decryptor {
   using Torus = Params::torus_type;
 
   explicit Decryptor(const SecretKey<Params>& key)
-      : secret_(key.holder().shared_get()) {}
+      : secret_(key.buffer().shared()) {}
 
   template <typename Ciphertext>
     requires(tlwe_concept<Params> &&
@@ -62,7 +62,7 @@ class Decryptor {
   }
 
  private:
-  std::shared_ptr<UInt::raw_value_type[]> secret_;
+  std::shared_ptr<const UInt::raw_value_type[]> secret_;
 };
 
 template <typename Params>

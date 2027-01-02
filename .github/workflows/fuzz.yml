@@ -9,7 +9,8 @@ on:
       - "include/torqus/serialize/**"
       - "include/torqus/serialize.hpp"
       - "include/torqus/structure/**"
-      - "include/torqus/utility/secret_holder.hpp"
+      - "include/torqus/utility/detail/secret_buffer.hpp"
+      - "include/torqus/secret_key.hpp"
       - "test/fuzz/**"
       - ".github/workflows/fuzz.yml"
   schedule:

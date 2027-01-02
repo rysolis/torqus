@@ -25,7 +25,7 @@ namespace torqus::trgsw {
 template <typename Params, typename Engine>
   requires trlwe_concept<Params> && decompose_concept<Params>
 TRGSW<typename Params::torus_type, Params::N, Params::l> encrypt(
-    const std::shared_ptr<UInt::raw_value_type[]>& secret, Engine& eng,
+    const std::shared_ptr<const UInt::raw_value_type[]>& secret, Engine& eng,
     const Poly<uint_for_t<typename Params::torus_type>, Params::N>& pt) {
   using Torus = typename Params::torus_type;
   constexpr uint32_t N = Params::N;

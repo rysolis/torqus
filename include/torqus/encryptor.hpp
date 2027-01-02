@@ -44,7 +44,7 @@ class Encryptor<SecretKey<Params>, Engine> {
   using params_type = Params;
 
   Encryptor(const SecretKey<Params>& key, Engine& eng)
-      : cryptor_(key.holder().shared_get(), eng) {}
+      : cryptor_(key.buffer().shared(), eng) {}
 
   template <typename Plaintext>
   ciphertext_t<cryptor_type, Plaintext> encrypt(const Plaintext& pt) {
