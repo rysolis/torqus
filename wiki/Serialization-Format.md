@@ -241,7 +241,10 @@ template parameter:
   [`descriptor.hpp`](https://github.com/rysolis/torqus/blob/main/include/torqus/serialize/descriptor.hpp)),
   and a tag is never renumbered or reused. The `static_assert`s in
   [`serialize_test.cpp`](https://github.com/rysolis/torqus/blob/main/test/runtime/tfhe/serialize/serialize_test.cpp)
-  pin a sample of descriptors.
+  pin a sample of descriptors, and
+  [`wire_format_test.cpp`](https://github.com/rysolis/torqus/blob/main/test/runtime/tfhe/serialize/wire_format_test.cpp)
+  pins the bytes of the scalar, ciphertext and key encodings and of the
+  envelope header.
 - **Envelope version.** Bump it only when the envelope header itself
   changes. A new tag doesn't need a bump: an older reader already
   rejects a descriptor it doesn't expect.
