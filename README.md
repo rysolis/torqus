@@ -63,8 +63,9 @@ the [API stability](#api-stability) promise.
 ## Getting started
 
 torqus is built and tested on Linux (x86-64 with GCC and Clang, ARM64 with
-GCC) and macOS (ARM64 with Apple Clang). Windows is not supported: MSVC has no
-`unsigned __int128`, which `ModInt` uses.
+GCC) and macOS (ARM64 with Apple Clang). It needs GCC 13, Clang 18 or Apple
+Clang 21, or a later version; CI builds and tests with these minimum versions.
+Windows is not supported: MSVC has no `unsigned __int128`, which `ModInt` uses.
 
 torqus is header-only. Put `include/` on the include path:
 
