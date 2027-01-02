@@ -16,26 +16,31 @@
 #include "torqus/structure/ciphertext/trlwe.hpp"
 #include "torqus/utility/random_generator.hpp"
 
+#include "support/params.hpp"
+
 using namespace torqus;
 
 namespace trgsw_encrypt_test {
 
-// Without noise_params, encryption adds no noise, so each row's phase is
-// exactly what the gadget adds to it.
+// zero_noise: encryption adds no noise, so each row's phase is exactly what
+// the gadget adds to it.
 template <typename Rlwe, typename Decomp>
 struct ParameterSet {
   using rlwe_params = Rlwe;
   using dcp_params = Decomp;
 };
 
-using Context1 = ParameterSet<rlwe_params<trlwe_core_params<ModTorus<16>, 4>>,
-                              dcp_params<4, 3>>;
+using Context1 =
+    ParameterSet<rlwe_params<trlwe_core_params<ModTorus<16>, 4>, zero_noise>,
+                 dcp_params<4, 3>>;
 // Bbit * l == qbit == the width of ModTorus<32>'s word.
-using Context2 = ParameterSet<rlwe_params<trlwe_core_params<ModTorus<32>, 8>>,
-                              dcp_params<256, 4>>;
+using Context2 =
+    ParameterSet<rlwe_params<trlwe_core_params<ModTorus<32>, 8>, zero_noise>,
+                 dcp_params<256, 4>>;
 // Bbit * l == qbit == the width of ModTorus<64>'s word.
-using Context3 = ParameterSet<rlwe_params<trlwe_core_params<ModTorus<64>, 4>>,
-                              dcp_params<65536, 4>>;
+using Context3 =
+    ParameterSet<rlwe_params<trlwe_core_params<ModTorus<64>, 4>, zero_noise>,
+                 dcp_params<65536, 4>>;
 
 using TestContexts = ::testing::Types<Context1, Context2, Context3>;
 

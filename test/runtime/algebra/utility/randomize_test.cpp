@@ -26,7 +26,7 @@ int64_t signed_error(const Torus& t) {
 
 }  // namespace
 
-// alpha 0, as a parameter set without noise_params has, gives no error and
+// alpha 0, as zero_noise (test/support/params.hpp) has, gives no error and
 // draws nothing from the engine.
 TEST(GaussianNoiseTest, ZeroAlphaGivesZero) {
   using Torus = ModTorus<32>;

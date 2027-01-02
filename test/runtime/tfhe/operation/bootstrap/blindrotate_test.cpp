@@ -213,11 +213,12 @@ TYPED_TEST(BlindRotateCorrectnessTest, VerifyCorrectness) {
 }
 
 // With N = 3, 2N does not divide 2^32, so -b must be taken modulo M. With
-// every a_i 0, each CMux returns acc unchanged and the output is exactly
-// rotate(tv, -b).
+// every a_i 0, each CMux returns acc unchanged, whatever the bootstrap key's
+// noise, and the output is exactly rotate(tv, -b).
 TEST(BlindRotateTest, RotatesByMinusBWhenTwoNDoesNotDivideTheWord) {
   using Lwe = lwe_params<tlwe_core_params<void, 2>>;
-  using Rlwe = rlwe_params<trlwe_core_params<ModTorus<16>, 3>>;
+  using Rlwe =
+      rlwe_params<trlwe_core_params<ModTorus<16>, 3>, noise_params<11>>;
   using Decomp = dcp_params<4, 3>;
   using rTorus = Rlwe::torus_type;
   constexpr uint32_t N = Rlwe::N;

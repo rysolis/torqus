@@ -38,9 +38,9 @@ struct kst_params {
 // Fresh-encryption noise standard deviation, alpha = 2^-AlphaBits (a power
 // of two, matching this file's other params' preference for exact
 // power-of-two magnitudes). Mix into lwe_params/rlwe_params's Features
-// alongside dcp_params/kst_params to opt a param set into real Gaussian
-// noise sampling at encryption; see alpha_of below for what happens when
-// it's omitted.
+// alongside dcp_params/kst_params. Encryption does not compile for params
+// without it or another type holding alpha (noise_concept,
+// torqus/concept/tfhe.hpp).
 template <uint32_t AlphaBits>
 struct noise_params {
   static constexpr double alpha =
@@ -48,26 +48,15 @@ struct noise_params {
 };
 
 // alpha_of<Params>::value is Params::alpha when noise_params was mixed in,
-// or 0.0 otherwise -- so encryption code can unconditionally ask for
-// alpha_of<Params>::value without every Params (including every test
-// fixture's own toy params) needing to opt into noise_params explicitly.
-//
-// Defining TORQUS_INSECURE_DISABLE_NOISE (CMake option of the same name)
-// drops the specialization below, so alpha_of<Params> is 0 for every Params
-// and every ciphertext is exact: no security, for debugging only. Every
-// translation unit of a program must agree on it, or alpha_of has two
-// definitions.
+// or 0.0 otherwise, so the noise analysis can ask any Params for it.
 template <typename Params>
 struct alpha_of {
   static constexpr double value = 0.0;
 };
-#ifndef TORQUS_INSECURE_DISABLE_NOISE
-template <typename Params>
-  requires requires { Params::alpha; }
+template <noise_concept Params>
 struct alpha_of<Params> {
   static constexpr double value = Params::alpha;
 };
-#endif  // TORQUS_INSECURE_DISABLE_NOISE
 
 template <typename Core, typename... Features>
 struct lwe_params : Core, Features... {};

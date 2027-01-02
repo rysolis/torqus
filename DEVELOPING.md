@@ -123,10 +123,6 @@ These apply to both ways above; pass them at configure time, e.g.
   `NDEBUG` undefined, so assertions such as `assert(other.size() ==
   this->size())` (`torqus/algebra/vector.hpp`) stay active. Set `OFF` to step
   through a test in a debugger at `-O0`.
-- **`TORQUS_INSECURE_DISABLE_NOISE`** (default `OFF`): `encrypt()` samples
-  Gaussian noise for parameter sets that opt in via `noise_params<AlphaBits>`
-  (`torqus/params.hpp`). Set `ON` to make every ciphertext exact, which gives
-  no security; for debugging only.
 - **`TORQUS_BUILD_FUZZERS`** (default `OFF`): builds the fuzzers below.
 
 ### Fuzzing
@@ -264,6 +260,7 @@ torqus/
 │   ├── consumer/         # an application's CMake project; CI builds the README example with it
 │   ├── fuzz/             # libFuzzer harnesses for the deserializers (see Fuzzing)
 │   ├── runtime/          # GoogleTest runtime tests
+│   ├── support/          # shared test headers: parameter sets, zero_noise for exact ciphertexts, noise tracking
 │   └── test.cpp
 └── README.md
 ```

@@ -22,8 +22,9 @@ using namespace torqus;
 
 namespace {
 
-using Lwe = lwe_params<tlwe_core_params<ModTorus<32>, 20>>;
-using Rlwe = rlwe_params<trlwe_core_params<ModTorus<32>, 128>>;
+using Lwe = lwe_params<tlwe_core_params<ModTorus<32>, 20>, noise_params<15>>;
+using Rlwe =
+    rlwe_params<trlwe_core_params<ModTorus<32>, 128>, noise_params<25>>;
 using Decomp = dcp_params<256, 2>;
 using Torus = Lwe::torus_type;
 using Engine = std::mt19937;

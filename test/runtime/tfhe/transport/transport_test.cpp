@@ -14,11 +14,13 @@
 #include "torqus/secret_key.hpp"
 #include "torqus/utility/random_generator.hpp"
 
+#include "support/params.hpp"
+
 using namespace torqus;
 
 namespace {
 
-using Lwe = lwe_params<tlwe_core_params<ModTorus<16>, 4>>;
+using Lwe = lwe_params<tlwe_core_params<ModTorus<16>, 4>, zero_noise>;
 using Torus = Lwe::torus_type;
 using Engine = RandomGenerator<std::mt19937>;
 using LweEncryptor = Encryptor<SecretKey<Lwe>, Engine>;

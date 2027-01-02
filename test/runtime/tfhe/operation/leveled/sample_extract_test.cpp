@@ -15,6 +15,8 @@
 #include "torqus/secret_key.hpp"
 #include "torqus/utility/random_generator.hpp"
 
+#include "support/params.hpp"
+
 using namespace torqus;
 
 namespace sample_extract_test {
@@ -31,12 +33,13 @@ struct ParameterSet {
   using rlwe_params = Glwe;
 };
 
-using Context1 = ParameterSet<lwe_params<tlwe_core_params<ModTorus<32>, 4>>,
-                              rlwe_params<trlwe_core_params<ModTorus<32>, 4>>>;
+using Context1 =
+    ParameterSet<lwe_params<tlwe_core_params<ModTorus<32>, 4>, zero_noise>,
+                 rlwe_params<trlwe_core_params<ModTorus<32>, 4>, zero_noise>>;
 
-using Context2 =
-    ParameterSet<lwe_params<tlwe_core_params<ModTorus<32>, 1024>>,
-                 rlwe_params<trlwe_core_params<ModTorus<32>, 1024>>>;
+using Context2 = ParameterSet<
+    lwe_params<tlwe_core_params<ModTorus<32>, 1024>, zero_noise>,
+    rlwe_params<trlwe_core_params<ModTorus<32>, 1024>, zero_noise>>;
 
 using TestContexts =
     ::testing::Types<TestConfig<Context1>, TestConfig<Context2, false>>;

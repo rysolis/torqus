@@ -29,6 +29,9 @@ TRLWE<Torus, Params::N> encrypt(
     const std::shared_ptr<const UInt::raw_value_type[]>& secret, Engine& eng,
     const Poly<Torus, Params::N>& pt) {
   constexpr uint32_t N = Params::N;
+  static_assert(noise_concept<Params>,
+                "Params sets no noise: mix noise_params into lwe_params / "
+                "rlwe_params (torqus/params.hpp)");
 
   TRLWE<Torus, N> ct;
   randomize(ct.a(), eng.get());

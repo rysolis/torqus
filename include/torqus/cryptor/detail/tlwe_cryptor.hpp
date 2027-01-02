@@ -23,6 +23,9 @@ template <tlwe_concept Params, torus_concept Torus, typename Engine>
 TLWE<Torus, Params::n> encrypt(
     const std::shared_ptr<const UInt::raw_value_type[]>& secret, Engine& eng,
     const Torus& message) {
+  static_assert(noise_concept<Params>,
+                "Params sets no noise: mix noise_params into lwe_params / "
+                "rlwe_params (torqus/params.hpp)");
   TLWE<Torus, Params::n> ct;
   randomize(ct.a(), eng.get());
   for (uint32_t i = 0; i < ct.dimension(); ++i) {
