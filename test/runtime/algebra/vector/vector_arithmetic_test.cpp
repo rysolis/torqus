@@ -18,14 +18,12 @@ class VectorArithmeticTest : public ::testing::Test {};
 
 TYPED_TEST_SUITE(VectorArithmeticTest, vector_arithmetic_test::TestContexts);
 
-// N = 6 is not a multiple of the 4-lane NEON chunk width, so this exercises
-// one full vectorized chunk (indices 0-3) plus a scalar tail (indices 4-5).
 // b is constant at raw_max() (i.e. -1 mod P), so a[i] + b[i] wraps past the
 // modulus for every i except i == 0, while a[i] - b[i] stays in range for
 // every i -- values are picked so neither direction depends on which of
 // the moduli is in play. Vector has no operator==, so
 // elements are compared one at a time, as in vector_test.cpp.
-TYPED_TEST(VectorArithmeticTest, OperatorPlusEquals_ReducesAcrossChunkAndTail) {
+TYPED_TEST(VectorArithmeticTest, OperatorPlusEquals_WrapsAroundTheModulus) {
   using T = TypeParam;
 
   Vector<T, 6> a{T(0), T(1), T(2), T(3), T(4), T(5)};
@@ -42,8 +40,7 @@ TYPED_TEST(VectorArithmeticTest, OperatorPlusEquals_ReducesAcrossChunkAndTail) {
   EXPECT_EQ(T(4), a[5]);
 }
 
-TYPED_TEST(VectorArithmeticTest,
-           OperatorMinusEquals_ReducesAcrossChunkAndTail) {
+TYPED_TEST(VectorArithmeticTest, OperatorMinusEquals_WrapsAroundTheModulus) {
   using T = TypeParam;
 
   Vector<T, 6> a{T(0), T(1), T(2), T(3), T(4), T(5)};
@@ -60,7 +57,7 @@ TYPED_TEST(VectorArithmeticTest,
   EXPECT_EQ(T(6), a[5]);
 }
 
-TYPED_TEST(VectorArithmeticTest, FreeOperatorPlus_ReducesAcrossChunkAndTail) {
+TYPED_TEST(VectorArithmeticTest, FreeOperatorPlus_WrapsAroundTheModulus) {
   using T = TypeParam;
 
   Vector<T, 6> a{T(0), T(1), T(2), T(3), T(4), T(5)};
@@ -77,7 +74,7 @@ TYPED_TEST(VectorArithmeticTest, FreeOperatorPlus_ReducesAcrossChunkAndTail) {
   EXPECT_EQ(T(4), sum[5]);
 }
 
-TYPED_TEST(VectorArithmeticTest, FreeOperatorMinus_ReducesAcrossChunkAndTail) {
+TYPED_TEST(VectorArithmeticTest, FreeOperatorMinus_WrapsAroundTheModulus) {
   using T = TypeParam;
 
   Vector<T, 6> a{T(0), T(1), T(2), T(3), T(4), T(5)};
@@ -94,8 +91,7 @@ TYPED_TEST(VectorArithmeticTest, FreeOperatorMinus_ReducesAcrossChunkAndTail) {
   EXPECT_EQ(T(6), diff[5]);
 }
 
-// raw_max() + raw_max() overflows uint32_t for a modulus above 2^31, in both
-// the vectorized chunk and the scalar tail.
+// raw_max() + raw_max() overflows uint32_t for a modulus above 2^31.
 TEST(VectorArithmeticFullWidthTest, PlusEquals_CarryPastWordIsReduced) {
   using T = ModInt<4294967291u, uint32_t>;
 

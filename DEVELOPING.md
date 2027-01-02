@@ -176,16 +176,20 @@ a pre-release. The release itself then tags the same version `vX.Y.Z`.
 
 ## Performance & Concurrency
 
-Poly/Vector add-sub -- and so every ciphertext type built on them
-(TLWE/TRLWE/TRGSW's own `+`/`-`) -- use ARM NEON when available
-(`torqus/algebra/detail/simd_ops.hpp`), falling back to scalar elsewhere; on by
-default, this can be switched off by defining `TORQUS_DISABLE_SIMD`
-before including any torqus header (in this repository's own CMake
-build, `-DTORQUS_ENABLE_SIMD=OFF` does the same).
+torqus has no hand-written SIMD: its loops are plain loops, left to the
+compiler to vectorize. Clang vectorizes the Poly/Vector add-sub loops
+(`torqus/algebra/detail/bulk_arithmetic.hpp`) and the schoolbook product at
+`-O2` and `-O3`, GCC only at `-O3`. With `NDEBUG` undefined, the `assert` in
+`ModInt::from_reduced` keeps the `ModInt` add-sub loops scalar. The `rotate`
+expressions are not vectorized.
+
+On x86-64 the compiler uses 128-bit SSE unless told it may use more: pass
+`-mavx2`, `-march=x86-64-v3` or `-march=native` (the `*-native-*` presets) for
+AVX2. On AArch64 it always uses NEON.
 
 Separately, a fixed-size `detail::ThreadPool` (`torqus/utility/thread_pool.hpp`)
 is not wired into any operation in this repository and is not part of the
-stable API (see the README's API stability section). Beyond SIMD add-sub, further
+stable API (see the README's API stability section). Further
 computational acceleration (GPU, ...) is intentionally left to
 downstream forks -- this repository optimizes for
 the correctness and readability of the reference implementation, not for
@@ -233,7 +237,7 @@ torqus/
 │   └── torqus/                 # everything is in namespace torqus
 │       ├── algebra.hpp         # umbrella: Poly / Vector ring arithmetic
 │       ├── primitive.hpp       # umbrella: modint, torus, uint
-│       ├── algebra/            # polynomials, vectors, ring arithmetic (detail/: SIMD, schoolbook polynomial multiplication)
+│       ├── algebra/            # polynomials, vectors, ring arithmetic (detail/: add-sub loops, coefficient expressions, schoolbook polynomial multiplication)
 │       ├── primitive/          # modint, torus, uint, and their concepts
 │       ├── params.hpp          # parameter types (tlwe_core_params, dcp_params, noise_params, ...)
 │       ├── secret_key.hpp      # SecretKey<Params>: one secret key, data only

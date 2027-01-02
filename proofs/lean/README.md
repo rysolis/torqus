@@ -359,7 +359,7 @@ Two hold for every model:
 
 | Assumption | Models | Checked by |
 | --- | --- | --- |
-| `Vector` and `Poly` add and subtract coefficient by coefficient. The models follow the scalar loop of `simd_ops::add_assign` and `sub_assign` ([`simd_ops.hpp`](../../include/torqus/algebra/detail/simd_ops.hpp)); the NEON lanes used in its place are not proved to compute the same. | `schoolbookAddAssign`, `schoolbookSubAssign`, `trlweDecrypt`, `tlweAdd`, `tlweSub`, `trlweAdd`, `trlweSub`, `tlwePublicEncrypt` | review |
+| `Vector` and `Poly` add and subtract coefficient by coefficient, in the loops of `bulk_add_assign` and `bulk_sub_assign` ([`bulk_arithmetic.hpp`](../../include/torqus/algebra/detail/bulk_arithmetic.hpp)). | `schoolbookAddAssign`, `schoolbookSubAssign`, `trlweDecrypt`, `tlweAdd`, `tlweSub`, `trlweAdd`, `trlweSub`, `tlwePublicEncrypt` | review |
 | A default `Poly` or `Vector`, and so a default `TRLWE`, `TRGSW` and a default `TLWE`'s `a()`, has every coefficient 0, as `Container` allocates with `make_unique<raw_value_type[]>(Size)`. | `trgswEncrypt`, `bootstrapKeyGenerate`, `gateBootstrap`, `keySwitch`, `gateTail`, `homAnd`, `homOr`, `homAndNot`, `tlwePublicEncrypt` | review |
 | A default `ModTorus`, and so a default `TLWE`'s `b()`, is 0 ([`torus.hpp`](../../include/torqus/primitive/torus.hpp)). | `tlweEncrypt`, `tlwePublicEncrypt` | review |
 | A `PolyMul` other than `SchoolbookPolyMul` meets `PolyMul.Sums` for the `2 * l` products of each sum and digits at most `B / 2`, as its `can_accumulate` claims. | `externalProduct` | `static_assert` on `can_accumulate` checks that the scheme claims it; proving the claim is the scheme's job |
