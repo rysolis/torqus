@@ -186,7 +186,8 @@ own engine, make it with `std::make_shared<const PublicKey<...>>` and pass
 that `shared_ptr`.
 
 Its ciphertexts carry an error of variance (PkSamples / 2) alpha²
-(`public_key_encryption_variance`); with the parameters above, a gate on two
+(`public_key_encryption_variance`, part of the noise analysis outside
+[API stability](#api-stability)); with the parameters above, a gate on two
 of them fails with probability about 2⁻²²⁸.
 
 **Reading results.** `Decryptor::decrypt` returns the raw torus value, which
@@ -243,7 +244,10 @@ dimension N.
 ([`variance_noise.hpp`](include/torqus/utility/analysis/variance_noise.hpp))
 gives a gate's decryption failure probability from the parameters alone
 (the AND failure column above). Whether that is low enough is your
-call. The formulas, measured noise, and a histogram tool are on the
+call. It takes the gate's type, such as `gate::HomAnd<Lwe, Rlwe, Decomp>`,
+and like the rest of the noise analysis is outside
+[API stability](#api-stability). The formulas, measured noise, and a
+histogram tool are on the
 [Bootstrap Noise Bounds wiki page](https://github.com/rysolis/torqus/wiki/Bootstrap-Noise-Bounds)
 ([日本語](https://github.com/rysolis/torqus/wiki/Bootstrap-Noise-Bounds-ja)).
 
@@ -267,20 +271,27 @@ minor or patch release does not break code that uses only the following.
 
 | What | Header |
 | --- | --- |
-| `generate_keys`, `generate_public_key` | `torqus/key_generation.hpp` |
-| `SecretKey`, `EvalKey`, `PublicKey` | `torqus/secret_key.hpp`, `torqus/key.hpp` |
+| `generate_keys` and the `Keys` it returns (its members `secret_key` and `eval_key`, in that order), `generate_public_key` | `torqus/key_generation.hpp` |
+| `SecretKey`, `EvalKey`, `PublicKey`, `min_public_key_samples` | `torqus/secret_key.hpp`, `torqus/key.hpp` |
 | `Encryptor`, `Decryptor`, `Evaluator` | `torqus/encryptor.hpp`, `torqus/decryptor.hpp`, `torqus/evaluator.hpp` |
-| `Dial`, `Cipher` | `torqus/cipher.hpp` |
-| The parameter types (`lwe_params`, `rlwe_params`, `tlwe_core_params`, `trlwe_core_params`, `noise_params`, `dcp_params`, `kst_params`) | `torqus/params.hpp` |
+| `Dial`, `Cipher` (see below) | `torqus/cipher.hpp` |
+| `ModTorus<QBit>` as the Torus of the parameter types, and its values that `Decryptor` returns, read through `Dial` | `torqus/primitive.hpp` |
+| The parameter types (`lwe_params`, `rlwe_params`, `tlwe_core_params`, `trlwe_core_params`, `noise_params`, `dcp_params`, `kst_params`), and a type of your own holding `static constexpr double alpha` mixed in place of `noise_params` | `torqus/params.hpp` |
 | The `serialize` functions, and the bytes they write | `torqus/serialize.hpp` |
 | `SecureRandomEngine` | `torqus/utility/random_generator.hpp` |
 | The macro and CMake option in [Build options](#build-options) | |
+| The CMake target `torqus::torqus` | |
+
+For `Cipher<Lwe>`, what is covered is copying, moving and
+default-constructing it, and passing it to `serialize`, `Evaluator` and
+`Decryptor`; not the type it names or that type's members.
 
 Everything else may change in a minor release, in particular:
 
 - the operations and the gates' `exec`/`exec_impl` (`torqus/operation/`,
   `torqus/gate/`) and the ciphertext types underneath `Cipher`
-- the internals of `torqus/algebra/` and `torqus/primitive/`
+- the internals of `torqus/algebra/`, and the rest of `torqus/primitive/`,
+  such as `ModTorus`'s arithmetic
 - `SecretKey::buffer()` and `SecretKey`'s constructor from a buffer, which
   torqus's own code uses
 - the noise analysis in `torqus/utility/analysis/`
