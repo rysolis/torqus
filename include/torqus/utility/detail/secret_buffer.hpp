@@ -13,8 +13,7 @@
 #include <type_traits>
 
 // Best-effort swap protection for the secret buffer below -- see
-// LockedSecretDeleter. Guard style follows
-// torqus/algebra/detail/simd_lane.hpp's __ARM_NEON guard.
+// LockedSecretDeleter.
 #if defined(__unix__) || defined(__APPLE__)
 #define TORQUS_SECRET_MLOCK_ENABLED 1
 #include <sys/mman.h>

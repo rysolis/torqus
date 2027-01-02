@@ -254,13 +254,11 @@ histogram tool are on the
 
 ## Build options
 
-torqus sets no optimization or debug flags; build it like the rest of your
-project. Define this before including any header (or pass the CMake option),
-the same in every translation unit of a program:
-
-| Macro / CMake option | Effect |
-| --- | --- |
-| `TORQUS_DISABLE_SIMD` / `-DTORQUS_ENABLE_SIMD=OFF` | turn off the ARM NEON add/sub path |
+torqus has no macros, and no CMake options that change what your program
+builds against (the options in [DEVELOPING.md](DEVELOPING.md#build-options)
+affect only this repository's own tests and tools). It sets no optimization or
+debug flags; build it like the rest of your project. It leaves vectorizing its
+loops to the compiler.
 
 The core needs only a C++20 compiler. Boost is needed only for the
 worst-case noise bounds of `torqus/utility/analysis/noise.hpp`.
@@ -280,7 +278,6 @@ minor or patch release does not break code that uses only the following.
 | The parameter types (`lwe_params`, `rlwe_params`, `tlwe_core_params`, `trlwe_core_params`, `noise_params`, `dcp_params`, `kst_params`), and a type of your own holding `static constexpr double alpha` mixed in place of `noise_params` | `torqus/params.hpp` |
 | The `serialize` functions, and the bytes they write | `torqus/serialize.hpp` |
 | `SecureRandomEngine` | `torqus/utility/random_generator.hpp` |
-| The macro and CMake option in [Build options](#build-options) | |
 | The CMake target `torqus::torqus` | |
 
 For `Cipher<Lwe>`, what is covered is copying, moving and
@@ -327,7 +324,7 @@ Packaging is in progress and not published yet.
 
 - **Conan**: [`conanfile.py`](conanfile.py) builds a local package
   (`conan create . --build=missing -s compiler.cppstd=20`) exposing
-  `find_package(torqus)` / `torqus::torqus`, with the option `enable_simd`.
+  `find_package(torqus)` / `torqus::torqus`.
   The consuming profile needs `compiler.cppstd=20` or later too.
 - **vcpkg**: [`vcpkg.json`](vcpkg.json) is the manifest; the port file lives
   in a separate registry.

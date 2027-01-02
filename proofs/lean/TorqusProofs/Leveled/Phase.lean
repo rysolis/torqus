@@ -79,7 +79,7 @@ def trlweDecrypt (s : Fin N → R) (c : Trlwe R N) : Fin N → R :=
 
 /-- `leveled::Add` for two `TLWE<Torus, n>`: `lhs` copied, then `+= rhs`.
 `Vector::operator+=` adds coefficient by coefficient, in
-`simd_ops::add_assign`.
+`bulk_add_assign`.
 
 ```cpp
 TLWE& operator+=(const TLWE& other) {
@@ -89,16 +89,16 @@ TLWE& operator+=(const TLWE& other) {
 }
 
 for (std::size_t i = 0; i < n; ++i) {
-  ModTorus<QBit, Word> lhs = static_cast<ModTorus<QBit, Word>>(dst[i]);
-  lhs += static_cast<ModTorus<QBit, Word>>(src[i]);
-  dst[i] = static_cast<raw_value_type>(lhs);
+  T lhs = storage_traits<T>::load(dst[i]);
+  lhs += storage_traits<T>::load(src[i]);
+  dst[i] = storage_traits<T>::store(lhs);
 }
 ``` -/
 def tlweAdd (lhs rhs : Tlwe R n) : Tlwe R n :=
   ⟨fun i => lhs.a i + rhs.a i, lhs.b + rhs.b⟩
 
 /-- `leveled::Sub` for two `TLWE<Torus, n>`: `lhs` copied, then `-= rhs`, as
-in `tlweAdd` with `-` for `+` (`simd_ops::sub_assign`). -/
+in `tlweAdd` with `-` for `+` (`bulk_sub_assign`). -/
 def tlweSub (lhs rhs : Tlwe R n) : Tlwe R n :=
   ⟨fun i => lhs.a i - rhs.a i, lhs.b - rhs.b⟩
 

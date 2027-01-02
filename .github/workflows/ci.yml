@@ -114,9 +114,8 @@ jobs:
             torqus-build \
             ctest --test-dir ${{ matrix.build_dir }} --verbose
 
-  # The NEON add/sub path (torqus/algebra/detail/simd_ops.hpp) only builds on
-  # ARM, which the Docker jobs above never run on. These build and test on the
-  # runners directly, and fail if CMake did not pick the NEON lane.
+  # The Docker jobs above run on x86-64 only. These build and test on ARM
+  # runners directly; the macOS job is also the only Apple Clang build.
   arm-build-and-test:
     if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     name: ${{ matrix.name }}
@@ -154,10 +153,7 @@ jobs:
           sudo apt-get install -y g++ cmake libgtest-dev libboost-dev libmimalloc-dev
 
       - name: Configure
-        run: |
-          set -o pipefail
-          cmake --preset ${{ matrix.preset }} | tee configure.log
-          grep -q 'SIMD lane for Poly/Vector add-sub (ModInt/ModTorus): NEON' configure.log
+        run: cmake --preset ${{ matrix.preset }}
 
       - name: Build
         run: cmake --build --preset ${{ matrix.preset }} --parallel

@@ -16,13 +16,11 @@ class PolyArithmeticTest : public ::testing::Test {};
 
 TYPED_TEST_SUITE(PolyArithmeticTest, poly_arithmetic_test::TestContexts);
 
-// N = 6 is not a multiple of the 4-lane NEON chunk width, so this exercises
-// one full vectorized chunk (indices 0-3) plus a scalar tail (indices 4-5).
 // b is constant at raw_max() (i.e. -1 mod P), so a[i] + b[i] wraps past the
 // modulus for every i except i == 0, while a[i] - b[i] stays in range for
 // every i -- values are picked so neither direction depends on which of
 // the three moduli (7, 32, 65536) is in play.
-TYPED_TEST(PolyArithmeticTest, OperatorPlusEquals_ReducesAcrossChunkAndTail) {
+TYPED_TEST(PolyArithmeticTest, OperatorPlusEquals_WrapsAroundTheModulus) {
   using T = TypeParam;
 
   Poly<T, 6> a{T(0), T(1), T(2), T(3), T(4), T(5)};
@@ -35,7 +33,7 @@ TYPED_TEST(PolyArithmeticTest, OperatorPlusEquals_ReducesAcrossChunkAndTail) {
   EXPECT_EQ(expected, a);
 }
 
-TYPED_TEST(PolyArithmeticTest, OperatorMinusEquals_ReducesAcrossChunkAndTail) {
+TYPED_TEST(PolyArithmeticTest, OperatorMinusEquals_WrapsAroundTheModulus) {
   using T = TypeParam;
 
   Poly<T, 6> a{T(0), T(1), T(2), T(3), T(4), T(5)};
@@ -48,7 +46,7 @@ TYPED_TEST(PolyArithmeticTest, OperatorMinusEquals_ReducesAcrossChunkAndTail) {
   EXPECT_EQ(expected, a);
 }
 
-TYPED_TEST(PolyArithmeticTest, FreeOperatorPlus_ReducesAcrossChunkAndTail) {
+TYPED_TEST(PolyArithmeticTest, FreeOperatorPlus_WrapsAroundTheModulus) {
   using T = TypeParam;
 
   Poly<T, 6> a{T(0), T(1), T(2), T(3), T(4), T(5)};
@@ -59,7 +57,7 @@ TYPED_TEST(PolyArithmeticTest, FreeOperatorPlus_ReducesAcrossChunkAndTail) {
   EXPECT_EQ(expected, a + b);
 }
 
-TYPED_TEST(PolyArithmeticTest, FreeOperatorMinus_ReducesAcrossChunkAndTail) {
+TYPED_TEST(PolyArithmeticTest, FreeOperatorMinus_WrapsAroundTheModulus) {
   using T = TypeParam;
 
   Poly<T, 6> a{T(0), T(1), T(2), T(3), T(4), T(5)};
