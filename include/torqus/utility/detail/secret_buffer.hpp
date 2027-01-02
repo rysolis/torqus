@@ -35,21 +35,43 @@
 
 namespace torqus::detail {
 
+// Zeroes count elements at p through a volatile pointer, so the writes can't
+// be optimized away as dead.
+template <typename T>
+void wipe(T* p, std::size_t count) noexcept {
+  volatile T* zeroing = p;
+  for (std::size_t i = 0; i < count; ++i) {
+    zeroing[i] = T{0};
+  }
+}
+
+// Wipes a container holding a copy of a secret, such as a Poly of its
+// coefficients, when it goes out of scope, an exception included. Declare it
+// right after the container, so it runs before the container frees its
+// memory.
+template <typename Container>
+class WipeOnExit {
+ public:
+  explicit WipeOnExit(Container& c) noexcept : c_(c) {}
+  WipeOnExit(const WipeOnExit&) = delete;
+  WipeOnExit& operator=(const WipeOnExit&) = delete;
+  ~WipeOnExit() { wipe(c_.data(), c_.size()); }
+
+ private:
+  Container& c_;
+};
+
 // shared_ptr's own refcounting tells exactly when the last owner of this
 // buffer (a SecretKey, its copies and keys from as() included, or an
 // Encryptor or Decryptor made from one) goes away -- this deleter only needs
-// to run then: zero the bits (through a volatile pointer, so the write can't be
-// optimized away as dead) before releasing the memory, and drop the best-effort
-// swap lock taken when the buffer was allocated.
+// to run then: wipe the bits before releasing the memory, and drop the
+// best-effort swap lock taken when the buffer was allocated.
 template <typename T>
 struct LockedSecretDeleter {
   std::size_t count;
 
   void operator()(T* p) const noexcept {
-    volatile T* zeroing = p;
-    for (std::size_t i = 0; i < count; ++i) {
-      zeroing[i] = T{0};
-    }
+    wipe(p, count);
 #if defined(TORQUS_SECRET_MLOCK_ENABLED)
     munlock(p, count * sizeof(T));
 #elif defined(TORQUS_SECRET_VIRTUALLOCK_ENABLED)
