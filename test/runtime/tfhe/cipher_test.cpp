@@ -178,6 +178,13 @@ TEST_F(CipherTest, BinaryExpansionThroughTheEvaluator) {
   }
 }
 
+// binary_expansion<4> takes exactly two bits, and rejects any other count
+// before running a gate.
+TEST_F(CipherTest, BinaryExpansionRejectsAWrongNumberOfBits) {
+  std::vector<Ciphertext> bits{encryptor_.encrypt(Dial<4>(true))};
+  EXPECT_THROW(evaluator_.binary_expansion<4>(bits), std::invalid_argument);
+}
+
 // set_eval_key swaps the key: gates then run under the new one, so they
 // work on ciphertexts encrypted under the matching secret key.
 TEST_F(CipherTest, SetEvalKeySwapsTheKey) {

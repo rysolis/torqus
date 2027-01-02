@@ -45,7 +45,7 @@ What an application uses, all in namespace `torqus`:
 | Encryption | `Encryptor` (under a `SecretKey` or a `PublicKey`), `Decryptor` (under a `SecretKey`) | [`torqus/encryptor.hpp`](include/torqus/encryptor.hpp), [`torqus/decryptor.hpp`](include/torqus/decryptor.hpp) |
 | Plaintexts | `Dial<R>`: a value at one of `R` ticks on the torus; a bit is a `Dial<4>` (tick 1 = true) | [`torqus/cipher.hpp`](include/torqus/cipher.hpp) |
 | Boolean gates | `Evaluator::hom_and`, `hom_or`, `hom_xor`, `hom_and_not` | [`torqus/evaluator.hpp`](include/torqus/evaluator.hpp) |
-| Circuits | `Evaluator::binary_expansion<H>` (one-hot decoding of ⌈log₂H⌉ bits), `Evaluator::reslot<In, Out>` (moves a value from a `Dial<In>` to a `Dial<Out>`) | [`torqus/evaluator.hpp`](include/torqus/evaluator.hpp) |
+| Circuits | `Evaluator::binary_expansion<H>` (one-hot decoding of ⌈log₂H⌉ bits: `bits[0]` is the ones bit of the slot number), `Evaluator::reslot<In, Out>` (moves a value from a `Dial<In>` to a `Dial<Out>`) | [`torqus/evaluator.hpp`](include/torqus/evaluator.hpp) |
 | Serialization | ciphertexts and keys to bytes and streams | [`torqus/serialize.hpp`](include/torqus/serialize.hpp) |
 
 Every gate bootstraps, so its output has fresh noise and gates chain to any

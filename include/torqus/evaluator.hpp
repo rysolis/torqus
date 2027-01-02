@@ -86,8 +86,11 @@ class Evaluator {
                                                                   *evk_);
   }
 
-  // The one-hot expansion of ceil(log2(H)) bit-ciphertexts (see
-  // torqus/circuit/binary_expansion.hpp).
+  // The one-hot expansion of ceil(log2(H)) bit-ciphertexts. bits[0] is the
+  // ones bit of the slot number: for H = 4 and bits = {b0, b1}, slot
+  // b0 + 2 * b1 is true and every other slot false. Throws
+  // std::invalid_argument unless bits has exactly ceil(log2(H)) elements
+  // (see torqus/circuit/binary_expansion.hpp).
   template <uint32_t H>
   std::array<Cipher<Lwe>, H> binary_expansion(
       const std::vector<Cipher<Lwe>>& bits) const {
