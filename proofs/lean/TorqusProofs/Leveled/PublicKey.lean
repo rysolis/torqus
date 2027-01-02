@@ -28,16 +28,22 @@ Compare the definition with `include/torqus/encryptor.hpp`.
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ -/
 
 /-- `Encryptor<PublicKey<TLWE<Torus, n>, K>, Engine>::encrypt(message)`: `pk i`
-is `key[i]`, `pick i` is what `bit(eng_.get())` returned for it, and `m` is
-`message`. A default `TLWE` has every coefficient 0. `ct +=` is `tlweAdd`, and
-`*` is `tlweScale`.
+is `key[i]` (`sample`), `pick i` is `pick`, what `bit(eng_.get())` returned
+for it, and `m` is `message`. A default `TLWE` has every coefficient 0. Pass
+`i` adds `pick` times each coefficient of `sample`, `b()` included, to `ct`'s,
+which is `tlweAdd ct (tlweScale (pick i) (pk i))`.
 
 ```cpp
 std::uniform_int_distribution<uint32_t> bit(0, 1);
 const key_type& key = *key_;
 TLWE<Torus, n> ct;
 for (uint32_t i = 0; i < PkSamples; ++i) {
-  ct += static_cast<uint_for_t<Torus>>(bit(eng_.get())) * key[i];
+  const auto pick = static_cast<uint_for_t<Torus>>(bit(eng_.get()));
+  const TLWE<Torus, n>& sample = key[i];
+  for (uint32_t j = 0; j < n; ++j) {
+    ct.a()[j] = static_cast<Torus>(ct.a()[j]) + pick * sample.a()[j];
+  }
+  ct.b() += pick * sample.b();
 }
 ct.b() += message;
 ``` -/

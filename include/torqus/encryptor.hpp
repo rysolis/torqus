@@ -92,8 +92,16 @@ class Encryptor<PublicKey<TLWE<Torus, n>, PkSamples>, Engine> {
     std::uniform_int_distribution<uint32_t> bit(0, 1);
     const key_type& key = *key_;
     TLWE<Torus, n> ct;
+    // Each sample times its bit is added into ct itself: bit * key[i] would
+    // leave the picked samples in temporaries freed without wiping, and with
+    // the public key they give the message away.
     for (uint32_t i = 0; i < PkSamples; ++i) {
-      ct += static_cast<uint_for_t<Torus>>(bit(eng_.get())) * key[i];
+      const auto pick = static_cast<uint_for_t<Torus>>(bit(eng_.get()));
+      const TLWE<Torus, n>& sample = key[i];
+      for (uint32_t j = 0; j < n; ++j) {
+        ct.a()[j] = static_cast<Torus>(ct.a()[j]) + pick * sample.a()[j];
+      }
+      ct.b() += pick * sample.b();
     }
     ct.b() += message;
     return ct;
