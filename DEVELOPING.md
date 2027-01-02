@@ -27,7 +27,7 @@ build produces is the test binary `test-torqus`.
 
 ### Requirements
 
-- CMake 3.22+ and a C++20 compiler (GCC or Clang)
+- CMake 3.22+ and GCC 13+, Clang 18+ or Apple Clang 21+
 - GoogleTest
 - Boost (header-only: Rational, Multiprecision and Math, used by the noise
   analysis in `torqus/utility/analysis/`)

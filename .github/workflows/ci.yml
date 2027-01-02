@@ -55,6 +55,8 @@ jobs:
           cache-from: type=gha,scope=torqus-build
           cache-to: type=gha,mode=max,scope=torqus-build
 
+  # The image is Ubuntu 24.04 (Dockerfile): its GCC 13 and Clang 18 are the
+  # minimum versions the README states.
   build-and-test:
     needs: build-image
     name: ${{ matrix.preset }}
@@ -126,8 +128,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          # macos-26 has Apple Clang 21, the minimum version the README states.
           - name: macos-arm-clang-debug
-            os: macos-latest
+            os: macos-26
             preset: clang-debug
             build_dir: build/clang/debug
 
