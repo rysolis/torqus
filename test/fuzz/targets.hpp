@@ -36,8 +36,8 @@ using Ksk = Keys::key_switch_key_type;
 using Pk = PublicKey<Tlwe, min_public_key_samples<Torus, Lwe::n>>;
 using TlweVector = std::vector<Tlwe>;
 
-// Secrets as long as the README's Lwe key.
-inline constexpr uint32_t kSecretLength = 750;
+// A secret key with the README's Lwe parameters.
+using LweSecretKey = SecretKey<ProductionParams::Lwe>;
 
 inline std::vector<std::byte> as_bytes(const uint8_t* data, std::size_t size) {
   const auto* begin = reinterpret_cast<const std::byte*>(data);
@@ -68,7 +68,7 @@ void read_enveloped(const uint8_t* data, std::size_t size) {
 
 inline void read_secret_span(const uint8_t* data, std::size_t size) {
   try {
-    (void)serialize::read_secret<kSecretLength>(std::span<const std::byte>(
+    (void)serialize::read_secret<LweSecretKey>(std::span<const std::byte>(
         reinterpret_cast<const std::byte*>(data), size));
   } catch (const serialize::format_error&) {
   }
@@ -77,7 +77,7 @@ inline void read_secret_span(const uint8_t* data, std::size_t size) {
 inline void read_secret_stream(const uint8_t* data, std::size_t size) {
   std::istringstream is = as_stream(data, size);
   try {
-    (void)serialize::read_secret<kSecretLength>(is);
+    (void)serialize::read_secret<LweSecretKey>(is);
   } catch (const serialize::format_error&) {
   }
 }

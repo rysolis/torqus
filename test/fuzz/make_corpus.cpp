@@ -70,9 +70,10 @@ void write_corpus(const std::filesystem::path& dir) {
   write_seed(dir, "enveloped_tlwe",
              std::as_bytes(std::span<const char>(env.data(), env.size())));
 
-  SecretKey<ProductionParams::Lwe> secret(eng);
-  std::vector<std::byte> secret_bytes(serialize::secret_size<kSecretLength>());
-  serialize::write_secret(std::span<std::byte>(secret_bytes), secret.holder());
+  LweSecretKey secret(eng);
+  std::vector<std::byte> secret_bytes(
+      serialize::serialized_secret_size<LweSecretKey>());
+  serialize::write_secret(std::span<std::byte>(secret_bytes), secret);
   write_seed(dir, "secret_span", secret_bytes);
   write_seed(dir, "secret_stream", secret_bytes);
 }

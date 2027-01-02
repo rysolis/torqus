@@ -31,8 +31,9 @@ template <typename Lwe, typename Rlwe, typename Decomp, typename LweParams,
 auto generate_bootstrap_key(const SecretKey<LweParams>& lwe_key,
                             const SecretKey<RlweParams>& rlwe_key, Engine& eng)
     -> BootstrapKey<typename Rlwe::torus_type, Rlwe::N, Decomp::l, Lwe::n> {
-  Cryptor<RlweParams, Engine> cryptor(rlwe_key.holder().shared_get(), eng);
-  return bootstrap_key::generate<Lwe, Rlwe, Decomp>(cryptor, lwe_key.secret());
+  Cryptor<RlweParams, Engine> cryptor(rlwe_key.buffer().shared(), eng);
+  return bootstrap_key::generate<Lwe, Rlwe, Decomp>(
+      cryptor, lwe_key.buffer().shared().get());
 }
 
 // Generates the key-switching key from src_key's secret to dst_key's:
@@ -45,9 +46,9 @@ template <typename SrcLwe, typename DstLwe, typename Kst, typename SrcParams,
 auto generate_key_switch_key(const SecretKey<SrcParams>& src_key,
                              const SecretKey<DstParams>& dst_key, Engine& eng)
     -> KeySwitchKey<typename DstLwe::torus_type, DstLwe::n, Kst::t, SrcLwe::n> {
-  Cryptor<DstParams, Engine> cryptor(dst_key.holder().shared_get(), eng);
-  return key_switch_key::generate<SrcLwe, DstLwe, Kst>(cryptor,
-                                                       src_key.secret());
+  Cryptor<DstParams, Engine> cryptor(dst_key.buffer().shared(), eng);
+  return key_switch_key::generate<SrcLwe, DstLwe, Kst>(
+      cryptor, src_key.buffer().shared().get());
 }
 
 // Generates a public key of PkSamples fresh TLWE encryptions of zero under

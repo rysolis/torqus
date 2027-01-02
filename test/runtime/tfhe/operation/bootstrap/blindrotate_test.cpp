@@ -99,7 +99,7 @@ class BlindRotateFixture : public ::testing::Test {
 
     ModInt<M> b{};
     for (size_t i = 0; i < n; ++i) {
-      b += static_cast<UInt>(lwe_key.secret()[i]) *
+      b += static_cast<UInt>(lwe_key.buffer().shared().get()[i]) *
            static_cast<ModInt<M>>(phase_ct_[i]);
     }
 

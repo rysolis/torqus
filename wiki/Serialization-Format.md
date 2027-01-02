@@ -11,7 +11,7 @@ accepts. There are two layers:
   header in front. The header identifies the exact
   type. It is opt-in, for torqus-to-torqus storage and exchange.
 
-Secret keys (`SecretHolder`) are in neither layer; they have their own
+Secret keys (`SecretKey`) are in neither layer; they have their own
 named functions (see [Secret keys](#secret-keys)).
 
 ## Conventions
@@ -178,15 +178,23 @@ Changing that one alias switches every call site.
 
 ## Secret keys
 
-`serialize::write_secret` / `read_secret<SecretLength>`
+`serialize::write_secret` / `read_secret<SecretKey<Params>>`
 ([`secret.hpp`](https://github.com/rysolis/torqus/blob/main/include/torqus/serialize/secret.hpp))
-save and load a `SecretHolder<SecretLength>`:
+save and load a `SecretKey<Params>`:
+
+```cpp
+serialize::write_secret(os, secret_key);
+auto loaded = serialize::read_secret<SecretKey<Lwe>>(is);
+```
 
 | Field | Size | Value |
 |---|---|---|
-| element `[i]` for `i` in `0..SecretLength-1` | u32 | `0` or `1` |
+| element `[i]` for `i` in `0..secret_length-1` | u32 | `0` or `1` |
 
-The length is `serialize::secret_size<SecretLength>()` = `4 * SecretLength` bytes.
+`secret_length` is `SecretKey<Params>::secret_length` (`n` for an Lwe key,
+`N` for an Rlwe key), and the encoding is
+`serialize::serialized_secret_size<SecretKey<Params>>()` = `4 * secret_length`
+bytes long.
 There is no header and no encryption, as in
 other FHE libraries; protecting the file at rest is up to the
 application. `read_secret` rejects an element other than 0 or 1
@@ -202,9 +210,6 @@ example libsodium's `sodium_malloc`), or the stream overloads with a
 `std::streambuf` that encrypts as it writes. Don't go through
 `std::ostringstream`: the plaintext ends up in a `std::string` whose
 freed buffers aren't zeroed.
-
-A `SecretKey` is made from a loaded secret with
-`SecretKey(SecretHolder<secret_length>)`.
 
 ## Transport
 

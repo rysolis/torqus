@@ -8,10 +8,8 @@
 #include <random>
 #include <utility>
 
-#include "torqus/primitive/uint.hpp"
-
 #include "torqus/concept/tfhe.hpp"
-#include "torqus/utility/secret_holder.hpp"
+#include "torqus/utility/detail/secret_buffer.hpp"
 
 namespace torqus {
 
@@ -31,9 +29,12 @@ struct secret_size<Params> {
 
 // SecretKey is one secret key for Params (Lwe- or Rlwe-shaped), and nothing
 // else: Encryptor (torqus/encryptor.hpp) encrypts under it, Decryptor
-// (torqus/decryptor.hpp) decrypts under it, and the functions in
-// torqus/key_generation.hpp build the keys that need it. Its holder wipes the
-// secret once the last copy is gone.
+// (torqus/decryptor.hpp) decrypts under it, the functions in
+// torqus/key_generation.hpp build the keys that need it, and
+// serialize::write_secret / read_secret (torqus/serialize/secret.hpp) save
+// and load it. A key, its copies, the keys from as(), and the Encryptors and
+// Decryptors made from any of them share one secret, which is wiped once the
+// last of them is gone.
 template <typename Params>
 class SecretKey {
  public:
@@ -42,26 +43,29 @@ class SecretKey {
 
   template <typename Engine>
     requires std::uniform_random_bit_generator<Engine>
-  explicit SecretKey(Engine& eng) : holder_(eng) {}
-
-  // From a saved secret (see serialize/secret.hpp).
-  explicit SecretKey(SecretHolder<secret_length> holder)
-      : holder_(std::move(holder)) {}
+  explicit SecretKey(Engine& eng) : buffer_(eng) {}
 
   // The same secret, read as another Params of the same length (e.g. an
   // Rlwe secret's coefficients as the Lwe secret of a sample-extracted
-  // ciphertext).
+  // ciphertext). The two keys share the secret.
   template <typename OtherParams>
     requires(secret_size<OtherParams>::value == secret_length)
-  explicit SecretKey(const SecretKey<OtherParams>& other)
-      : holder_(other.holder()) {}
+  SecretKey<OtherParams> as() const {
+    return SecretKey<OtherParams>(buffer_);
+  }
 
-  const SecretHolder<secret_length>& holder() const noexcept { return holder_; }
+  // The buffer behind the key, for torqus's own use (Encryptor, Decryptor,
+  // key generation, serialize::read_secret / write_secret, as()). Its type is
+  // in detail: not for applications, and not covered by API stability.
+  explicit SecretKey(detail::SecretBuffer<secret_length> buffer)
+      : buffer_(std::move(buffer)) {}
 
-  const UInt::raw_value_type* secret() const noexcept { return holder().get(); }
+  const detail::SecretBuffer<secret_length>& buffer() const noexcept {
+    return buffer_;
+  }
 
  private:
-  SecretHolder<secret_length> holder_;
+  detail::SecretBuffer<secret_length> buffer_;
 };
 
 }  // namespace torqus

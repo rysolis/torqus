@@ -1,8 +1,8 @@
 // Copyright 2026 Ryuhei Morita
 // SPDX-License-Identifier: Apache-2.0
 
-#ifndef TORQUS_UTILITY_SECRET_HOLDER_HPP
-#define TORQUS_UTILITY_SECRET_HOLDER_HPP
+#ifndef TORQUS_UTILITY_DETAIL_SECRET_BUFFER_HPP
+#define TORQUS_UTILITY_DETAIL_SECRET_BUFFER_HPP
 
 #include <algorithm>
 #include <concepts>
@@ -13,7 +13,7 @@
 #include <type_traits>
 
 // Best-effort swap protection for the secret buffer below -- see
-// detail::LockedSecretDeleter. Guard style follows
+// LockedSecretDeleter. Guard style follows
 // torqus/algebra/detail/simd_lane.hpp's __ARM_NEON guard.
 #if defined(__unix__) || defined(__APPLE__)
 #define TORQUS_SECRET_MLOCK_ENABLED 1
@@ -33,21 +33,14 @@
 
 #include "torqus/primitive/uint.hpp"
 
-#include "torqus/algebra/poly.hpp"
+namespace torqus::detail {
 
-#include "torqus/concept/tfhe.hpp"
-#include "torqus/params.hpp"
-
-namespace torqus {
-
-namespace detail {
-
-// shared_ptr's own refcounting already tells us exactly when the last
-// SecretHolder sharing this buffer (see the copy constructor relied on by
-// SecretKey's cross-Params constructor) goes away -- this deleter only needs
-// to run then: zero the bits (through a volatile pointer, so the write
-// can't be optimized away as dead) before releasing the memory, and drop
-// the best-effort swap lock taken when the buffer was allocated.
+// shared_ptr's own refcounting tells exactly when the last owner of this
+// buffer (a SecretKey, its copies and keys from as() included, or an
+// Encryptor or Decryptor made from one) goes away -- this deleter only needs
+// to run then: zero the bits (through a volatile pointer, so the write can't be
+// optimized away as dead) before releasing the memory, and drop the best-effort
+// swap lock taken when the buffer was allocated.
 template <typename T>
 struct LockedSecretDeleter {
   std::size_t count;
@@ -80,51 +73,56 @@ std::shared_ptr<T[]> make_locked_secret(std::size_t count) {
   return std::shared_ptr<T[]>(raw, LockedSecretDeleter<T>{count});
 }
 
-}  // namespace detail
-
-// Tag for SecretHolder's constructor that fills the secret from a
+// Tag for SecretBuffer's constructor that fills the secret from a
 // caller-supplied source (e.g. a saved key) instead of an Engine.
 struct secret_fill_t {
   explicit secret_fill_t() = default;
 };
 inline constexpr secret_fill_t secret_fill{};
 
+// The locked, zeroed-on-release buffer behind a SecretKey: SecretSize
+// coefficients, each 0 or 1. Copies share the buffer.
 template <uint32_t SecretSize>
-class SecretHolder {
+class SecretBuffer {
  public:
   using raw_value_type = UInt::raw_value_type;
 
   template <typename Engine>
     requires std::uniform_random_bit_generator<Engine>
-  explicit SecretHolder(Engine& eng)
-      : secret_(detail::make_locked_secret<raw_value_type>(SecretSize)) {
-    std::uniform_int_distribution<raw_value_type> dist{0, 1};
-    std::generate(secret_.get(), secret_.get() + SecretSize,
-                  [&] { return dist(eng); });
-  }
+  explicit SecretBuffer(Engine& eng) : secret_(random_bits(eng)) {}
 
-  // Fills element i with next(), in order, straight into the locked
-  // buffer. If next() throws, the partly filled buffer is zeroed on
-  // release like any other.
+  // Fills each element with next(), in order, straight into the locked
+  // buffer. next() must return 0 or 1; it is not checked. If next() throws,
+  // the partly filled buffer is zeroed on release like any other.
   template <typename Next>
     requires std::convertible_to<std::invoke_result_t<Next&>, raw_value_type>
-  SecretHolder(secret_fill_t /*tag*/, Next&& next)
-      : secret_(detail::make_locked_secret<raw_value_type>(SecretSize)) {
-    std::generate(secret_.get(), secret_.get() + SecretSize,
-                  [&] { return static_cast<raw_value_type>(next()); });
-  }
+  SecretBuffer(secret_fill_t /*tag*/, Next&& next)
+      : secret_(
+            filled([&next] { return static_cast<raw_value_type>(next()); })) {}
 
-  const raw_value_type* get() const noexcept { return secret_.get(); }
-  std::shared_ptr<raw_value_type[]> shared_get() const noexcept {
+  // Read-only: holding the pointer keeps the secret alive.
+  const std::shared_ptr<const raw_value_type[]>& shared() const noexcept {
     return secret_;
   }
 
-  static constexpr uint32_t size() { return SecretSize; }
-
  private:
-  std::shared_ptr<raw_value_type[]> secret_;
+  template <typename Engine>
+  static std::shared_ptr<const raw_value_type[]> random_bits(Engine& eng) {
+    std::uniform_int_distribution<raw_value_type> bit{0, 1};
+    return filled([&] { return bit(eng); });
+  }
+
+  template <typename Generator>
+  static std::shared_ptr<const raw_value_type[]> filled(Generator generate) {
+    std::shared_ptr<raw_value_type[]> secret =
+        make_locked_secret<raw_value_type>(SecretSize);
+    std::generate(secret.get(), secret.get() + SecretSize, generate);
+    return secret;
+  }
+
+  std::shared_ptr<const raw_value_type[]> secret_;
 };
 
-}  // namespace torqus
+}  // namespace torqus::detail
 
-#endif  // TORQUS_UTILITY_SECRET_HOLDER_HPP
+#endif  // TORQUS_UTILITY_DETAIL_SECRET_BUFFER_HPP

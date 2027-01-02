@@ -22,7 +22,7 @@ class Cryptor {
   using params_type = Params;
   using Torus = Params::torus_type;
 
-  Cryptor(std::shared_ptr<UInt::raw_value_type[]> secret, Engine& eng)
+  Cryptor(std::shared_ptr<const UInt::raw_value_type[]> secret, Engine& eng)
       : secret_(std::move(secret)), eng_(eng) {}
 
   template <typename Plaintext>
@@ -46,7 +46,7 @@ class Cryptor {
   }
 
  private:
-  std::shared_ptr<UInt::raw_value_type[]> secret_;
+  std::shared_ptr<const UInt::raw_value_type[]> secret_;
   std::reference_wrapper<Engine> eng_;
 };
 

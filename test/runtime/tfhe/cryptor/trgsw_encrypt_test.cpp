@@ -70,7 +70,7 @@ class TrgswEncryptionTest : public ::testing::Test {
 
       Poly<Torus, N> lo_ref;
       for (uint32_t i = 0; i < N; ++i) {
-        lo_ref[i] = Torus{} - Coeff(key_.secret()[i]) * m;
+        lo_ref[i] = Torus{} - Coeff(key_.buffer().shared().get()[i]) * m;
       }
       Poly<Torus, N> hi_ref;
       hi_ref[0] = m;
@@ -108,6 +108,7 @@ TYPED_TEST(TrgswEncryptionTest, BootstrapKeyRowsHoldGadgetScaledSecret) {
   const auto bk = generate_bootstrap_key<Lwe, Rlwe, Decomp>(lwe_key, this->key_,
                                                             this->eng_);
   for (uint32_t i = 0; i < Lwe::n; ++i) {
-    this->expect_rows(bk[i], static_cast<uint32_t>(lwe_key.secret()[i]));
+    this->expect_rows(
+        bk[i], static_cast<uint32_t>(lwe_key.buffer().shared().get()[i]));
   }
 }
