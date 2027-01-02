@@ -7,6 +7,7 @@
 #include <array>
 #include <bit>
 #include <cstdint>
+#include <stdexcept>
 #include <utility>
 #include <vector>
 
@@ -22,7 +23,10 @@
 namespace torqus {
 
 // H is the size of the one-hot output vector this expansion produces from
-// k = ceil(log2(H)) Lwe-shaped input bit-ciphertexts. Each slot chains
+// k = ceil(log2(H)) Lwe-shaped bit-ciphertexts. bits[0] is the ones bit of
+// the slot number: for H = 4 and bits = {b0, b1}, slot b0 + 2 * b1 is true
+// and every other slot false. exec and exec_slot_impl throw
+// std::invalid_argument unless bits has exactly k elements. Each slot chains
 // HomAnd/HomAndNot, every step key-switched back to Lwe-shaped, so every
 // output is ready for a gate or for decryption.
 //
@@ -72,10 +76,15 @@ struct BinaryExpansion {
   template <typename Key>
     requires bootstrap_key_for<Backend<Lwe, Rlwe, Decomp>, Lwe, Rlwe, Key>
   static Cipher<Lwe> exec_slot_impl(
-      uint32_t h, const std::vector<Cipher<Lwe>>& v,
+      uint32_t h, const std::vector<Cipher<Lwe>>& bits,
       const EvalKey<Lwe, Rlwe, Decomp, Kst, Key>& evk) {
     using And = torqus::gate::HomAnd<Lwe, Rlwe, Decomp, Backend>;
     using AndNot = torqus::gate::HomAndNot<Lwe, Rlwe, Decomp, Backend>;
+
+    if (bits.size() != k) {
+      throw std::invalid_argument(
+          "BinaryExpansion: needs exactly ceil(log2(H)) bits");
+    }
 
     Cipher<Lwe> acc;
     acc.b() = Torus(1u, 4u);
@@ -83,12 +92,14 @@ struct BinaryExpansion {
     for (size_t i = 0; i < k; ++i) {
       const bool bit = ((h >> i) & 1u) != 0;
       if constexpr (FuseKeySwitch) {
-        acc = bit ? And::template exec_impl<Kst>(acc, v[i], evk.bootstrap_key(),
-                                                 evk.key_switch_key())
-                  : AndNot::template exec_impl<Kst>(
-                        acc, v[i], evk.bootstrap_key(), evk.key_switch_key());
+        acc =
+            bit ? And::template exec_impl<Kst>(
+                      acc, bits[i], evk.bootstrap_key(), evk.key_switch_key())
+                : AndNot::template exec_impl<Kst>(
+                      acc, bits[i], evk.bootstrap_key(), evk.key_switch_key());
       } else {
-        acc = bit ? And::exec(acc, v[i], evk) : AndNot::exec(acc, v[i], evk);
+        acc = bit ? And::exec(acc, bits[i], evk)
+                  : AndNot::exec(acc, bits[i], evk);
       }
     }
     return acc;
@@ -97,18 +108,18 @@ struct BinaryExpansion {
   template <typename Key>
     requires bootstrap_key_for<Backend<Lwe, Rlwe, Decomp>, Lwe, Rlwe, Key>
   static std::array<Cipher<Lwe>, H> exec(
-      const std::vector<Cipher<Lwe>>& v,
+      const std::vector<Cipher<Lwe>>& bits,
       const EvalKey<Lwe, Rlwe, Decomp, Kst, Key>& evk) {
-    return exec_impl(v, evk, std::make_index_sequence<H>{});
+    return exec_impl(bits, evk, std::make_index_sequence<H>{});
   }
 
  private:
   template <typename Key, size_t... Hs>
   static std::array<Cipher<Lwe>, H> exec_impl(
-      const std::vector<Cipher<Lwe>>& v,
+      const std::vector<Cipher<Lwe>>& bits,
       const EvalKey<Lwe, Rlwe, Decomp, Kst, Key>& evk,
       std::index_sequence<Hs...>) {
-    return {exec_slot_impl(static_cast<uint32_t>(Hs), v, evk)...};
+    return {exec_slot_impl(static_cast<uint32_t>(Hs), bits, evk)...};
   }
 };
 

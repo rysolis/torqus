@@ -3,6 +3,7 @@
 
 #include <array>
 #include <iomanip>
+#include <stdexcept>
 #include <vector>
 
 #include "torqus/primitive/torus.hpp"
@@ -187,5 +188,25 @@ TYPED_TEST(BinaryExpansionCorrectnessTest, FusedKeySwitchMatchesDefault) {
         EXPECT_EQ(Torus(actual[h].a()[j]), Torus(expected[h].a()[j]));
       }
     }
+  }
+}
+
+using BinaryExpansionToyTest =
+    BinaryExpansionFixture<binary_expansion_test::Context1>;
+
+// BinaryExpansion<4, ...> takes exactly two bits: one too few or too many is
+// rejected, not read past or ignored.
+TEST_F(BinaryExpansionToyTest, RejectsAWrongNumberOfBits) {
+  using Ciphertext = Cipher<ToyParams::Lwe>;
+  const Ciphertext bit = encryptor_.encrypt(Dial<4>(true));
+
+  for (const std::vector<Ciphertext>& bits :
+       {std::vector<Ciphertext>{}, std::vector<Ciphertext>{bit},
+        std::vector<Ciphertext>{bit, bit, bit}}) {
+    EXPECT_THROW(Circuit::exec(bits, eval_key_), std::invalid_argument)
+        << bits.size() << " bits";
+    EXPECT_THROW(Circuit::exec_slot_impl(0, bits, eval_key_),
+                 std::invalid_argument)
+        << bits.size() << " bits";
   }
 }
